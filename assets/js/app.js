@@ -261,8 +261,8 @@
     const bar = $('.tabbar');
     if (!bar) return;
     const links = $$('a', bar);
-    const ids = ['home', 'profile', 'projects', 'docs', 'tools', 'quest', 'contact'];
-    const owner = { home: 'profile', quest: null };   // the intro counts as the profile; the game teaser lights nothing
+    const ids = ['home', 'profile', 'projects', 'docs', 'tools', 'quest', 'planner', 'contact'];
+    const owner = { home: 'profile', quest: null, planner: null };   // the intro counts as the profile; the game and planner teasers light nothing
     let current;
     const update = () => {
       const line = innerHeight * 0.35;

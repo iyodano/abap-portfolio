@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Daily Planner (danroca.com/planner)
+// Each person's planner lives in users/{uid}/parts/{part}, and only that signed-in person can read or write it.
+// Paste this into Firebase console → Firestore Database → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{uid}/parts/{part} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && part in ['core', 'days', 'tickets', 'money', 'gym']
+        && request.resource.data.keys().hasOnly(['json', 'rev', 'by', 'v', 'at'])
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 900000
+        && request.resource.data.rev is number;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

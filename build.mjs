@@ -417,7 +417,7 @@ ${items.map(renderMoreItem).join('\n')}
 }
 
 /* ---------------------------------------------------------------- build */
-const PAGES = ['quest.html'];
+const PAGES = ['quest.html', 'planner.html'];
 // Cache busting: assets/…css|js?v=<content hash>, so phones and GitHub Pages never serve an old copy
 const bust = html => html.replace(/((?:src|href)=")(assets\/[^"?]+\.(?:css|js))(?:\?v=\w+)?"/g, (m, pre, path) => {
   const file = join(ROOT, path);
@@ -444,7 +444,7 @@ function build() {
   let next = html.slice(0, a) + block + html.slice(b + END.length);
   next = bust(next);
   if (next !== html) writeFileSync(INDEX, next);
-  // The other pages (quest.html) only get their asset versions refreshed
+  // The other pages (quest.html, planner.html) only get their asset versions refreshed
   for (const page of PAGES) {
     const file = join(ROOT, page);
     if (!existsSync(file)) continue;

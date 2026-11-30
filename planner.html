@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Planner · Daniel Cárdenas Roca</title>
+<meta name="description" content="Daily Planner: plan your days, months and years. Work tickets that run like a kitchen order rail, daily goals you can plan months ahead, money, savings, gym and habits. Sign in with Google to sync across devices, or try the demo.">
+<link rel="icon" href="assets/img/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/img/icon-192.png">
+<link rel="canonical" href="https://danroca.com/planner">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<meta name="theme-color" content="#020305">
+<script>
+  // Clean addresses, as on the rest of the site: GitHub Pages serves planner.html for /planner.
+  // Anywhere else (local preview) the link back to the portfolio ("./") gets its index.html.
+  // The planner speaks the language the visitor was reading the portfolio in (same 'lang' key).
+  try { var lg = localStorage.getItem('lang'); if (lg === 'es' || (!lg && /^es/i.test(navigator.language || ''))) document.documentElement.lang = 'es'; } catch (e) { /* storage blocked */ }
+  (function () {
+    var live = /(^|\.)danroca\.com$|\.github\.io$/.test(location.hostname), p = location.pathname;
+    if (live) {
+      if (/\/planner\.html$/.test(p)) {
+        try { history.replaceState(null, '', p.replace(/\.html$/, '') + location.search + location.hash); } catch (e) { /* no history API */ }
+      }
+      return;
+    }
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href]'), m = a && /^(\.\/|quest)(#.*)?$/.exec(a.getAttribute('href'));
+      if (!m || e.button !== 0) return;
+      e.preventDefault();
+      location.href = (m[1] === 'quest' ? 'quest.html' : 'index.html') + (m[2] || '');
+    }, true);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/planner.css">
+</head>
+<body>
+<!-- Daily Planner. The app is plain JavaScript in assets/js/planner/ (one file per section; see PLANNER.md).
+     Demo mode keeps data in this browser; Google sign-in + Firestore sync come from cloud.js and firebase-config.js. -->
+<div id="bg"></div>
+<aside id="rail" class="glass" aria-label="Main navigation"></aside>
+<div id="shell">
+  <header id="top" class="glass"></header>
+  <main id="view" aria-live="polite"></main>
+</div>
+<div id="toasts" role="status"></div>
+<noscript><p style="padding:40px;color:#fff">Daily Planner needs JavaScript turned on. · Daily Planner necesita JavaScript activado.</p></noscript>
+<script src="assets/js/planner/firebase-config.js"></script>
+<script src="assets/js/planner/00-util.js"></script>
+<script src="assets/js/planner/01-state.js"></script>
+<script src="assets/js/planner/02-ui.js"></script>
+<script src="assets/js/planner/03-account.js"></script>
+<script src="assets/js/planner/04-i18n.js"></script>
+<script src="assets/js/planner/10-home.js"></script>
+<script src="assets/js/planner/11-work.js"></script>
+<script src="assets/js/planner/12-planner.js"></script>
+<script src="assets/js/planner/13-finance.js"></script>
+<script src="assets/js/planner/14-savings.js"></script>
+<script src="assets/js/planner/15-gym.js"></script>
+<script src="assets/js/planner/16-settings.js"></script>
+<script src="assets/js/planner/99-boot.js"></script>
+<script type="module" src="assets/js/planner/cloud.js"></script>
+</body>
+</html>

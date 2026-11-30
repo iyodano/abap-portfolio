@@ -1,0 +1,302 @@
+/* ================= quotes (Spanish letters; English translations mine) =================
+   en: English text · es: original (Spanish, or Latin for Seneca) · esT: Spanish text when the original isn't Spanish
+   a/aes: author (English / Spanish name) · w/wes: work (English / Spanish title) */
+const QUOTES = [
+  { en: 'Each of us is the maker of our own fortune.', es: 'Cada uno es artífice de su ventura.', a: 'Miguel de Cervantes', w: 'Don Quixote', wes: 'Don Quijote' },
+  { en: 'No one is worth more than another unless they do more than another.', es: 'No es un hombre más que otro si no hace más que otro.', a: 'Miguel de Cervantes', w: 'Don Quixote', wes: 'Don Quijote' },
+  { en: 'Where one door closes, another one opens.', es: 'Donde una puerta se cierra, otra se abre.', a: 'Miguel de Cervantes', w: 'Don Quixote', wes: 'Don Quijote' },
+  { en: 'Patience, and shuffle the cards.', es: 'Paciencia y barajar.', a: 'Miguel de Cervantes', w: 'Don Quixote', wes: 'Don Quijote' },
+  { en: 'Diligence is the mother of good fortune.', es: 'La diligencia es madre de la buena ventura.', a: 'Miguel de Cervantes', w: 'Don Quixote', wes: 'Don Quijote' },
+  { en: 'Whoever reads a lot and walks a lot, sees a lot and knows a lot.', es: 'El que lee mucho y anda mucho, ve mucho y sabe mucho.', a: 'Miguel de Cervantes', w: 'Don Quixote', wes: 'Don Quijote' },
+  { en: 'Freedom, Sancho, is one of the most precious gifts that heaven ever gave to us.', es: 'La libertad, Sancho, es uno de los más preciosos dones que a los hombres dieron los cielos.', a: 'Miguel de Cervantes', w: 'Don Quixote', wes: 'Don Quijote' },
+  { en: 'Trust in time, which often brings sweet endings to many bitter difficulties.', es: 'Confía en el tiempo, que suele dar dulces salidas a muchas amargas dificultades.', a: 'Miguel de Cervantes', w: '' },
+  { en: 'Traveller, there is no road; the road is made by walking.', es: 'Caminante, no hay camino, se hace camino al andar.', a: 'Antonio Machado', w: 'Campos de Castilla' },
+  { en: 'Slowly, and in a fair hand: doing things well matters more than doing them.', es: 'Despacito y buena letra: el hacer las cosas bien importa más que el hacerlas.', a: 'Antonio Machado', w: 'Proverbios y cantares' },
+  { en: 'In matters of culture and knowledge, you only lose what you keep; you only gain what you give.', es: 'En cuestiones de cultura y de saber, sólo se pierde lo que se guarda; sólo se gana lo que se da.', a: 'Antonio Machado', w: '' },
+  { en: 'Good things, when brief, are twice as good.', es: 'Lo bueno, si breve, dos veces bueno.', a: 'Baltasar Gracián', w: 'The Art of Worldly Wisdom', wes: 'Oráculo manual y arte de prudencia' },
+  { en: 'A person of great peace is a person of long life.', es: 'Hombre de gran paz, hombre de mucha vida.', a: 'Baltasar Gracián', w: 'The Art of Worldly Wisdom', wes: 'Oráculo manual y arte de prudencia' },
+  { en: 'Even in dreams, doing good is never wasted.', es: 'Aun en sueños no se pierde el hacer bien.', a: 'Pedro Calderón de la Barca', w: 'Life Is a Dream', wes: 'La vida es sueño' },
+  { en: 'I am myself and my circumstance, and if I do not save it, I do not save myself.', es: 'Yo soy yo y mi circunstancia, y si no la salvo a ella no me salvo yo.', a: 'José Ortega y Gasset', w: 'Meditations on Quixote', wes: 'Meditaciones del Quijote' },
+  { en: 'To be surprised, to wonder, is to begin to understand.', es: 'Sorprenderse, extrañarse, es comenzar a entender.', a: 'José Ortega y Gasset', w: 'The Revolt of the Masses', wes: 'La rebelión de las masas' },
+  { en: 'Anyone can, if they set their mind to it, be the sculptor of their own brain.', es: 'Todo hombre puede ser, si se lo propone, escultor de su propio cerebro.', a: 'Santiago Ramón y Cajal', w: '' },
+  { en: 'Let us strive to be parents of our future rather than children of our past.', es: 'Procuremos más ser padres de nuestro porvenir que hijos de nuestro pasado.', a: 'Miguel de Unamuno', w: '' },
+  { en: 'Don’t run, go slowly: the only place you have to reach is yourself.', es: 'No corras, ve despacio, que adonde tienes que ir es a ti solo.', a: 'Juan Ramón Jiménez', w: '' },
+  { en: 'Let nothing disturb you, let nothing frighten you; all things pass.', es: 'Nada te turbe, nada te espante; todo se pasa.', a: 'Teresa of Ávila', aes: 'Santa Teresa de Jesús', w: '' },
+  { en: 'As long as there is a mystery for mankind, there will be poetry.', es: 'Mientras haya un misterio para el hombre, ¡habrá poesía!', a: 'Gustavo Adolfo Bécquer', w: 'Rimas' },
+  { en: 'It is not that we have little time, but that we waste much of it.', es: 'Non exiguum temporis habemus, sed multum perdidimus.', esT: 'No es que tengamos poco tiempo, sino que perdemos mucho.', a: 'Seneca of Córdoba', aes: 'Séneca', w: 'On the Shortness of Life', wes: 'Sobre la brevedad de la vida' },
+  { en: 'While we postpone, life slips by.', es: 'Dum differtur vita transcurrit.', esT: 'Mientras se aplaza, la vida pasa.', a: 'Seneca of Córdoba', aes: 'Séneca', w: 'Letters to Lucilius', wes: 'Cartas a Lucilio' },
+];
+
+/* ================= taxonomies (n: English, es: Spanish) ================= */
+const PRI = { 1: { n: 'Critical', es: 'Crítica', s: 'P1', c: 'var(--red)' }, 2: { n: 'High', es: 'Alta', s: 'P2', c: 'var(--orange)' }, 3: { n: 'Medium', es: 'Media', s: 'P3', c: 'var(--yellow)' }, 4: { n: 'Low', es: 'Baja', s: 'P4', c: 'var(--gray)' } };
+const TYPES = { ticket: { n: 'Ticket', es: 'Ticket', p: 'TCK', ic: 'ticket' }, req: { n: 'Requirement', es: 'Requisito', p: 'REQ', ic: 'req' }, bug: { n: 'Bug', es: 'Bug', p: 'BUG', ic: 'bug' }, task: { n: 'Task', es: 'Tarea', p: 'TSK', ic: 'task' } };
+const STATUS = { doing: { n: 'In progress', es: 'En curso', ic: 'play' }, blocked: { n: 'Blocked', es: 'Bloqueado', ic: 'ban' }, todo: { n: 'Up next', es: 'En cola', ic: 'inbox' }, done: { n: 'Done', es: 'Hecho', ic: 'check' } };
+const EXP = [
+  { k: 'housing', n: 'Housing', es: 'Vivienda', c: '#5E5CE6' }, { k: 'groceries', n: 'Groceries', es: 'Supermercado', c: '#30D158' }, { k: 'eating', n: 'Eating out', es: 'Comer fuera', c: '#FF9F0A' },
+  { k: 'transport', n: 'Transport', es: 'Transporte', c: '#64D2FF' }, { k: 'bills', n: 'Bills & utilities', es: 'Facturas y suministros', c: '#0A84FF' }, { k: 'subs', n: 'Subscriptions', es: 'Suscripciones', c: '#BF5AF2' },
+  { k: 'health', n: 'Health & gym', es: 'Salud y gym', c: '#FF375F' }, { k: 'shopping', n: 'Shopping', es: 'Compras', c: '#FFD60A' }, { k: 'leisure', n: 'Leisure', es: 'Ocio', c: '#FF6482' },
+  { k: 'travel', n: 'Travel', es: 'Viajes', c: '#40C8E0' }, { k: 'other', n: 'Other', es: 'Otros', c: '#8E8E93' }];
+const INC = [{ k: 'salary', n: 'Salary', es: 'Nómina', c: '#30D158' }, { k: 'freelance', n: 'Freelance', es: 'Freelance', c: '#64D2FF' }, { k: 'gift', n: 'Gifts', es: 'Regalos', c: '#FF9F0A' }, { k: 'otherinc', n: 'Other income', es: 'Otros ingresos', c: '#8E8E93' }];
+const CAT = Object.fromEntries([...EXP, ...INC].map(c => [c.k, c]));
+const WTYPES = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Cardio', 'Mobility', 'Rest'];   // stored in English, shown with wt()
+const WT_ES = { Push: 'Empuje', Pull: 'Tirón', Legs: 'Pierna', Upper: 'Tren superior', Lower: 'Tren inferior', 'Full body': 'Cuerpo completo', Cardio: 'Cardio', Mobility: 'Movilidad', Rest: 'Descanso' };
+const wt = t => L(t, WT_ES[t] || t);
+const WCOL = { Push: '#FF9F0A', Pull: '#0A84FF', Legs: '#BF5AF2', Upper: '#FF375F', Lower: '#5E5CE6', 'Full body': '#64D2FF', Cardio: '#30D158', Mobility: '#FFD60A', Rest: '#8E8E93' };
+const ACCENTS = { green: ['#30D158', '48,209,88', '#03140a'], blue: ['#0A84FF', '10,132,255', '#ffffff'], indigo: ['#7D7AFF', '125,122,255', '#0b0a2a'], teal: ['#64D2FF', '100,210,255', '#04202b'], orange: ['#FF9F0A', '255,159,10', '#2a1700'], pink: ['#FF375F', '255,55,95', '#ffffff'] };
+
+/* ================= state ================= */
+const KEY = 'dp.planner.v1';
+const DEF = () => ({
+  v: 1, sample: false,
+  profile: { name: '', city: 'Madrid', region: L('Community of Madrid, Spain', 'Comunidad de Madrid, España'), lat: 40.4168, lon: -3.7038, unit: 'C', currency: 'EUR', weekStart: 1, accent: 'green', bg: 'mountains' },
+  goals: {}, rec: [], recDone: {}, monthGoals: {}, yearGoals: {}, notes: {},
+  habits: (LANG === 'es' ? ['Meditar', 'Ejercicio', 'Lectura', 'Sin móvil antes de las 9', 'Madrugar', 'Beber 2 L de agua'] : ['Meditation', 'Exercise', 'Reading', 'No phone before 9', 'Wake up early', 'Drink 2 L of water']).map(n => ({ id: uid(), n })), habitLog: {},
+  home: null,
+  tickets: [], seq: { ticket: 1190, req: 2052, bug: 322, task: 77 },
+  work: { view: 'queue', sort: 'priority', type: 'all', showAllDone: false },
+  tx: [], budget: 1800,
+  savings: [],
+  workouts: [], gym: { target: 4, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' } }, weight: [],
+  quotes: { custom: [], fav: [] },
+  water: {}, waterTarget: 8,
+  focus: { done: {}, len: { pomodoro: 25, short: 5, long: 15 }, cur: null },
+});
+let S;
+let MODE = 'guest', UID = null;            // 'guest' (demo, this browser) | 'cloud' (Google account, see 03-account.js)
+const storeKey = () => MODE === 'cloud' ? 'dp.planner.u.' + UID : KEY;
+function migrate(o) {
+  const d = DEF(); const out = Object.assign(d, o);
+  for (const k of ['profile', 'work', 'gym', 'quotes', 'focus', 'seq']) out[k] = Object.assign(DEF()[k], o[k] || {});
+  if (out.home && !Array.isArray(out.home.w)) out.home = null;
+  return out;
+}
+/* true when this device already had data for the current mode */
+function load() {
+  try { const raw = localStorage.getItem(storeKey()); if (raw) { S = migrate(JSON.parse(raw)); return true; } } catch (e) { console.warn(e); }
+  S = DEF();
+  if (MODE === 'guest') { seed(); writeLocal(); }
+  return false;
+}
+function writeLocal() { try { localStorage.setItem(storeKey(), JSON.stringify(S)); } catch (e) { toast(L('Could not save on this device — storage is full or blocked', 'No se pudo guardar en este dispositivo: el almacenamiento está lleno o bloqueado'), 'info'); } }
+let saveT;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { writeLocal(); fileMirror(); schedulePush(); }, 200);
+}
+let undoSnap = null;
+function snapshot() { undoSnap = JSON.stringify(S); }
+function undo() { if (!undoSnap) return; S = migrate(JSON.parse(undoSnap)); undoSnap = null; save(); applyTheme(); render(false); }
+
+/* ================= goals ================= */
+function recOn(r, d) {
+  const k = ymd(d);
+  if (k < r.from || (r.until && k > r.until) || (r.skip || []).includes(k)) return false;
+  const w = d.getDay();
+  if (r.rule === 'daily') return true;
+  if (r.rule === 'weekdays') return w >= 1 && w <= 5;
+  if (r.rule[0] === 'w') return w === +r.rule.slice(1);
+  return false;
+}
+function goalsFor(key) {
+  const d = pd(key), out = [];
+  for (const r of S.rec) if (recOn(r, d)) { const t = r.target || 1, c = S.recDone[key]?.[r.id] || 0; out.push({ id: r.id, rec: r.rule, text: r.text, target: t, count: c, done: c >= t }); }
+  for (const g of S.goals[key] || []) { const t = g.target || 1, c = t > 1 ? (g.count || 0) : (g.done ? 1 : 0); out.push({ id: g.id, text: g.text, target: t, count: c, done: c >= t }); }
+  return out;
+}
+const oneOffs = key => S.goals[key] || [];
+function addGoal(key, text, { rule = 'once', target = 1 } = {}) {
+  text = text.trim(); if (!text) return;
+  target = clamp(parseInt(target) || 1, 1, 999);
+  if (rule === 'once') (S.goals[key] ||= []).push({ id: uid(), text, done: false, target, count: 0 });
+  else S.rec.push({ id: uid(), text, rule, target, from: key });
+  save();
+}
+function setGoalCount(key, id, v) {
+  const r = S.rec.find(x => x.id === id);
+  if (r) { (S.recDone[key] ||= {})[id] = clamp(v, 0, r.target || 1); save(); return; }
+  const g = oneOffs(key).find(x => x.id === id); if (!g) return;
+  if ((g.target || 1) > 1) { g.count = clamp(v, 0, g.target); g.done = g.count >= g.target; } else g.done = v >= 1;
+  save();
+}
+function delGoal(key, id) {
+  const r = S.rec.find(x => x.id === id);
+  if (r) { if (r.from >= key) S.rec = S.rec.filter(x => x !== r); else r.until = ymd(addDays(pd(key), -1)); }
+  else { S.goals[key] = oneOffs(key).filter(x => x.id !== id); if (!S.goals[key].length) delete S.goals[key]; }
+  save();
+}
+function moveUnfinished(fromKey, toKey) {
+  const left = oneOffs(fromKey).filter(g => !(g.target > 1 ? g.count >= g.target : g.done));
+  if (!left.length) return 0;
+  S.goals[fromKey] = oneOffs(fromKey).filter(g => !left.includes(g)); if (!S.goals[fromKey].length) delete S.goals[fromKey];
+  (S.goals[toKey] ||= []).push(...left); save(); return left.length;
+}
+/* list goals for month / year buckets */
+function listGoals(bucket, k) { return (S[bucket][k] ||= []); }
+
+/* ================= tickets ================= */
+const spentMs = t => (t.spent || 0) + (t.timerStart ? Date.now() - t.timerStart : 0);
+function setStatus(t, st, note) {
+  if (t.status === st) return;
+  const now = Date.now();
+  if (t.status === 'doing' && t.timerStart) { t.spent = (t.spent || 0) + now - t.timerStart; t.timerStart = null; }
+  if (st === 'doing') { t.timerStart = now; t.startedAt ??= now; }
+  t.doneAt = st === 'done' ? now : null;
+  if (st === 'blocked' && note !== undefined) t.blockedReason = note;
+  (t.log ||= []).push({ t: now, s: st });
+  t.status = st; save();
+}
+function newTicket(o = {}) {
+  const type = o.type || 'ticket'; S.seq[type] = (S.seq[type] || 0) + 1;
+  const t = { id: uid(), num: S.seq[type], ref: '', type, title: '', desc: '', priority: 3, status: 'todo', order: Date.now() / 1e6, due: '', tags: [], checklist: [], createdAt: Date.now(), log: [{ t: Date.now(), s: 'created' }], spent: 0, timerStart: null, ...o };
+  return t;
+}
+const tcode = t => t.ref || `${TYPES[t.type].p}-${t.num}`;
+function trackedOn(key) {
+  const d0 = pd(key).getTime(), d1 = d0 + 864e5; let ms = 0;
+  for (const t of S.tickets) {
+    const L = t.log || [];
+    for (let i = 0; i < L.length; i++) if (L[i].s === 'doing') {
+      const a = L[i].t, b = L[i + 1] ? L[i + 1].t : (t.status === 'doing' ? Date.now() : a);
+      ms += Math.max(0, Math.min(b, d1) - Math.max(a, d0));
+    }
+  }
+  return ms;
+}
+
+/* ================= money / gym helpers ================= */
+const txIn = k => S.tx.filter(t => t.date.startsWith(k));
+const spentIn = k => sum(txIn(k).filter(t => t.type === 'exp'), t => t.amt);
+const incomeIn = k => sum(txIn(k).filter(t => t.type === 'inc'), t => t.amt);
+const saved = g => sum(g.hist, h => h.a);
+const woOn = key => S.workouts.filter(w => w.date === key);
+function weekWorkouts(d = today()) { const s = weekStartOf(d); return Array.from({ length: 7 }, (_, i) => woOn(ymd(addDays(s, i))).length > 0); }
+function weekStreak() {
+  let n = 0; let s = weekStartOf(today());
+  const cnt = st => sum(Array.from({ length: 7 }, (_, i) => woOn(ymd(addDays(st, i))).length ? 1 : 0));
+  if (cnt(s) >= S.gym.target) n++;
+  for (let k = 1; k < 200; k++) { s = addDays(s, -7); if (cnt(s) >= S.gym.target) n++; else break; }
+  return n;
+}
+const exLine = e => `${e.n}${(e.sets > 1 || e.reps > 1) ? ` ${e.sets}×${e.reps}` : ''}${e.kg ? ` @ ${num(e.kg, e.kg % 1 ? 1 : 0)} kg` : ''}`;
+
+/* ================= sample data ================= */
+function seed() {
+  const R = rng(20261129), T = today(), K = tkey(), pick = a => a[Math.floor(R() * a.length)];
+  const Y = T.getFullYear(), g = (text, o = {}) => ({ id: uid(), text, done: false, target: 1, count: 0, ...o });
+  S.sample = true;
+  // goals
+  const pool = LANG === 'es'
+    ? ['Revisar pull requests', 'Llamar a mamá', 'Planificar las comidas de la semana', 'Pedir cita en el dentista', 'Limpiar el piso', 'Escribir en el diario', 'Contestar correos pendientes', 'Poner lavadoras', 'Preparar la demo del sprint', 'Pagar la factura de la luz', 'Leer 20 páginas', '30 minutos de guitarra', 'Actualizar el CV', 'Pedir zapatillas nuevas de correr']
+    : ['Review pull requests', 'Call mum', 'Plan meals for the week', 'Book the dentist', 'Clean the flat', 'Write in my journal', 'Reply to pending emails', 'Do the laundry', 'Prepare sprint demo', 'Pay the electricity bill', 'Read 20 pages', '30 minutes of Spanish guitar', 'Update my CV', 'Order new running shoes'];
+  for (let i = 40; i >= 1; i--) { const k = ymd(addDays(T, -i)); if (R() < .6) { const n = 1 + Math.floor(R() * 3); S.goals[k] = Array.from({ length: n }, () => g(pick(pool), { done: R() < .78 })); } }
+  S.goals[K] = [g(L('Plan my day', 'Planificar el día'), { done: true }), g(L('Deep work sessions', 'Bloques de trabajo profundo'), { target: 2, count: 1 }), g(L('Read 20 pages', 'Leer 20 páginas'), { target: 20, count: 8 }),
+    g(L(`Review ${fd(T, { month: 'long' })} budget`, `Revisar el presupuesto de ${fd(T, { month: 'long' })}`)), g(L('Call mum', 'Llamar a mamá'))];
+  S.goals[ymd(addDays(T, 1))] = [g(L('Send the weekly report to the team', 'Enviar el informe semanal al equipo')), g(L('Gym — push day', 'Gym: día de empuje'))];
+  S.goals[ymd(addDays(T, 3))] = [g(L('Dentist at 17:30', 'Dentista a las 17:30'))];
+  S.goals[ymd(addDays(T, 6))] = [g(L('Dinner with Laura & Pablo', 'Cena con Laura y Pablo'))];
+  S.goals[`${Y}-12-31`] = [g(L('Write my year in review', 'Escribir el resumen de mi año'))];
+  S.goals[`${Y + 1}-01-01`] = [g(L(`Set my ${Y + 1} goals and start the reading list`, `Fijar mis metas de ${Y + 1} y empezar la lista de lectura`))];
+  const from = ymd(addDays(T, -60));
+  S.rec = [{ id: uid(), text: L('Stretch for 10 minutes', 'Estirar 10 minutos'), rule: 'daily', target: 1, from }, { id: uid(), text: L('Inbox zero', 'Bandeja de entrada a cero'), rule: 'weekdays', target: 1, from }];
+  for (let i = 60; i >= 1; i--) { const k = ymd(addDays(T, -i)); S.recDone[k] = {}; S.rec.forEach(r => { if (R() < .72) S.recDone[k][r.id] = 1; }); }
+  S.monthGoals[ymk(T)] = [{ id: uid(), text: L(`${S.gym.target * 4} gym sessions`, `${S.gym.target * 4} sesiones de gym`), done: false }, { id: uid(), text: L('Spend under €1,800', 'Gastar menos de 1.800 €'), done: false }, { id: uid(), text: L('Finish two books', 'Terminar dos libros'), done: true }];
+  S.monthGoals[ymk(addMonths(T, 1))] = [{ id: uid(), text: L('Book flights for the holidays', 'Reservar los vuelos de vacaciones'), done: false }];
+  S.yearGoals[Y] = [{ id: uid(), text: L('Read 24 books', 'Leer 24 libros'), done: false }, { id: uid(), text: L('Save €10,000', 'Ahorrar 10.000 €'), done: false }, { id: uid(), text: L('Run a half marathon', 'Correr una media maratón'), done: true }, { id: uid(), text: L('Cook 10 new recipes', 'Cocinar 10 recetas nuevas'), done: true }];
+  S.yearGoals[Y + 1] = [{ id: uid(), text: L('Visit Japan', 'Viajar a Japón'), done: false }, { id: uid(), text: L('Bench press 100 kg', 'Press de banca con 100 kg'), done: false }];
+  S.notes[K] = L('Client call moved to Tuesday 10:00. Bring the export mock-ups.', 'La llamada con el cliente pasa al martes a las 10:00. Llevar los bocetos de la exportación.');
+  // habits
+  const hp = [.7, .62, .78, .5, .66, .82];
+  for (let i = 120; i >= 0; i--) { const k = ymd(addDays(T, -i)); S.habitLog[k] = {}; S.habits.forEach((h, j) => { if (R() < (i === 0 ? .4 : hp[j])) S.habitLog[k][h.id] = 1; }); }
+  for (let i = 7; i >= 1; i--) S.water[ymd(addDays(T, -i))] = 4 + Math.floor(R() * 5);
+  S.water[K] = 5;
+  for (let i = 10; i >= 1; i--) S.focus.done[ymd(addDays(T, -i))] = Math.floor(R() * 5);
+  S.focus.done[K] = 2;
+  // tickets
+  const H = 36e5, D = 864e5, now = Date.now();
+  const tk = (type, num, title, desc, priority, status, ext = {}) => {
+    const created = now - (ext.age || 3) * D;
+    const t = newTicket({ type, num, title, desc, priority, status: 'todo', createdAt: created, log: [{ t: created, s: 'created' }], ...ext });
+    delete t.age;
+    if (status === 'doing') { t.status = 'doing'; t.timerStart = now - (ext.run || 1) * H; t.startedAt = t.timerStart - (ext.prev || 0); t.spent = ext.prev || 0; t.log.push({ t: t.timerStart, s: 'doing' }); }
+    if (status === 'blocked') { t.status = 'blocked'; t.spent = 2.5 * H; t.startedAt = now - 2 * D; t.log.push({ t: now - 2 * D, s: 'doing' }, { t: now - 2 * D + 2.5 * H, s: 'blocked' }); }
+    if (status === 'done') { t.status = 'done'; t.doneAt = now - (ext.doneAgo || 1) * D; t.spent = (ext.took || 3) * H; t.startedAt = t.doneAt - t.spent; t.log.push({ t: t.startedAt, s: 'doing' }, { t: t.doneAt, s: 'done' }); }
+    delete t.run; delete t.prev; delete t.doneAgo; delete t.took;
+    S.tickets.push(t);
+  };
+  const cl = (arr, n) => arr.map((x, i) => ({ id: uid(), t: x, done: i < n }));
+  tk('req', 2041, L('Export the monthly report as PDF', 'Exportar el informe mensual a PDF'), L('Finance wants a one-click PDF of the monthly report with the company header and page numbers.', 'Finanzas quiere el informe mensual en PDF con un clic, con la cabecera de la empresa y números de página.'), 2, 'doing', { run: 1.4, prev: 2 * H, age: 6, order: 1, due: ymd(addDays(T, 2)), tags: [L('reports', 'informes')], checklist: cl(LANG === 'es' ? ['Acordar el diseño con finanzas', 'Cabecera y pie', 'Saltos de página en tablas largas', 'Botón de descarga', 'Pruebas en Safari'] : ['Agree layout with finance', 'Render header & footer', 'Page breaks for long tables', 'Download button', 'QA on Safari'], 2) });
+  tk('bug', 318, L('Login loop on Safari after a password reset', 'Bucle de login en Safari tras cambiar la contraseña'), L('Users land back on /login after resetting their password. Only Safari 18, cookies look fine.', 'Tras cambiar la contraseña, los usuarios vuelven a /login. Solo en Safari 18; las cookies parecen correctas.'), 1, 'doing', { run: .4, age: 1, order: 0, tags: ['auth'], checklist: cl(LANG === 'es' ? ['Reproducir', 'Revisar la cookie SameSite', 'Corregir y probar'] : ['Reproduce', 'Check SameSite cookie', 'Patch & test'], 1) });
+  tk('bug', 322, L('Totals off by one cent with mixed VAT rates', 'Totales con un céntimo de diferencia con IVA mixto'), L('Invoices with 10% and 21% lines round each line instead of the total.', 'Las facturas con líneas al 10 % y al 21 % redondean cada línea en vez del total.'), 1, 'todo', { age: 2, order: 2, due: K, tags: [L('billing', 'facturación')] });
+  tk('req', 2052, L('Filters on the orders table', 'Filtros en la tabla de pedidos'), L('Status, date range and customer filters. Keep them in the URL.', 'Filtros de estado, rango de fechas y cliente. Que se guarden en la URL.'), 2, 'todo', { age: 4, order: 3, tags: [L('orders', 'pedidos')], checklist: cl(LANG === 'es' ? ['Filtro de estado', 'Rango de fechas', 'Búsqueda de cliente', 'Guardar en la URL'] : ['Status filter', 'Date range', 'Customer search', 'Persist in URL'], 0) });
+  tk('ticket', 1187, L('Client asks to change the invoice address', 'El cliente pide cambiar la dirección de facturación'), L('Acme Ltd moved offices. Update the billing address from next invoice on.', 'Acme S.L. se ha mudado. Actualizar la dirección a partir de la próxima factura.'), 3, 'todo', { age: 1, order: 4, due: ymd(addDays(T, 1)), ref: '' });
+  tk('task', 77, L('Prepare the sprint demo', 'Preparar la demo del sprint'), L('Five minutes: PDF export, Safari fix, new filters.', 'Cinco minutos: exportación a PDF, arreglo de Safari y filtros nuevos.'), 3, 'todo', { age: 3, order: 5, due: ymd(addDays(T, 3)), tags: [L('team', 'equipo')] });
+  tk('ticket', 1190, L('Access request for the new hire', 'Solicitud de acceso para la nueva incorporación'), L('Give Marta read access to the staging dashboard.', 'Dar a Marta acceso de lectura al panel de preproducción.'), 4, 'todo', { age: 0.3, order: 6 });
+  tk('req', 2033, L('Single sign-on with Azure AD', 'Inicio de sesión único con Azure AD'), L('SAML for the enterprise plan.', 'SAML para el plan Enterprise.'), 2, 'blocked', { age: 9, order: 7, blockedReason: L('Waiting for the client’s tenant credentials', 'Esperando las credenciales del tenant del cliente'), tags: ['auth', 'enterprise'] });
+  tk('bug', 311, L('Crash when uploading HEIC photos', 'Error al subir fotos HEIC'), L('Convert to JPEG server-side.', 'Convertir a JPEG en el servidor.'), 1, 'done', { age: 4, doneAgo: 1, took: 3.5 });
+  tk('ticket', 1179, L('Reset 2FA for account #4471', 'Restablecer el 2FA de la cuenta #4471'), L('Identity verified by phone.', 'Identidad verificada por teléfono.'), 2, 'done', { age: 1, doneAgo: .2, took: .3 });
+  tk('req', 2019, L('CSV import with column mapping', 'Importación de CSV con mapeo de columnas'), L('Let users map columns before importing.', 'Que el usuario elija las columnas antes de importar.'), 2, 'done', { age: 12, doneAgo: 3, took: 9 });
+  tk('task', 71, L('Update the API docs for v2', 'Actualizar la documentación de la API v2'), '', 3, 'done', { age: 8, doneAgo: 5, took: 2 });
+  // money
+  const add = (d, type, cat, amt, note) => { if (ymd(d) <= K) S.tx.push({ id: uid(), date: ymd(d), type, cat, amt: Math.round(amt * 100) / 100, note }); };
+  for (let m = -5; m <= 0; m++) {
+    const b = addMonths(T, m), y = b.getFullYear(), mo = b.getMonth(), at = n => new Date(y, mo, Math.min(n, dim(y, mo)));
+    add(at(1), 'inc', 'salary', 2650, L('Monthly salary', 'Nómina')); add(at(1), 'exp', 'housing', 850, L('Rent', 'Alquiler')); add(at(1), 'exp', 'transport', 21.8, L('Metro pass', 'Abono de transporte'));
+    add(at(2), 'exp', 'health', 39.9, L('Gym membership', 'Cuota del gym')); add(at(4), 'exp', 'bills', 42 + R() * 30, L('Electricity', 'Luz')); add(at(5), 'exp', 'bills', 45, L('Internet & phone', 'Internet y móvil'));
+    add(at(7), 'exp', 'subs', 11.99, 'Spotify'); add(at(12), 'exp', 'subs', 13.99, 'Netflix'); add(at(15), 'exp', 'subs', 2.99, 'iCloud+');
+    for (let d = 2; d <= 28; d += 3 + Math.floor(R() * 3)) add(at(d), 'exp', 'groceries', 22 + R() * 55, pick(['Mercadona', 'Lidl', L('Local market', 'Mercado del barrio'), 'Carrefour Express']));
+    for (let i = 0; i < 6; i++) add(at(2 + Math.floor(R() * 27)), 'exp', 'eating', 9 + R() * 38, pick(LANG === 'es' ? ['Comida cerca de la oficina', 'Cena con amigos', 'Café y bollo', 'Noche de sushi', 'Tapas'] : ['Lunch near the office', 'Dinner with friends', 'Coffee & pastry', 'Sushi night', 'Tapas']));
+    for (let i = 0; i < 2; i++) add(at(3 + Math.floor(R() * 25)), 'exp', 'leisure', 9 + R() * 40, pick(LANG === 'es' ? ['Cine', 'Entradas de concierto', 'Librería', 'Pista de pádel'] : ['Cinema', 'Concert tickets', 'Bookshop', 'Padel court']));
+    add(at(8 + Math.floor(R() * 18)), 'exp', 'shopping', 25 + R() * 90, pick(LANG === 'es' ? ['Zapatillas nuevas', 'Abrigo de invierno', 'Pedido de Amazon', 'Lámpara de escritorio'] : ['New trainers', 'Winter jacket', 'Amazon order', 'Desk lamp']));
+    if (R() < .5) add(at(10 + Math.floor(R() * 15)), 'exp', 'health', 6 + R() * 18, L('Pharmacy', 'Farmacia'));
+    if (m % 2 === 0) add(at(18), 'inc', 'freelance', 300 + Math.round(R() * 300), L('Freelance invoice', 'Factura freelance'));
+  }
+  // savings
+  const hist = (months, amt, startExtra = 0) => { const h = []; if (startExtra) h.push({ d: ymd(addMonths(T, -months - 1)), a: startExtra }); for (let i = months; i >= 0; i--) h.push({ d: ymd(new Date(addMonths(T, -i).getFullYear(), addMonths(T, -i).getMonth(), 2)), a: amt }); return h.filter(x => x.d <= K); };
+  S.savings = [
+    { id: uid(), n: L('Emergency fund', 'Fondo de emergencia'), target: 6000, deadline: '', c: '#64D2FF', hist: hist(13, 300) },
+    { id: uid(), n: L('Index fund', 'Fondo indexado'), target: 3000, deadline: `${Y}-12`, c: '#30D158', hist: hist(10, 175, 175) },
+    { id: uid(), n: L('Trip to Japan', 'Viaje a Japón'), target: 3500, deadline: `${Y + 1}-10`, c: '#FF375F', hist: hist(8, 150) },
+    { id: uid(), n: L('New laptop', 'Portátil nuevo'), target: 1800, deadline: `${Y + 1}-03`, c: '#7D7AFF', hist: hist(6, 130, 10) }];
+  // gym
+  const X = (en, es) => L(en, es);
+  const EX = {
+    Push: [[X('Bench press', 'Press de banca'), 4, 8, 70], [X('Overhead press', 'Press militar'), 3, 8, 42.5], [X('Incline dumbbell press', 'Press inclinado con mancuernas'), 3, 10, 26], [X('Triceps pushdown', 'Extensión de tríceps en polea'), 3, 12, 25]],
+    Pull: [[X('Deadlift', 'Peso muerto'), 3, 5, 110], [X('Pull-ups', 'Dominadas'), 4, 8, 0], [X('Barbell row', 'Remo con barra'), 4, 8, 60], [X('Biceps curl', 'Curl de bíceps'), 3, 12, 12]],
+    Legs: [[X('Back squat', 'Sentadilla'), 4, 6, 90], [X('Romanian deadlift', 'Peso muerto rumano'), 3, 8, 80], [X('Leg press', 'Prensa de piernas'), 3, 12, 160], [X('Calf raise', 'Elevación de gemelos'), 4, 15, 60]],
+    Upper: [[X('Bench press', 'Press de banca'), 3, 6, 75], [X('Pull-ups', 'Dominadas'), 3, 8, 0], [X('Dumbbell shoulder press', 'Press de hombro con mancuernas'), 3, 10, 20], [X('Seated cable row', 'Remo sentado en polea'), 3, 12, 55]],
+    Cardio: [[X('Zone 2 run', 'Carrera en zona 2'), 1, 1, 0]],
+  };
+  for (let i = 84; i >= 1; i--) {
+    const d = addDays(T, -i), ty = S.gym.plan[d.getDay()];
+    if (ty === 'Rest' || R() > .82) continue;
+    const step = Math.floor((84 - i) / 21) * 2.5;
+    S.workouts.push({ id: uid(), date: ymd(d), type: ty, min: ty === 'Cardio' ? 35 + Math.floor(R() * 15) : 50 + Math.floor(R() * 25), notes: '', ex: EX[ty].map(([n, s, r, kg]) => ({ n, sets: s, reps: r, kg: kg ? kg + (kg >= 40 ? step : 0) : 0 })) });
+  }
+  for (let i = 12; i >= 0; i--) S.weight.push({ d: ymd(addDays(T, -i * 7 - 1)), kg: Math.round((78.6 - (12 - i) * .15 + (R() - .5) * .5) * 10) / 10 });
+}
+function clearSample() {
+  snapshot();
+  Object.assign(S, { goals: {}, rec: [], recDone: {}, monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, tickets: [], tx: [], savings: [], workouts: [], weight: [], water: {}, sample: false });
+  S.focus.done = {}; save(); render(false);
+  toast(L('Sample data cleared — it’s all yours now', 'Datos de ejemplo borrados: ahora es todo tuyo'), 'check', { undo: true });
+}
+
+/* ================= optional auto-save to a file (Chrome / Edge) ================= */
+let fileHandle = null, lastFileSave = 0;
+const idb = (mode, fn) => new Promise((res, rej) => { const r = indexedDB.open('dp-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => { const tx = r.result.transaction('h', mode); const st = tx.objectStore('h'); const q = fn(st); tx.oncomplete = () => res(q?.result); tx.onerror = () => rej(tx.error); }; r.onerror = () => rej(r.error); });
+async function fileRestore() { try { fileHandle = await idb('readonly', s => s.get('data')) || null; } catch { fileHandle = null; } }
+async function fileLink() {
+  if (!window.showSaveFilePicker) { toast(L('Your browser can’t link files — use Export instead', 'Tu navegador no puede vincular archivos: usa Exportar'), 'info'); return; }
+  try { fileHandle = await showSaveFilePicker({ suggestedName: 'daily-planner-data.json', types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] }); await idb('readwrite', s => s.put(fileHandle, 'data')); await fileMirror(true); toast(L('Auto-save file linked', 'Archivo de autoguardado vinculado'), 'check'); render(false); } catch (e) { if (e.name !== 'AbortError') toast(L('Could not link the file', 'No se pudo vincular el archivo'), 'info'); }
+}
+async function fileUnlink() { fileHandle = null; try { await idb('readwrite', s => s.delete('data')); } catch { } render(false); }
+async function fileMirror(force) {
+  if (!fileHandle) return;
+  try {
+    let p = await fileHandle.queryPermission?.({ mode: 'readwrite' });
+    if (p !== 'granted' && force) p = await fileHandle.requestPermission?.({ mode: 'readwrite' });
+    if (p !== 'granted') return;
+    const w = await fileHandle.createWritable(); await w.write(JSON.stringify(S, null, 1)); await w.close();
+    lastFileSave = Date.now();
+  } catch (e) { console.warn('file save', e); }
+}

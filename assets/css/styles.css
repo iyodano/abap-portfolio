@@ -683,6 +683,50 @@ html[lang="es"] [lang="en"], html[lang="en"] [lang="es"] { display: none !import
 @media (hover: none) { .quest-teaser:hover { transform: none; border-color: rgba(244, 203, 110, .3); } }
 @media (prefers-reduced-motion: reduce) { .qt-walk { animation: none; display: none; } }
 
+/* ---------- Daily Planner teaser (the app itself is planner.html) ---------- */
+.planner-teaser { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: center;
+  border-radius: var(--r-card); padding: clamp(20px, 3.5vw, 34px); color: inherit; text-decoration: none; transition: transform .3s var(--ease), border-color .3s; }
+.planner-teaser.glass { border-color: rgba(48, 209, 88, .28);
+  background: radial-gradient(520px 320px at 88% 10%, rgba(48, 209, 88, .14), transparent 70%),
+              linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03) 62%), rgba(4, 14, 24, .4); }
+.planner-teaser:hover { transform: translateY(-3px); border-color: rgba(48, 209, 88, .55); }
+.pt-copy { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.pt-copy > p:not(.eyebrow) { color: var(--ink-dim); }
+.pt-eyebrow { color: #5fe07f; }
+.pt-title { font-weight: 700; font-size: clamp(32px, 4.4vw, 46px); line-height: 1.05; letter-spacing: -.035em;
+  background: linear-gradient(180deg, #ffffff 15%, #8ff0a8 70%, #30d158); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.planner-teaser .tags { margin-top: 2px; }
+.planner-teaser .tag { background: rgba(48, 209, 88, .1); color: #a8f0bb; border-color: rgba(48, 209, 88, .28); }
+.btn.pt-btn { margin-top: 8px; background: linear-gradient(180deg, #6ee68d, #2fbf57); color: #03140a; border-color: transparent;
+  box-shadow: 0 10px 30px -12px rgba(48, 209, 88, .9), inset 0 1px 0 rgba(255, 255, 255, .55); }
+.planner-teaser:hover .pt-btn { background: linear-gradient(180deg, #8af0a3, #3ccc63); }
+.pt-art { width: 100%; height: auto; overflow: visible; font-family: var(--font-mono); }
+.pt-tk rect:first-child { fill: rgba(255, 255, 255, .06); stroke: rgba(255, 255, 255, .16); stroke-width: 1.2; }
+.pt-doing rect:first-child { fill: rgba(10, 132, 255, .14); stroke: rgba(10, 132, 255, .6); }
+.pt-closed { opacity: .55; }
+.pt-notch { fill: #06101f; }
+.pt-tear { stroke: rgba(255, 255, 255, .14); stroke-dasharray: 4 4; stroke-width: 1.2; }
+.pt-code { font-size: 11.5px; font-weight: 600; fill: #c9d6ee; letter-spacing: .02em; }
+.pt-pri { font-size: 11px; font-weight: 700; fill: var(--ink-dim); }
+.pt-p1 { fill: #ff453a; } .pt-p2 { fill: #ff9f0a; }
+.pt-line { fill: rgba(255, 255, 255, .2); }
+.pt-timer { font-size: 12.5px; font-weight: 600; fill: #7cc0ff; }
+.pt-live { fill: #0a84ff; animation: pt-live 1.8s ease-in-out infinite; }
+@keyframes pt-live { 50% { opacity: .25; } }
+.pt-done { fill: rgba(48, 209, 88, .18); stroke: rgba(48, 209, 88, .5); }
+.pt-check { fill: none; stroke: #30d158; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pt-ring-bg { fill: none; stroke: rgba(255, 255, 255, .1); stroke-width: 8; }
+.pt-ring-fg { fill: none; stroke: #30d158; stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(48, 209, 88, .7)); transition: stroke-dasharray .8s var(--ease); }
+.planner-teaser:hover .pt-ring-fg { stroke-dasharray: 83 100; }
+.pt-ring-n { font-size: 17px; font-weight: 700; fill: #fff; text-anchor: middle; font-family: var(--font-display); }
+.pt-ring-l { font-size: 11px; fill: var(--ink-dim); text-anchor: middle; font-family: var(--font-body); }
+@media (max-width: 760px) {
+  .planner-teaser { grid-template-columns: minmax(0, 1fr); }
+  .pt-art { order: -1; max-width: 420px; margin: 0 auto; }
+}
+@media (hover: none) { .planner-teaser:hover { transform: none; border-color: rgba(48, 209, 88, .28); } }
+@media (prefers-reduced-motion: reduce) { .pt-live { animation: none; } .pt-ring-fg { transition: none; } }
+
 /* ---------- Section colours and numbering ----------
    --sec (r, g, b) per section: label, line, title glow, icons, tags and open card. */
 main { counter-reset: sec; --sec: 114, 182, 255; }

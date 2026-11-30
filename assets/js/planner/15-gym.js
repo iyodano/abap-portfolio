@@ -1,0 +1,121 @@
+/* ================= GYM ================= */
+PAGES.gym = {
+  t: 'Gym', es: 'Gym', ic: 'gym',
+  render() {
+    return `${P.ghead()}<div class="g">${P.gkpi()}${P.heat()}${P.plan()}${P.wlist()}<div class="s5" style="display:grid;gap:16px;align-content:start">${P.bw()}${P.prs()}</div></div>`;
+  },
+  mount(v) { $$('.hscroll', v).forEach(e => { e.scrollLeft = e.scrollWidth; }); },
+};
+P.ghead = () => {
+  const n = weekWorkouts().filter(Boolean).length, plan = S.gym.plan[today().getDay()], st = weekStreak();
+  return `<div class="ph" data-part="ghead"><div><h1 data-reveal>Gym</h1><p>${L(`<b>${n} of ${S.gym.target}</b> sessions this week · ${st}-week streak · today is ${esc(plan.toLowerCase())}${plan === 'Rest' ? '' : ' day'}`, `<b>${n} de ${S.gym.target}</b> sesiones esta semana · racha de ${st} semana${st === 1 ? '' : 's'} · hoy toca ${esc(wt(plan).toLowerCase())}`)}</p></div>
+    <div class="acts"><button class="btn" data-a="bwAdd">${ic('scale', 17)}${L('Bodyweight', 'Peso')}</button><button class="btn pri" data-a="logWorkout">${ic('plus', 17, '', 2.2)}${L('Log workout', 'Apuntar entreno')}</button></div></div>`;
+};
+P.gkpi = () => {
+  const y = String(today().getFullYear()), n = weekWorkouts().filter(Boolean).length, yr = S.workouts.filter(w => w.date.startsWith(y));
+  const W = [...S.weight].sort((a, b) => a.d.localeCompare(b.d)), last = W[W.length - 1], ref = W.filter(w => w.d <= ymd(addDays(today(), -28))).pop();
+  const dl = last && ref ? last.kg - ref.kg : null, tg = S.gym.target, togo = Math.max(0, tg - n), tr = dur(sum(yr, w => w.min) * 60000);
+  const k = [
+    ['gym', L('This week', 'Esta semana'), n, 'int', L(`target ${tg} · ${togo} to go`, `objetivo ${tg} · faltan ${togo}`)],
+    ['flame', L('Week streak', 'Racha semanal'), weekStreak(), 'int', L(`weeks hitting ${tg}+ sessions`, `semanas con ${tg}+ sesiones`)],
+    ['cal', L(`Sessions in ${y}`, `Sesiones en ${y}`), yr.length, 'int', L(`${tr} trained`, `${tr} entrenados`)],
+    ['scale', L('Bodyweight', 'Peso corporal'), last?.kg || 0, 'kg', dl != null ? `<b class="${dl <= 0 ? 'up' : 'down'}">${dl > 0 ? '+' : ''}${num(dl, 1)} kg</b> ${L('in 4 weeks', 'en 4 semanas')}` : L('log your first weigh-in', 'apunta tu primer pesaje')]];
+  return `<div class="s12 g" data-part="gkpi" style="gap:16px">${k.map(([i, l, v, f, s]) => `<div class="card kpi s3"><div class="lb">${ic(i, 16)}${l}</div><div class="v" data-count="${v}" data-fmt="${f}">${v ? FMT[f](v) : '—'}</div><div class="sub">${s}</div></div>`).join('')}</div>`;
+};
+P.heat = () => {
+  const end = addDays(weekStartOf(today()), 6), start = addDays(end, -7 * 53 + 1), T = tkey(), cells = [], months = [];
+  for (let i = 0; i < 7 * 53; i++) {
+    const d = addDays(start, i), k = ymd(d), w = woOn(k), col = Math.floor(i / 7), row = i % 7;
+    if (row === 0 && d.getDate() <= 7) months.push(`<span style="left:${col * 16}px">${cap(fd(d, { month: 'short' }).replace('.', ''))}</span>`);
+    cells.push(k > T ? '<i class="b"></i>' : `<i${k === T ? ' class="t"' : ''} data-cell="${row},${col}" title="${cap(fd(d, { weekday: 'short', day: 'numeric', month: 'short' }))}${w.length ? ' · ' + esc(w.map(x => `${wt(x.type)} ${x.min}′`).join(', ')) : ''}" style="${w.length ? `background:${WCOL[w[0].type] || 'var(--acc)'};opacity:${(.55 + Math.min(1, w[0].min / 80) * .45).toFixed(2)}` : ''}"></i>`);
+  }
+  const used = [...new Set(S.workouts.map(w => w.type))];
+  return `<div class="card s8" data-part="heat"><div class="ch"><h3>${ic('cal', 17)}${L('Last 12 months', 'Últimos 12 meses')}</h3><span class="legend" style="flex-wrap:wrap">${used.map(t => `<i style="background:${WCOL[t]}"></i>${esc(wt(t))}`).join('&nbsp;')}</span></div>
+    <div class="hscroll" style="overflow-x:auto"><div style="min-width:${53 * 16}px"><div class="hmonths">${months.join('')}</div><div class="heat">${cells.join('')}</div></div></div>
+    <div class="tbreak">${used.map(t => { const Lw = S.workouts.filter(w => w.type === t); return `<div><span><i style="background:${WCOL[t]}"></i>${esc(wt(t))}</span><b data-count="${Lw.length}">${Lw.length}</b><span>${L('avg', 'media')} ${Math.round(sum(Lw, w => w.min) / Lw.length)} min</span></div>`; }).join('')}</div></div>`;
+};
+P.plan = () => {
+  const ws = S.profile.weekStart ?? 1, td = today().getDay();
+  return `<div class="card s4" data-part="plan"><div class="ch"><h3>${ic('queue', 17)}${L('Weekly plan', 'Plan semanal')}</h3><span class="row" style="gap:6px;font-size:13px;color:var(--ink3)">${L('Target', 'Objetivo')}<input class="in sm" type="number" min="1" max="14" value="${S.gym.target}" data-ch="gTarget" style="width:56px" aria-label="${L('Sessions per week', 'Sesiones por semana')}"></span></div>
+    <div class="plan">${Array.from({ length: 7 }, (_, i) => { const d = (ws + i) % 7; return `<div class="pd${d === td ? ' tdy' : ''}"><b>${cap(dayName(d, 'short').replace('.', ''))}</b><select class="in sm" data-ch="gPlan" data-d="${d}" aria-label="${L('Plan for', 'Plan del')} ${dayName(d)}">${WTYPES.map(t => `<option value="${t}"${S.gym.plan[d] === t ? ' selected' : ''}>${esc(wt(t))}</option>`).join('')}</select></div>`; }).join('')}</div></div>`;
+};
+CH.gPlan = el => { S.gym.plan[el.dataset.d] = el.value; save(); refresh('ghead'); const dn = dayName(+el.dataset.d); toast(L(`${dn}s are now ${el.value.toLowerCase()}`, `Los ${dn} ahora toca ${wt(el.value).toLowerCase()}`), 'cal'); };
+CH.gTarget = el => { S.gym.target = clamp(+el.value || 1, 1, 14); save(); refresh('ghead', 'gkpi', 'gymweek'); };
+P.wlist = () => {
+  const Lw = [...S.workouts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, U.wAll ? 200 : 8);
+  return `<div class="card s7" data-part="wlist"><div class="ch"><h3>${ic('gym', 17)}${L('Recent workouts', 'Entrenos recientes')}</h3><span class="faint" style="font-size:13px">${L(`${S.workouts.length} logged`, `${S.workouts.length} apuntados`)}</span></div>
+    ${Lw.length ? Lw.map(w => `<div class="wo${U.wOpen === w.id ? ' open' : ''}" data-a="woOpen" data-id="${w.id}" data-flip="${w.id}">
+      <div class="h"><span class="d">${esc(relDay(w.date))}</span><span class="chip" style="color:${WCOL[w.type]};background:${WCOL[w.type]}1f;box-shadow:inset 0 0 0 1px ${WCOL[w.type]}44">${esc(wt(w.type))}</span><span class="sp"></span><span class="faint nowrap" style="font-size:13px">${w.min} min · ${w.ex.length} ${L('ex.', 'ej.')}</span></div>
+      <div class="sum">${esc(w.ex.map(exLine).join(' · ') || w.notes || '')}</div>
+      <div class="ex">${w.ex.map(e => `<div><span>${esc(e.n)}</span><span>${e.sets > 1 || e.reps > 1 ? `${e.sets} × ${e.reps}` : ''}${e.kg ? ` @ ${num(e.kg, e.kg % 1 ? 1 : 0)} kg` : ''}</span></div>`).join('')}
+        ${w.notes ? `<p class="faint" style="margin:6px 0 0">${esc(w.notes)}</p>` : ''}
+        <div class="row end" style="margin-top:8px"><button class="btn sm ghost" data-a="woCopy" data-id="${w.id}">${ic('repeat', 14)}${L('Repeat today', 'Repetir hoy')}</button><button class="btn sm ghost" data-a="woEdit" data-id="${w.id}">${ic('edit', 14)}${L('Edit', 'Editar')}</button><button class="btn sm ghost danger" data-a="woDel" data-id="${w.id}">${ic('trash', 14)}${L('Delete', 'Borrar')}</button></div></div>
+    </div>`).join('') + (S.workouts.length > 8 ? `<div class="row end" style="margin-top:10px"><button class="btn sm ghost" data-a="wAll">${U.wAll ? L('Show fewer', 'Ver menos') : L('Show all', 'Ver todos')}</button></div>` : '')
+      : `<div class="empty">${ic('gym', 30)}${L('No workouts yet. Log your first one — it takes 20 seconds.', 'Aún no hay entrenos. Apunta el primero: son 20 segundos.')}</div>`}</div>`;
+};
+A.woOpen = el => { U.wOpen = U.wOpen === el.dataset.id ? null : el.dataset.id; flip(document.body, () => refresh('wlist')); };
+A.wAll = () => { U.wAll = !U.wAll; refresh('wlist'); };
+const gymParts = () => ['ghead', 'gkpi', 'heat', 'wlist', 'prs', 'gymweek'];
+A.woDel = el => { snapshot(); S.workouts = S.workouts.filter(w => w.id !== el.dataset.id); save(); flip(document.body, () => refresh(...gymParts())); toast(L('Workout deleted', 'Entreno borrado'), 'trash', { undo: true }); };
+A.woEdit = el => workoutModal(S.workouts.find(w => w.id === el.dataset.id));
+A.woCopy = el => { const w = S.workouts.find(x => x.id === el.dataset.id); workoutModal({ ...JSON.parse(JSON.stringify(w)), id: null, date: tkey() }); };
+P.prs = () => {
+  const best = {};
+  S.workouts.forEach(w => w.ex.forEach(e => { if (e.kg > 0 && (!best[e.n] || e.kg > best[e.n].kg || (e.kg === best[e.n].kg && w.date < best[e.n].d))) best[e.n] = { kg: e.kg, d: w.date, r: e.reps }; }));
+  const Lr = Object.entries(best).sort((a, b) => b[1].kg - a[1].kg).slice(0, 7);
+  return `<div class="card" data-part="prs"><div class="ch"><h3>${ic('trophy', 17)}${L('Personal records', 'Récords personales')}</h3></div>
+    ${Lr.length ? `<div class="prs">${Lr.map(([n, b]) => `<div><span>${esc(n)}</span><span><b>${num(b.kg, b.kg % 1 ? 1 : 0)} kg</b><small>× ${b.r} · ${esc(relDay(b.d))}</small></span></div>`).join('')}</div>` : `<div class="empty">${L('Log weights to see your records.', 'Apunta pesos para ver tus récords.')}</div>`}</div>`;
+};
+P.bw = () => `<div class="card" data-part="bw"><div class="ch"><h3>${ic('scale', 17)}${L('Bodyweight', 'Peso corporal')}</h3><button class="btn sm" data-a="bwAdd">${ic('plus', 14, '', 2.2)}${L('Weigh-in', 'Pesaje')}</button></div>
+  ${S.weight.length > 1 ? `<div class="fig" style="height:150px" data-fn="bw"><svg></svg></div>` : `<div class="empty">${L('Two weigh-ins and you’ll get a trend line.', 'Con dos pesajes verás la tendencia.')}</div>`}</div>`;
+DRAW.bw = (el, first) => {
+  const svg = $('svg', el), W = el.clientWidth, H = el.clientHeight, D = [...S.weight].sort((a, b) => a.d.localeCompare(b.d)).slice(-20);
+  const lo = Math.min(...D.map(x => x.kg)) - .6, hi = Math.max(...D.map(x => x.kg)) + .6, Lp = 36, R = 10, T = 10, B = 22;
+  const X = i => Lp + i / (D.length - 1) * (W - Lp - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const line = D.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.kg).toFixed(1)}`).join('');
+  svg.innerHTML = `<g class="axis">${[hi - .6, (hi + lo) / 2, lo + .6].map(v => `<line x1="${Lp}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.06)"/><text x="${Lp - 8}" y="${Y(v) + 4}" text-anchor="end">${num(v, 1)}</text>`).join('')}
+    <text x="${Lp}" y="${H - 4}">${esc(fd(D[0].d, { day: 'numeric', month: 'short' }))}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${esc(fd(D[D.length - 1].d, { day: 'numeric', month: 'short' }))}</text></g>
+    <path ${first ? 'data-draw' : ''} d="${line}" fill="none" stroke="var(--teal)" stroke-width="2.4" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px rgba(100,210,255,.5))"/>
+    ${D.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.kg)}" r="${i === D.length - 1 ? 4.5 : 2.5}" fill="${i === D.length - 1 ? 'var(--teal)' : 'rgba(100,210,255,.6)'}"><title>${esc(fd(p.d, { day: 'numeric', month: 'short' }))}: ${num(p.kg, 1)} kg</title></circle>`).join('')}`;
+  if (first) $$('[data-draw]', svg).forEach(p => drawPath(p, 300));
+};
+A.bwAdd = () => weightModal();
+function weightModal() {
+  const last = [...S.weight].sort((a, b) => a.d.localeCompare(b.d)).pop();
+  modal(L('Log bodyweight', 'Apuntar peso'), `<div class="grid2"><label class="f">${L('Weight (kg)', 'Peso (kg)')}<input class="in" name="kg" inputmode="decimal" placeholder="${last ? num(last.kg, 1) : '75.0'}" required></label><label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="d" value="${tkey()}"></label></div>`, {
+    submit: L('Save', 'Guardar'), onSubmit: v => { const kg = parseFloat(String(v.kg).replace(',', '.')); if (!(kg > 20 && kg < 400)) return false; S.weight = S.weight.filter(w => w.d !== v.d); S.weight.push({ d: v.d || tkey(), kg: Math.round(kg * 10) / 10 }); save(); if (cur === 'gym') refresh('bw', 'gkpi'); else refresh('bw'); toast(L(`${num(kg, 1)} kg logged`, `${num(kg, 1)} kg apuntados`), 'scale'); }
+  });
+}
+/* workout modal with exercise rows */
+const exNames = () => [...new Set(S.workouts.flatMap(w => w.ex.map(e => e.n)))].sort();
+const exRow = (e = {}) => `<div class="exr"><input class="in sm" name="n" list="exList" value="${esc(e.n || '')}" placeholder="${L('Exercise', 'Ejercicio')}" aria-label="${L('Exercise', 'Ejercicio')}"><input class="in sm" name="sets" type="number" min="0" value="${e.sets ?? 3}" aria-label="${L('Sets', 'Series')}"><input class="in sm" name="reps" type="number" min="0" value="${e.reps ?? 10}" aria-label="${L('Reps', 'Repeticiones')}"><input class="in sm" name="kg" inputmode="decimal" value="${e.kg || ''}" placeholder="kg" aria-label="${L('Kilos', 'Kilos')}"><button type="button" class="btn sm ic ghost" data-a="exDel" aria-label="${L('Remove', 'Quitar')}">${ic('x', 14)}</button></div>`;
+function workoutModal(w) {
+  const date = w?.date || tkey(), type = w?.type || (S.gym.plan[pd(date).getDay()] !== 'Rest' ? S.gym.plan[pd(date).getDay()] : 'Full body');
+  const editing = !!w?.id;
+  const last = !w ? [...S.workouts].filter(x => x.type === type).sort((a, b) => b.date.localeCompare(a.date))[0] : null;
+  const ex = w?.ex || last?.ex || [{}, {}, {}];
+  modal(editing ? L('Edit workout', 'Editar entreno') : L('Log a workout', 'Apuntar un entreno'), `
+    <div class="grid3"><label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="date" value="${date}"></label>
+      <label class="f">${L('Type', 'Tipo')}<select class="in" name="type" data-ch="woType">${WTYPES.filter(t => t !== 'Rest').map(t => `<option value="${t}"${t === type ? ' selected' : ''}>${esc(wt(t))}</option>`).join('')}</select></label>
+      <label class="f">${L('Minutes', 'Minutos')}<input class="in" type="number" name="min" min="1" value="${w?.min || (type === 'Cardio' ? 40 : 60)}"></label></div>
+    <div class="fld"><span>${L('Exercises', 'Ejercicios')} ${last ? `<span class="faint" style="font-weight:500">${L(`· prefilled from your last ${esc(type.toLowerCase())} day`, `· rellenado con tu último día de ${esc(wt(type).toLowerCase())}`)}</span>` : ''}</span>
+      <div class="exr exh"><span>${L('Exercise', 'Ejercicio')}</span><span>${L('Sets', 'Series')}</span><span>${L('Reps', 'Reps')}</span><span>Kg</span><span></span></div>
+      <div id="exRows" style="display:grid;gap:6px">${ex.map(exRow).join('')}</div>
+      <button type="button" class="btn sm ghost" data-a="exAdd" style="justify-self:start">${ic('plus', 14)}${L('Add exercise', 'Añadir ejercicio')}</button>
+      <datalist id="exList">${exNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+    <label class="f">${L('Notes', 'Notas')}<input class="in" name="notes" value="${esc(w?.notes || '')}" placeholder="${L('How did it feel?', '¿Qué tal fue?')}"></label>`,
+    {
+      wide: true, submit: editing ? L('Save', 'Guardar') : L('Log workout', 'Apuntar entreno'), onSubmit: (v, f) => {
+        const rows = $$('#exRows .exr', f).map(r => ({ n: r.querySelector('[name=n]').value.trim(), sets: +r.querySelector('[name=sets]').value || 0, reps: +r.querySelector('[name=reps]').value || 0, kg: parseFloat(String(r.querySelector('[name=kg]').value).replace(',', '.')) || 0 })).filter(e => e.n);
+        const rec = { id: editing ? w.id : uid(), date: v.date || tkey(), type: v.type, min: +v.min || 0, notes: v.notes.trim(), ex: rows };
+        const prevBest = {}; S.workouts.filter(x => x.id !== rec.id).forEach(x => x.ex.forEach(e => { if (e.kg > (prevBest[e.n] || 0)) prevBest[e.n] = e.kg; }));
+        if (editing) S.workouts = S.workouts.map(x => x.id === rec.id ? rec : x); else S.workouts.push(rec);
+        save(); if (cur === 'gym') flip(document.body, () => refresh(...gymParts())); else refresh('gymweek', 'mgrid', 'pday', 'prs', 'yglance');
+        const pr = rows.find(e => e.kg > 0 && prevBest[e.n] && e.kg > prevBest[e.n]);
+        toast(pr ? L(`New PR: ${pr.n} ${num(pr.kg, 1)} kg`, `Nuevo récord: ${pr.n} ${num(pr.kg, 1)} kg`) : editing ? L('Workout updated', 'Entreno actualizado') : L(`${v.type} logged — nice`, `${wt(v.type)} apuntado. ¡Bien!`), pr ? 'trophy' : 'gym');
+      }
+    });
+}
+A.exAdd = () => { $('#exRows').insertAdjacentHTML('beforeend', exRow({ sets: 3, reps: 10 })); const r = $('#exRows').lastElementChild; r.querySelector('input').focus(); if (!reduced()) r.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: CB }); };
+A.exDel = el => el.closest('.exr').remove();
+CH.woType = el => { const last = [...S.workouts].filter(x => x.type === el.value).sort((a, b) => b.date.localeCompare(a.date))[0]; const rows = $('#exRows'); if (last && rows) { rows.innerHTML = last.ex.map(exRow).join(''); toast(L(`Prefilled from your last ${el.value.toLowerCase()} day`, `Rellenado con tu último día de ${wt(el.value).toLowerCase()}`), 'repeat'); } };
