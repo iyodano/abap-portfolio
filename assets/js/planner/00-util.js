@@ -108,6 +108,7 @@ const IC = {
   scale: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9.5a4 4 0 0 1 6 0l-2 2.5h-2z"/>',
   trophy: '<path d="M8 4.5h8v5a4 4 0 0 1-8 0zM8 6.5H5a3 3 0 0 0 3 4M16 6.5h3a3 3 0 0 1-3 4M12 13.5V17M8.5 20h7M9.5 17h5v3h-5z"/>',
   cmd: '<path d="M9 6.5A2.5 2.5 0 1 0 6.5 9H9zM9 9v6M15 9H9M15 6.5A2.5 2.5 0 1 1 17.5 9H15zM15 9v6M9 15H6.5A2.5 2.5 0 1 0 9 17.5zM15 15h2.5a2.5 2.5 0 1 1-2.5 2.5z"/>',
+  pin: '<path d="M9 3.5h6l-1 6.2 3.5 3.3h-11L10 9.7z"/><path d="M12 13v7.5"/>',
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5zM10 20.5a2 2 0 0 0 4 0"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/>',
   inbox: '<path d="M4 13.5 6.5 5h11L20 13.5V19H4z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/>',
@@ -230,3 +231,5 @@ function ripple(el, e) {
   d.style.cssText = `width:${s}px;height:${s}px;left:${(e?.clientX ?? r.left + r.width / 2) - r.left - s / 2}px;top:${(e?.clientY ?? r.top + r.height / 2) - r.top - s / 2}px`;
   el.appendChild(d); setTimeout(() => d.remove(), 650);
 }
+/* local date-time as used by <input type="datetime-local">: 2026-11-30T18:05 */
+const localISO = d => `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;

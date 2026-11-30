@@ -7,7 +7,7 @@ const IN = {};         // input handlers: data-inp
 const F = {};          // form submit handlers: form[data-f]
 const DROP = {};       // drag & drop handlers by group
 const DRAW = {};       // size-aware charts: [data-fn] -> DRAW[fn](el, first)
-const NAV = ['home', 'work', 'planner', 'finance', 'savings', 'gym'];
+const NAV = ['home', 'work', 'planner', 'finance', 'notes', 'gym'];
 let cur = null;
 const U = { sel: null, calM: null, wxBusy: false };   // ephemeral UI state
 
@@ -15,7 +15,7 @@ const U = { sel: null, calM: null, wxBusy: false };   // ephemeral UI state
 function applyTheme() {
   const a = ACCENTS[S.profile.accent] || ACCENTS.green, r = document.documentElement.style;
   r.setProperty('--acc', a[0]); r.setProperty('--acc-rgb', a[1]); r.setProperty('--on-acc', a[2]);
-  document.body.classList.toggle('black', S.profile.bg === 'black');
+  if (typeof mountBg === 'function') mountBg();
 }
 function scene() {
   const W = 1600, H = 900;
@@ -52,13 +52,20 @@ const pt = k => L(PAGES[k].t, PAGES[k].es);   // page title in the current langu
 const initials = () => (S.profile.name || '').trim().split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 const greetName = () => `${greet()}${firstName() ? ', ' + firstName() : ''}`;
 const firstName = () => (S.profile.name || '').split(/\s+/)[0];
+/* every section has its own colour (iOS Settings style): rail icon, page badge and card icons */
+const PTONE = { home: 'var(--acc)', work: '#0A84FF', planner: '#7D7AFF', finance: '#FFB340', notes: '#FFD60A', gym: '#FF375F', settings: '#8E8E93' };
+const LIGHT_TONES = ['#FFD60A', '#FFB340', '#63E6BE', '#64D2FF', '#40C8E0', '#AC8E68'];
+const toneInk = c => LIGHT_TONES.includes(c) ? '#141414' : '#fff';
+function decoratePh(root) {
+  $$('.ph', root).forEach(ph => { const d = ph.firstElementChild; if (d && !d.querySelector('.pbadge')) d.insertAdjacentHTML('afterbegin', `<span class="pbadge" aria-hidden="true">${ic(PAGES[cur].ic, 24, '', 2)}</span>`); });
+}
 function shell() {
-  $('#bg').innerHTML = scene();
+  mountBg();
   $('#rail').innerHTML = `<div class="pill"></div>
     <div class="logo" title="Daily Planner">${ic('logo', 22, '', 2)}</div>
-    <nav>${NAV.map(k => `<button class="rb" data-go="${k}" aria-label="${pt(k)}">${ic(PAGES[k].ic, 21)}<span class="tip">${pt(k)}</span></button>`).join('')}</nav>
+    <nav>${NAV.map(k => `<button class="rb" data-go="${k}" aria-label="${pt(k)}" style="--tone:${PTONE[k]};--tink:${toneInk(PTONE[k])}">${ic(PAGES[k].ic, 21)}<span class="tip">${pt(k)}</span></button>`).join('')}</nav>
     <div class="sp"></div>
-    <button class="rb rset" data-go="settings" aria-label="${pt('settings')}">${ic('settings', 21)}<span class="tip">${pt('settings')}</span></button>
+    <button class="rb rset" data-go="settings" aria-label="${pt('settings')}" style="--tone:${PTONE.settings}">${ic('settings', 21)}<span class="tip">${pt('settings')}</span></button>
     <button class="avatar" data-a="acctMenu" aria-label="${L('Account', 'Cuenta')}">${avatarHTML()}</button>`;
   $('#top').innerHTML = `<div class="crumb"><span id="greet"></span><span class="sep">/</span><b class="pg" id="crumbPg"></b></div>
     <div class="sp"></div>
@@ -72,7 +79,8 @@ function shell() {
 function updateRail(instant) {
   const pill = $('#rail .pill');
   const target = $$(`#rail [data-go="${cur}"]`).find(b => b.classList.contains('rb') && b.offsetParent);
-  $$('#rail .rb').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
+  $$('#rail .rb').forEach(b => b.classList.toggle('on', b.dataset.go === cur)); remBadge();
+  document.documentElement.style.setProperty('--ptone', PTONE[cur] || 'var(--acc)');
   pill.style.opacity = target ? 1 : 0;
   if (target) slidePill(pill, target, innerWidth <= 760 ? 'x' : 'y', instant);
 }
@@ -80,6 +88,8 @@ function updateCrumb() { $('#greet').textContent = greetName(); $('#crumbPg').te
 
 /* ================= router + render ================= */
 async function go(page, opts = {}) {
+  // savings now lives inside Finance, as its second tab
+  if (page === 'savings') { U.ftab = 'savings'; page = 'finance'; if (cur === 'finance') { render(false); enter($('#view')); return; } }
   if (!PAGES[page]) page = 'home';
   if (page === cur && !opts.force) return;
   closeOverlays();
@@ -97,7 +107,8 @@ async function go(page, opts = {}) {
 function render(animate) {
   const v = $('#view'), fid = document.activeElement?.id, scroll = scrollY;
   const segs = segMemory();
-  v.innerHTML = PAGES[cur].render();
+  v.style.setProperty('--tone', PTONE[cur]); v.style.setProperty('--tink', toneInk(PTONE[cur]));
+  v.innerHTML = PAGES[cur].render(); decoratePh(v);
   PAGES[cur].mount?.(v);
   initSegs(v, segs, animate); mountDraws(v, animate);
   if (animate) enter(v); else scrollTo({ top: scroll });
@@ -111,7 +122,10 @@ function refresh(...names) {
     for (const el of $$(`[data-part="${n}"]`)) {
       if (!P[n]) continue; hit = true;
       const t = document.createElement('template'); t.innerHTML = P[n]().trim();
-      const nu = t.content.firstElementChild; if (el.dataset.w) decorateWidget(nu, el.dataset.w); el.replaceWith(nu); initSegs(nu, segs, false); mountDraws(nu, false);
+      const oldRings = $$('[data-ring]', el).map(c => c.getAttribute('stroke-dashoffset'));
+      const nu = t.content.firstElementChild; if (el.dataset.w) decorateWidget(nu, el.dataset.w); el.replaceWith(nu); if (nu.classList.contains('ph')) decoratePh(nu.parentElement); initSegs(nu, segs, false); mountDraws(nu, false);
+      // progress rings glide from their old value to the new one
+      if (!reduced()) $$('[data-ring]', nu).forEach((c, i) => { const o = oldRings[i], v = c.getAttribute('stroke-dashoffset'); if (o != null && o !== v) c.animate([{ strokeDashoffset: o }, { strokeDashoffset: v }], { duration: 750, easing: CB }); });
     }
   }
   if (fid) { const f = document.getElementById(fid); if (f) f.focus({ preventScroll: true }); }
@@ -163,7 +177,7 @@ function modal(title, body, { wide = false, onSubmit, onMount, submit = L('Save'
   return m;
 }
 function closeModal() {
-  const m = $('#modal'); if (!m) return; m.id = ''; unscrim();
+  const m = $('#modal'); if (!m) return; m.id = ''; unscrim(); try { m._onClose?.(); } catch (e) { console.warn(e); }
   if (reduced()) return m.remove();
   m.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], { duration: 180, easing: 'ease-in' }).finished.then(() => m.remove());
 }
@@ -178,11 +192,11 @@ function closeSheet() { const sh = $('#sheet'); if (!sh || !sh.classList.contain
 let sheetClosed = null;
 A.closeSheet = closeSheet;
 function closeMenus() { $$('.menu').forEach(m => m.remove()); }
-function closeOverlays() { closeModal(); closeSheet(); closeMenus(); closePalette(); }
+function closeOverlays() { closeModal(); closeSheet(); closeMenus(); closePalette(); if (typeof closeNotes === 'function') closeNotes(); }
 function menu(anchor, items) {
   closeMenus();
   const m = document.createElement('div'); m.className = 'menu glass';
-  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : it.h ? `<div class="mh">${it.dot ? `<i class="sd ${it.dot}"></i>` : ''}<b>${esc(it.h)}</b>${it.s ? `<small>${esc(it.s)}</small>` : ''}</div>` : `<button data-mi="${i}">${ic(it.ic, 17)}<span>${esc(it.t)}</span></button>`).join('');
+  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : it.h ? `<div class="mh">${it.dot ? `<i class="sd ${it.dot}"></i>` : ''}<b>${esc(it.h)}</b>${it.s ? `<small>${esc(it.s)}</small>` : ''}</div>` : `<button data-mi="${i}"${it.on ? ' class="on"' : ''}>${it.c ? `<i class="mdot" style="background:${it.c}"></i>` : ic(it.ic, 17)}<span>${esc(it.t)}</span>${it.on ? ic('check', 15, 'mck', 2.4) : ''}</button>`).join('');
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
   let x = Math.min(r.right - mw, innerWidth - mw - 10); x = Math.max(10, x);
@@ -200,6 +214,21 @@ function toast(msg, icn = 'check', o = {}) {
   const kill = () => { if (!t.isConnected) return; t.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(8px) scale(.96)' }], { duration: 220 }).finished.then(() => t.remove()); };
   if (!reduced()) t.animate([{ opacity: 0, transform: 'translateY(14px) scale(.96)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 420, easing: CB });
   setTimeout(kill, o.undo ? 6000 : 3200);
+}
+/* a small burst of confetti from an element, for things worth celebrating */
+function confetti(from) {
+  if (reduced()) return;
+  const r = from?.getBoundingClientRect ? from.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 3, width: 0, height: 0 };
+  const x = r.left + r.width / 2, y = r.top + r.height / 2, cols = ['#30D158', '#0A84FF', '#FFD60A', '#FF375F', '#BF5AF2', '#FF9F0A', '#64D2FF'];
+  const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true'); document.body.appendChild(box);
+  for (let i = 0; i < 36; i++) {
+    const p = document.createElement('i'), a = Math.random() * Math.PI * 2, v = 80 + Math.random() * 170, w = 5 + Math.random() * 5;
+    p.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${w * (Math.random() < .35 ? 1 : 1.8)}px;margin:${-w / 2}px 0 0 ${-w / 2}px;background:${cols[i % cols.length]};border-radius:${Math.random() < .35 ? '50%' : '2px'}`;
+    box.appendChild(p);
+    const dx = Math.cos(a) * v, dy = Math.sin(a) * v - 110;
+    p.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) rotate(${Math.random() * 540 - 270}deg)`, opacity: 1, offset: .5 }, { transform: `translate(${dx * 1.25}px,${dy + 240}px) rotate(${Math.random() * 900 - 450}deg)`, opacity: 0 }], { duration: 1300 + Math.random() * 600, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' });
+  }
+  setTimeout(() => box.remove(), 2100);
 }
 function pop(el) { if (el && !reduced()) el.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 420, easing: CB }); }
 
@@ -250,6 +279,9 @@ A.newMenu = el => menu(el, [
   { ic: 'wallet', t: L('Expense', 'Gasto'), fn: () => txModal('exp') },
   { ic: 'trend', t: L('Income', 'Ingreso'), fn: () => txModal('inc') },
   { ic: 'coins', t: L('Savings goal', 'Meta de ahorro'), fn: () => savingsModal() },
+  '-',
+  { ic: 'note', t: L('Note', 'Nota'), fn: () => go('notes').then(() => A.pnNew()) },
+  { ic: 'bell', t: L('Reminder', 'Recordatorio'), fn: () => remModal() },
   '-',
   { ic: 'gym', t: L('Workout', 'Entreno'), fn: () => workoutModal() },
   { ic: 'scale', t: L('Bodyweight', 'Peso corporal'), fn: () => weightModal() },
@@ -363,7 +395,7 @@ function bindGlobal() {
   addEventListener('keydown', e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#pal') ? closePalette() : palette(); return; }
-    if (e.key === 'Escape') { if (U.hEdit && cur === 'home' && !$('#modal, #pal, #sheet.on, .menu')) A.hDone(); else closeOverlays(); return; }
+    if (e.key === 'Escape') { if (U.hEdit && cur === 'home' && !$('#modal, #pal, #sheet.on, .menu, #notes')) A.hDone(); else closeOverlays(); return; }
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'n') { e.preventDefault(); cur === 'work' ? openTicket(null) : A.newMenu($('.newb')); }

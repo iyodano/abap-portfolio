@@ -11,7 +11,7 @@ async function boot() {
   U.sel = tkey(); U.calM = ymk(today()); lastDay = tkey();
   addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-a]')) { e.preventDefault(); e.target.click(); } });
   const h = location.hash.slice(1);
-  await go(PAGES[h] ? h : 'home', { instant: true });
+  await go(h || 'home', { instant: true });
   if (privacy) A.privacy();
   // signed in last time but this device has no copy and Firebase never answers: fall back to the demo
   if (MODE === 'cloud') setTimeout(() => { if (SY.blank && cloudState !== 'ready') { splash(false); toast(L('Couldn’t reach your account — showing this device only', 'No se pudo conectar con tu cuenta: se muestra solo este dispositivo'), 'info'); } }, 9000);

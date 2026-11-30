@@ -1,0 +1,15 @@
+{
+  "name": "Daily Planner",
+  "short_name": "Planner",
+  "description": "Days, work tickets, money, notes, reminders and gym in one calm, private planner.",
+  "start_url": "planner",
+  "scope": "planner",
+  "display": "standalone",
+  "background_color": "#020305",
+  "theme_color": "#020305",
+  "icons": [
+    { "src": "assets/img/planner-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/img/planner-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/img/planner-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

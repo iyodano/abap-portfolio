@@ -5,7 +5,10 @@ const catName = k => nm(CAT[k]) || k;
 PAGES.finance = {
   t: 'Finance', es: 'Finanzas', ic: 'wallet',
   render() {
-    return `${P.fhead()}<div class="g">${P.fkpi()}${P.pace()}${P.cats()}${P.txlist()}<div class="s4" style="display:grid;gap:16px;align-content:start">${P.txform()}${P.m6()}${P.budget()}</div></div>`;
+    const tab = U.ftab === 'savings' ? 'savings' : 'money';
+    const tabs = `<div class="toolbar" data-in><div class="seg" id="segFtab"><button class="${tab === 'money' ? 'on' : ''}" data-a="fTab" data-v="money">${ic('wallet', 16)}${L('Spending', 'Gastos')}</button><button class="${tab === 'savings' ? 'on' : ''}" data-a="fTab" data-v="savings">${ic('coins', 16)}${L('Savings', 'Ahorros')}</button></div></div>`;
+    if (tab === 'savings') return `${P.shead()}${tabs}<div class="g">${P.skpi()}</div><div data-part="sgrid" class="g" style="margin-top:16px">${sgridInner()}</div><div class="g" style="margin-top:16px">${P.shist()}</div>`;
+    return `${P.fhead()}${tabs}<div class="g">${P.fkpi()}${P.pace()}${P.cats()}${P.txlist()}<div class="s4" style="display:grid;gap:16px;align-content:start">${P.txform()}${P.m6()}${P.budget()}</div></div>`;
   },
 };
 P.fhead = () => {
@@ -18,6 +21,7 @@ P.fhead = () => {
     <div class="acts"><div class="seg" style="padding:3px 4px"><button data-a="fNav" data-d="-1" aria-label="${L('Previous month', 'Mes anterior')}">${ic('cl', 16)}</button><button class="on" data-a="fNav" data-d="0" style="min-width:130px;justify-content:center">${cap(mn)}</button><button data-a="fNav" data-d="1" aria-label="${L('Next month', 'Mes siguiente')}">${ic('cr', 16)}</button></div>
     <button class="btn pri" data-a="addTx">${ic('plus', 17, '', 2.2)}${L('Add', 'Añadir')}</button></div></div>`;
 };
+A.fTab = el => { if ((U.ftab || 'money') === el.dataset.v) return; U.ftab = el.dataset.v; A.segPick(el); setTimeout(() => { render(false); enter($('#view .g')?.parentElement || $('#view')); }, 150); };
 A.fNav = el => { const d = +el.dataset.d; U.fm = d ? ymk(addMonths(pd(fm() + '-01'), d)) : ymk(today()); render(false); enter($('#view .g')); };
 A.addTx = () => txModal('exp');
 P.fkpi = () => {

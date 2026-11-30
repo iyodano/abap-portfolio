@@ -9,8 +9,8 @@ const CMP = {
 const TYPES_PL = { ticket: ['Tickets', 'Tickets'], req: ['Requirements', 'Requisitos'], bug: ['Bugs', 'Bugs'], task: ['Tasks', 'Tareas'] };
 const tkById = id => S.tickets.find(t => t.id === id);
 function visTickets() {
-  const q = (U.wq || '').trim().toLowerCase(), ty = S.work.type;
-  return S.tickets.filter(t => (ty === 'all' || t.type === ty) && (!q || `${tcode(t)} ${t.title} ${t.desc} ${(t.tags || []).join(' ')}`.toLowerCase().includes(q)));
+  const q = (U.wq || '').trim().toLowerCase(), lb = S.work.lab || 'all';
+  return S.tickets.filter(t => (lb === 'all' || (lb === 'none' ? !labById(t.lab) : t.lab === lb)) && (!q || `${tcode(t)} ${t.title} ${t.desc} ${(t.tags || []).join(' ')} ${labById(t.lab)?.n || ''}`.toLowerCase().includes(q)));
 }
 function tkSorted(st, list = visTickets()) {
   const l = list.filter(t => t.status === st);
@@ -21,10 +21,10 @@ const weekStartTs = () => weekStartOf(today()).getTime();
 PAGES.work = {
   t: 'Work', es: 'Trabajo', ic: 'work',
   render() {
-    return `${P.whead()}${P.wkpi()}
+    return `${P.whead()}
     <div class="toolbar" data-in>
       <div class="seg" id="segWView"><button class="${S.work.view === 'queue' ? 'on' : ''}" data-a="wView" data-v="queue">${ic('queue', 16)}${L('Queue', 'Cola')}</button><button class="${S.work.view === 'board' ? 'on' : ''}" data-a="wView" data-v="board">${ic('board', 16)}${L('Board', 'Tablero')}</button></div>
-      <div class="seg" id="segWType">${[['all', L('All', 'Todos')], ...Object.keys(TYPES).map(k => [k, L(...TYPES_PL[k])])].map(([k, n]) => `<button class="${S.work.type === k ? 'on' : ''}" data-a="wType" data-v="${k}">${n}</button>`).join('')}</div>
+      ${labFilter()}
       <span class="sp"></span>
       <input class="in" id="wSearch" placeholder="${L('Search code, title, tag…', 'Buscar código, título, etiqueta…')}" data-inp="wSearch" value="${esc(U.wq || '')}" aria-label="${L('Search tickets', 'Buscar tickets')}">
       <select class="in" style="width:auto;height:38px" data-ch="wSort" aria-label="${L('Sort', 'Ordenar')}">${Object.entries(SORTS).map(([k, n]) => `<option value="${k}"${S.work.sort === k ? ' selected' : ''}>${L('Sort', 'Orden')}: ${L(...n)}</option>`).join('')}</select>
@@ -34,9 +34,10 @@ PAGES.work = {
 };
 P.whead = () => {
   const doing = S.tickets.filter(t => t.status === 'doing').length, todo = S.tickets.filter(t => t.status === 'todo').length, tr = dur(trackedOn(tkey()));
+  const dw = S.tickets.filter(t => t.status === 'done' && t.doneAt >= weekStartTs()).length;
   return `<div class="ph" data-part="whead"><div><h1 data-reveal>${L('Work', 'Trabajo')}</h1>
-    <p>${L(`<b>${doing} in progress</b> · ${todo} up next · ${tr} tracked today`, `<b>${doing} en curso</b> · ${todo} en cola · ${tr} registrados hoy`)}</p></div>
-    <div class="acts"><button class="btn" data-a="palette">${ic('search', 16)}${L('Find', 'Buscar')}</button><button class="btn pri" data-a="newTk">${ic('plus', 17, '', 2.2)}${L('New ticket', 'Nuevo ticket')}</button></div></div>`;
+    <p>${L(`<b>${doing} in progress</b> · ${todo} up next · ${dw} done this week · ${tr} tracked today`, `<b>${doing} en curso</b> · ${todo} en cola · ${dw} hecho${dw === 1 ? '' : 's'} esta semana · ${tr} registrados hoy`)}</p></div>
+    <div class="acts"><button class="btn pri" data-a="newTk">${ic('plus', 17, '', 2.2)}${L('New ticket', 'Nuevo ticket')}</button></div></div>`;
 };
 P.wkpi = () => {
   const T = S.tickets, wk = weekStartTs();
@@ -84,15 +85,18 @@ function dueChip(t) {
 function tkCard(t, compact) {
   const p = PRI[t.priority], ty = TYPES[t.type], cl = t.checklist || [], cd = cl.filter(c => c.done).length;
   const last = (t.log || []).slice(-1)[0];
+  const nl = t.notes ? t.notes.split('\n').length : 0;
+  const nb = `<button class="btn sm ghost tnote${nl ? ' has' : ''}" data-a="tkNotes" data-id="${t.id}" title="${nl ? L(`Notes · ${nl} line${nl > 1 ? 's' : ''}`, `Notas · ${nl} línea${nl > 1 ? 's' : ''}`) : L('Notes', 'Notas')}" aria-label="${L('Notes', 'Notas')}">${ic('note', 15)}${nl ? `<span>${nl}</span>` : ''}</button>`;
   const foot = {
-    todo: `<span class="when">${ic('clock', 13)} ${ago(t.createdAt)}</span><span class="sp"></span><button class="btn sm blue" data-a="tkStart" data-id="${t.id}">${ic('play', 13)}${L('Start', 'Empezar')}</button>`,
-    doing: `<span class="timer" data-timer="${t.id}"><i class="live"></i><span>${hms(spentMs(t))}</span></span><span class="sp"></span><button class="btn sm ic" data-a="tkPause" data-id="${t.id}" title="${L('Pause — back to the queue', 'Pausar: vuelve a la cola')}" aria-label="${L('Pause', 'Pausar')}">${ic('pause', 14)}</button><button class="btn sm ok" data-a="tkDone" data-id="${t.id}">${ic('check', 14, '', 2.4)}${L('Done', 'Hecho')}</button>`,
-    blocked: `<span class="when">${ic('ban', 13)} ${L('blocked', 'bloqueado')} ${last ? ago(last.t) : ''}</span><span class="sp"></span><button class="btn sm" data-a="tkStart" data-id="${t.id}">${ic('play', 13)}${L('Resume', 'Reanudar')}</button>`,
-    done: `<span class="when">${ic('check', 13)} ${t.doneAt ? (ymd(new Date(t.doneAt)) === tkey() ? L('today ', 'hoy ') + fTime(t.doneAt) : relDay(ymd(new Date(t.doneAt)))) : ''} · ${dur(t.spent || 0)}</span><span class="sp"></span><button class="btn sm ghost" data-a="tkReopen" data-id="${t.id}">${L('Reopen', 'Reabrir')}</button>`,
+    todo: `<span class="when">${ic('clock', 13)} ${ago(t.createdAt)}</span><span class="sp"></span>${nb}<button class="btn sm blue" data-a="tkStart" data-id="${t.id}">${ic('play', 13)}${L('Start', 'Empezar')}</button>`,
+    doing: `<span class="timer" data-timer="${t.id}"><i class="live"></i><span>${hms(spentMs(t))}</span></span><span class="sp"></span>${nb}<button class="btn sm ic" data-a="tkPause" data-id="${t.id}" title="${L('Pause — back to the queue', 'Pausar: vuelve a la cola')}" aria-label="${L('Pause', 'Pausar')}">${ic('pause', 14)}</button><button class="btn sm ok" data-a="tkDone" data-id="${t.id}">${ic('check', 14, '', 2.4)}${L('Done', 'Hecho')}</button>`,
+    blocked: `<span class="when">${ic('ban', 13)} ${L('blocked', 'bloqueado')} ${last ? ago(last.t) : ''}</span><span class="sp"></span>${nb}<button class="btn sm" data-a="tkStart" data-id="${t.id}">${ic('play', 13)}${L('Resume', 'Reanudar')}</button>`,
+    done: `<span class="when">${ic('check', 13)} ${t.doneAt ? (ymd(new Date(t.doneAt)) === tkey() ? L('today ', 'hoy ') + fTime(t.doneAt) : relDay(ymd(new Date(t.doneAt)))) : ''} · ${dur(t.spent || 0)}</span><span class="sp"></span>${nb}<button class="btn sm ghost" data-a="tkReopen" data-id="${t.id}">${L('Reopen', 'Reabrir')}</button>`,
   }[t.status];
   const meta = [dueChip(t), ...(t.tags || []).slice(0, compact ? 1 : 3).map(g => `<span class="chip">#${esc(g)}</span>`)].filter(Boolean).join('');
-  return `<article class="tk ${t.status}" style="--pc:${p.c}" data-drag="${t.id}" data-flip="${t.id}" data-a="openTk2" data-id="${t.id}" tabindex="0" aria-label="${esc(tcode(t))} ${esc(t.title)}">
-    <div class="th"><span class="code">${esc(tcode(t))}</span><span class="ty">${ic(ty.ic, 13)}${nm(ty)}</span><span class="pri" title="${L(`${p.n} priority`, `Prioridad ${p.es.toLowerCase()}`)}"><i></i>${p.s}${compact ? '' : ' · ' + nm(p)}</span></div>
+  const lb = labById(t.lab);
+  return `<article class="tk ${t.status}${lb ? ' lab' : ''}" style="--pc:${p.c}${lb ? `;--lc:${lb.c}` : ''}" data-drag="${t.id}" data-flip="${t.id}" data-a="openTk2" data-id="${t.id}" tabindex="0" aria-label="${esc(tcode(t))} ${esc(t.title)}">
+    <div class="th"><span class="code">${esc(tcode(t))}</span>${lb ? `<span class="lbp">${esc(lb.n)}</span>` : `<span class="ty">${ic(ty.ic, 13)}${nm(ty)}</span>`}<span class="pri" title="${L(`${p.n} priority`, `Prioridad ${p.es.toLowerCase()}`)}"><i></i>${p.s}${compact ? '' : ' · ' + nm(p)}</span></div>
     <div class="tear"></div>
     <div class="tt">${esc(t.title) || `<span class="faint">${L('Untitled', 'Sin título')}</span>`}</div>
     ${t.desc && !compact && t.status !== 'done' ? `<div class="ds">${esc(t.desc)}</div>` : ''}
@@ -104,7 +108,7 @@ function tkCard(t, compact) {
 }
 function rework(msg, icn) { save(); flip(document.body, () => refresh('wbody', 'wkpi', 'whead', 'worknow')); if (msg) toast(msg, icn); }
 A.wView = el => { S.work.view = el.dataset.v; save(); A.segPick(el); setTimeout(() => { refresh('wbody'); enter($('[data-part="wbody"]')); }, 120); };
-A.wType = el => { S.work.type = el.dataset.v; save(); A.segPick(el); flip(document.body, () => refresh('wbody')); };
+A.wLab = el => { S.work.lab = el.dataset.v; save(); $$('.lfil button[data-v]').forEach(b => b.classList.toggle('on', b === el)); flip(document.body, () => refresh('wbody')); };
 CH.wSort = el => { S.work.sort = el.value; save(); flip(document.body, () => refresh('wbody')); };
 IN.wSearch = el => { U.wq = el.value; clearTimeout(U.wqT); U.wqT = setTimeout(() => flip(document.body, () => refresh('wbody')), 120); };
 A.wAllDone = () => { S.work.showAllDone = !S.work.showAllDone; save(); flip(document.body, () => refresh('wbody')); };
@@ -112,11 +116,11 @@ A.newTk = () => openTicket(null);
 A.openTk2 = el => openTicket(el.dataset.id);
 A.tkStart = el => { const t = tkById(el.dataset.id); setStatus(t, 'doing'); rework(L(`Started ${tcode(t)}`, `${tcode(t)} en marcha`), 'play'); };
 A.tkPause = el => { const t = tkById(el.dataset.id); setStatus(t, 'todo'); rework(L(`${tcode(t)} paused · ${dur(t.spent)} tracked`, `${tcode(t)} en pausa · ${dur(t.spent)} registrados`), 'pause'); };
-A.tkDone = el => { const t = tkById(el.dataset.id); setStatus(t, 'done'); rework(L(`${tcode(t)} done in ${dur(t.spent)}`, `${tcode(t)} hecho en ${dur(t.spent)}`), 'check'); };
+A.tkDone = el => { const t = tkById(el.dataset.id); confetti(el); setStatus(t, 'done'); rework(L(`${tcode(t)} done in ${dur(t.spent)}`, `${tcode(t)} hecho en ${dur(t.spent)}`), 'check'); };
 A.tkReopen = el => { const t = tkById(el.dataset.id); setStatus(t, 'todo'); rework(L(`${tcode(t)} is back in the queue`, `${tcode(t)} vuelve a la cola`), 'reset'); };
 DROP.work = (id, st, ids) => {
   const t = tkById(id); if (!t) return; const was = t.status;
-  if (st !== t.status) setStatus(t, st);
+  if (st !== t.status) { setStatus(t, st); if (st === 'done') setTimeout(() => confetti($(`.tk[data-id="${id}"]`)), 380); }
   let priMsg = '';
   if (st !== 'done' && (S.work.sort === 'priority' || S.work.sort === 'manual')) {
     const Lt = ids.map(tkById), i = ids.indexOf(id), prev = Lt[i - 1], next = Lt[i + 1];
@@ -152,6 +156,8 @@ function sheetHTML() {
   <div class="sh-b">
     <input class="ttl-in" id="tkTitle" placeholder="${L('What needs doing?', '¿Qué hay que hacer?')}" value="${esc(t.title)}" data-inp="tkF" data-f="title" maxlength="200" aria-label="${L('Title', 'Título')}">
     <textarea class="in" id="tkDesc" rows="4" placeholder="${L('Details, acceptance criteria, links…', 'Detalles, criterios de aceptación, enlaces…')}" data-inp="tkF" data-f="desc" aria-label="${L('Description', 'Descripción')}">${esc(t.desc)}</textarea>
+    ${isNew ? '' : `<div class="fld"><span>${L('Notes', 'Notas')}</span><button type="button" class="npv${t.notes ? ' has' : ''}" data-a="tkNotesSheet">${t.notes ? `<code>${esc(t.notes.split('\n').slice(0, 5).join('\n'))}</code><span class="lnk">${ic('note', 13)}${L(`Open notes · ${t.notes.split('\n').length} lines`, `Abrir notas · ${t.notes.split('\n').length} líneas`)}</span>` : `<span class="faint">${ic('note', 15)}${L('Open notes — paste code, steps, links… no size limit', 'Abrir notas: pega código, pasos, enlaces… sin límite de tamaño')}</span>`}</button></div>`}
+    <div class="fld"><span>${L('Colour', 'Color')}<button type="button" class="lnk" data-a="labManage" style="margin-left:auto">${ic('edit', 13)}${L('Edit colours', 'Editar colores')}</button></span>${labPicker(t)}</div>
     <div class="fld"><span>${L('Status', 'Estado')}</span>${seg('segTkS', 'status', ['todo', 'doing', 'blocked', 'done'].map(k => [k, nm(STATUS[k])]))}</div>
     ${t.status === 'blocked' ? `<label class="f">${L('Blocked by', 'Bloqueado por')}<input class="in" id="tkBlk" value="${esc(t.blockedReason || '')}" placeholder="${L('Who or what are you waiting for?', '¿A quién o qué estás esperando?')}" data-inp="tkF" data-f="blockedReason"></label>` : ''}
     <div class="fld"><span>${L('Priority', 'Prioridad')}</span>${seg('segTkP', 'priority', Object.entries(PRI).map(([k, p]) => [k, `<i style="width:8px;height:8px;border-radius:50%;background:${p.c}"></i>${nm(p)}`]))}</div>
@@ -200,3 +206,145 @@ A.tkMenu = el => menu(el, [
   '-',
   { ic: 'trash', t: L('Delete ticket', 'Borrar ticket'), fn: () => A.tkDelete() },
 ]);
+
+/* ---------- colours: each person names their own (FM, Report, Meeting…) ---------- */
+const LAB_EX = () => L('e.g. FM, Report, Meeting', 'p. ej. FM, Report, Reunión');
+const labCount = id => S.tickets.filter(t => t.status !== 'done' && (id === 'none' ? !labById(t.lab) : t.lab === id)).length;
+function labFilter() {
+  const Ls = S.work.labels, cur0 = S.work.lab || 'all';
+  if (!Ls.length) return `<button class="btn lnew" data-a="labManage">${ic('plus', 15, '', 2.2)}${L('Colour your tickets', 'Dale color a tus tickets')}</button>`;
+  const none = S.tickets.some(t => t.status !== 'done' && !labById(t.lab));
+  return `<div class="lfil" role="group" aria-label="${L('Filter by colour', 'Filtrar por color')}">
+    <button class="${cur0 === 'all' ? 'on' : ''}" data-a="wLab" data-v="all">${L('All', 'Todos')}</button>
+    ${Ls.map(l => `<button class="${cur0 === l.id ? 'on' : ''}" data-a="wLab" data-v="${l.id}" style="--lc:${l.c}"><i></i>${esc(l.n)}<small>${labCount(l.id) || ''}</small></button>`).join('')}
+    ${none ? `<button class="${cur0 === 'none' ? 'on' : ''}" data-a="wLab" data-v="none"><i class="no"></i>${L('No colour', 'Sin color')}</button>` : ''}
+    <button class="lset" data-a="labManage" aria-label="${L('Edit colours', 'Editar colores')}" title="${L('Edit colours', 'Editar colores')}">${ic('edit', 15)}</button>
+  </div>`;
+}
+function labPicker(t) {
+  return `<div class="lpick">${S.work.labels.map(l => `<button type="button" class="${t.lab === l.id ? 'on' : ''}" data-a="tkLab" data-v="${l.id}" style="--lc:${l.c}"><i></i>${esc(l.n)}</button>`).join('')}
+    <button type="button" class="${labById(t.lab) ? '' : 'on'}" data-a="tkLab" data-v=""><i class="no"></i>${L('None', 'Ninguno')}</button>
+    <form class="lnewf" data-f="labQuick"><input name="n" maxlength="24" placeholder="${L('New colour…', 'Nuevo color…')}" aria-label="${L('New colour name', 'Nombre del nuevo color')}" title="${LAB_EX()}"><button class="btn sm ic ok" aria-label="${L('Add colour', 'Añadir color')}">${ic('plus', 14, '', 2.4)}</button></form></div>`;
+}
+const nextCol = () => LCOLS.find(c => !S.work.labels.some(l => l.c === c)) || LCOLS[S.work.labels.length % LCOLS.length];
+function addLabel(n) { const l = { id: uid(), n: n.trim().slice(0, 24), c: nextCol() }; S.work.labels.push(l); return l; }
+const reworkLabs = () => { save(); flip(document.body, () => refresh('wbody', 'worknow', 'upcoming')); const tb = $('.lfil, .lnew'); if (tb) { const t = document.createElement('template'); t.innerHTML = labFilter().trim(); tb.replaceWith(t.content.firstElementChild); } };
+A.tkLab = el => { if (!SH) return; SH.t.lab = el.dataset.v; $$('.lpick button', $('#sheet')).forEach(b => b.classList.toggle('on', b === el)); pop(el); if (!SH.isNew) reworkLabs(); };
+F.labQuick = (f, d) => { if (!SH || !d.n?.trim()) return; const l = addLabel(d.n); SH.t.lab = l.id; if (!SH.isNew) reworkLabs(); else save(); drawSheet(); toast(L(`New colour: ${l.n}`, `Nuevo color: ${l.n}`), 'tag'); };
+/* right-click a ticket to colour it */
+addEventListener('contextmenu', e => {
+  const tk = e.target.closest?.('.tk[data-id]'); if (!tk || !S.work.labels.length) return;
+  e.preventDefault(); const t = tkById(tk.dataset.id); if (!t) return;
+  const set = id => { t.lab = id; reworkLabs(); };
+  menu(tk, [{ h: L('Colour', 'Color'), s: `${tcode(t)} · ${t.title}` }, ...S.work.labels.map(l => ({ c: l.c, t: l.n, on: t.lab === l.id, fn: () => set(l.id) })), { c: 'transparent', t: L('No colour', 'Sin color'), on: !labById(t.lab), fn: () => set('') }, '-', { ic: 'edit', t: L('Edit colours…', 'Editar colores…'), fn: () => A.labManage() }]);
+});
+/* manage colours: rename, recolour, add, remove */
+A.labManage = () => {
+  U.labDraft = JSON.parse(JSON.stringify(S.work.labels));
+  if (!U.labDraft.length) U.labDraft.push({ id: uid(), n: '', c: LCOLS[0] });
+  modal(L('Colours for your work', 'Colores para tu trabajo'), `<p class="faint" style="margin:0 0 4px;font-size:14px">${L('Give each kind of work its own colour — FM, Report, Meeting… whatever you do. Right-click a ticket to colour it quickly.', 'Dale a cada tipo de trabajo su color: FM, Report, Reunión… lo que sea que hagas. Con clic derecho sobre un ticket lo coloreas al momento.')}</p><div id="labRows" class="lrows">${labRows()}</div>
+    <button type="button" class="btn sm ghost" data-a="labAddRow" style="justify-self:start">${ic('plus', 14, '', 2.2)}${L('Add colour', 'Añadir color')}</button>`, {
+    submit: L('Save', 'Guardar'), onSubmit: (v, f) => {
+      $$('.lrow', f).forEach(r => { const d = U.labDraft.find(x => x.id === r.dataset.id); if (d) d.n = r.querySelector('input').value.trim().slice(0, 24); });
+      const keep = U.labDraft.filter(l => l.n);
+      S.work.labels = keep; const ids = new Set(keep.map(l => l.id));
+      S.tickets.forEach(t => { if (t.lab && !ids.has(t.lab)) t.lab = ''; });
+      if (!['all', 'none'].includes(S.work.lab) && !ids.has(S.work.lab)) S.work.lab = 'all';
+      save(); if (cur === 'work') flip(document.body, () => render(false)); if (SH) drawSheet();
+      toast(L('Colours saved', 'Colores guardados'), 'tag');
+    }
+  });
+  setTimeout(() => { const i = $('#labRows input'); if (i && !i.value) i.focus(); }, 300);
+};
+function labRows() {
+  return U.labDraft.map(l => `<div class="lrow" data-id="${l.id}" style="--lc:${l.c}">
+    <button type="button" class="ldot" data-a="labOpen" aria-label="${L('Change colour', 'Cambiar color')}"></button>
+    <input class="in sm" value="${esc(l.n)}" maxlength="24" placeholder="${LAB_EX()}" aria-label="${L('Name', 'Nombre')}">
+    <span class="faint tnum" style="font-size:12.5px;min-width:22px;text-align:right" title="${L('Open tickets', 'Tickets abiertos')}">${S.tickets.filter(t => t.lab === l.id && t.status !== 'done').length || ''}</span>
+    <button type="button" class="btn sm ic ghost" data-a="labDel" aria-label="${L('Remove colour', 'Quitar color')}">${ic('trash', 14)}</button>
+    <div class="lsw">${LCOLS.map(c => `<button type="button" data-a="labCol" data-c="${c}" class="${c === l.c ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div></div>`).join('');
+}
+const labSync = () => $$('#labRows .lrow').forEach(r => { const d = U.labDraft.find(x => x.id === r.dataset.id); if (d) d.n = r.querySelector('input').value; });
+A.labOpen = el => { const r = el.closest('.lrow'), was = r.classList.contains('open'); $$('#labRows .lrow').forEach(x => x.classList.remove('open')); r.classList.toggle('open', !was); };
+A.labCol = el => { const r = el.closest('.lrow'), d = U.labDraft.find(x => x.id === r.dataset.id); d.c = el.dataset.c; r.style.setProperty('--lc', d.c); $$('.lsw button', r).forEach(b => b.classList.toggle('on', b === el)); r.classList.remove('open'); pop(r.querySelector('.ldot')); };
+A.labDel = el => { labSync(); const id = el.closest('.lrow').dataset.id; U.labDraft = U.labDraft.filter(x => x.id !== id); $('#labRows').innerHTML = labRows(); };
+A.labAddRow = () => { labSync(); const used = new Set(U.labDraft.map(l => l.c)); U.labDraft.push({ id: uid(), n: '', c: LCOLS.find(c => !used.has(c)) || LCOLS[0] }); $('#labRows').innerHTML = labRows(); $('#labRows .lrow:last-child input').focus(); };
+
+/* ---------- ticket notes: a big plain-text editor for code, steps, links ---------- */
+const NOTES_MAX = 900000; // the whole ticket list syncs as one document of up to ~900 KB
+let NT = null; // { id, back, timer }
+const nWrapOn = () => { try { return localStorage.getItem('dp.nwrap') === '1'; } catch { return false; } };
+function openNotes(id, back = false) {
+  const t = tkById(id); if (!t) return;
+  closeOverlays(); NT = { id, back };
+  const lb = labById(t.lab), wrap = nWrapOn();
+  const n = document.createElement('div'); n.id = 'notes'; n.className = 'glass' + (wrap ? ' wrap' : ''); n.setAttribute('role', 'dialog'); n.setAttribute('aria-modal', 'true');
+  if (lb) n.style.setProperty('--lc', lb.c);
+  n.innerHTML = `<div class="nh"><span class="code">${esc(tcode(t))}</span>${lb ? `<span class="lbp">${esc(lb.n)}</span>` : ''}<b class="nt">${esc(t.title) || L('Untitled', 'Sin título')}</b>
+      <span class="nsv faint" id="nSaved"></span>
+      <button class="btn sm ghost" data-a="nWrap" aria-pressed="${wrap}" title="${L('Wrap long lines', 'Ajustar líneas largas')}">${ic('queue', 15)}<span>${L('Wrap', 'Ajustar')}</span></button>
+      <button class="btn sm ghost" data-a="nCopy" title="${L('Copy everything', 'Copiarlo todo')}">${ic('file', 15)}<span>${L('Copy', 'Copiar')}</span></button>
+      <button class="btn sm ic ghost" data-a="nClose" aria-label="${L('Close', 'Cerrar')}">${ic('x', 18)}</button></div>
+    <div class="nb"><div class="ngut" aria-hidden="true"><div id="nGut"></div></div>
+      <textarea id="nTa" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="${wrap ? 'soft' : 'off'}" aria-label="${L('Notes', 'Notas')}" placeholder="${L('Paste code, steps, links, anything about this ticket… It saves as you type.', 'Pega código, pasos, enlaces, lo que sea de este ticket… Se guarda mientras escribes.')}"></textarea></div>
+    <div class="nf"><span id="nCount"></span><span id="nWarn"></span><span class="sp"></span><span class="nhint">${L('Tab indents · Esc closes', 'Tab sangra · Esc cierra')}</span></div>`;
+  document.body.appendChild(n); scrim(closeNotes);
+  const ta = $('#nTa', n); ta.value = t.notes || '';
+  ta.addEventListener('input', nInput); ta.addEventListener('scroll', nScroll); ta.addEventListener('keydown', nKeys);
+  nGutter(true); nCount();
+  if (!reduced()) n.animate([{ opacity: 0, transform: 'translateY(16px) scale(.97)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 420, easing: CB });
+  setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.scrollTop = ta.scrollHeight; nScroll(); }, 60);
+}
+function nGutter(force) {
+  const ta = $('#nTa'), g = $('#nGut'); if (!ta || !g) return;
+  const n = ta.value.split('\n').length;
+  if (force || +g.dataset.n !== n) { g.dataset.n = n; g.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
+}
+function nScroll() { const ta = $('#nTa'), g = $('#nGut'); if (ta && g) g.style.transform = `translateY(${-ta.scrollTop}px)`; }
+function nCount() {
+  const ta = $('#nTa'); if (!ta) return; const v = ta.value, lines = v ? v.split('\n').length : 0;
+  $('#nCount').textContent = L(`${lines} line${lines === 1 ? '' : 's'} · ${num(v.length)} characters`, `${lines} línea${lines === 1 ? '' : 's'} · ${num(v.length)} caracteres`);
+  const used = JSON.stringify(S.tickets).length / NOTES_MAX, w = $('#nWarn');
+  w.className = used > .9 ? 'down' : 'faint';
+  w.textContent = used > .6 ? L(` · ticket space ${Math.round(used * 100)}% used`, ` · espacio de tickets al ${Math.round(used * 100)} %`) : '';
+}
+function nSave() {
+  const t = NT && tkById(NT.id), ta = $('#nTa'); if (!t || !ta) return;
+  if ((t.notes || '') === ta.value) return;
+  t.notes = ta.value; save(); nCount();
+  const sv = $('#nSaved'); if (sv) { sv.textContent = L('Saved', 'Guardado'); clearTimeout(sv._t); sv._t = setTimeout(() => { sv.textContent = ''; }, 1600); }
+}
+function nInput() { nGutter(); nScroll(); clearTimeout(NT?.timer); if (NT) NT.timer = setTimeout(nSave, 350); }
+const nType = (ta, text) => { if (!document.execCommand('insertText', false, text)) ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end'); };
+function nKeys(e) {
+  const ta = e.currentTarget, { selectionStart: a, selectionEnd: b, value: v } = ta;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); clearTimeout(NT?.timer); nSave(); const sv = $('#nSaved'); if (sv && !sv.textContent) { sv.textContent = L('Saved', 'Guardado'); setTimeout(() => { sv.textContent = ''; }, 1400); } return; }
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    if (a === b && !e.shiftKey) { nType(ta, '  '); }
+    else {
+      const ls = v.lastIndexOf('\n', a - 1) + 1, block = v.slice(ls, b);
+      const out = block.split('\n').map(l => e.shiftKey ? l.replace(/^ {1,2}|^\t/, '') : '  ' + l).join('\n');
+      ta.setSelectionRange(ls, b); nType(ta, out); ta.setSelectionRange(ls, ls + out.length);
+    }
+    nInput(); return;
+  }
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && a === b) {
+    const ls = v.lastIndexOf('\n', a - 1) + 1, ind = (v.slice(ls, a).match(/^[ \t]*/) || [''])[0];
+    if (ind) { e.preventDefault(); nType(ta, '\n' + ind); nInput(); }
+  }
+}
+function closeNotes() {
+  const n = $('#notes'); if (!n) return;
+  clearTimeout(NT?.timer); nSave(); const back = NT?.back && NT.id; NT = null;
+  n.id = ''; unscrim();
+  const done = () => { n.remove(); if (cur === 'work') flip(document.body, () => refresh('wbody')); if (back) setTimeout(() => openTicket(back), 60); };
+  if (reduced()) return done();
+  n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px) scale(.98)' }], { duration: 180, easing: 'ease-in' }).finished.then(done);
+}
+A.tkNotes = el => openNotes(el.dataset.id);
+A.tkNotesSheet = () => { if (!SH || SH.isNew) return; const id = SH.t.id; SH = null; closeSheet(); setTimeout(() => openNotes(id, true), 120); };
+A.nClose = () => closeNotes();
+A.nWrap = el => { const on = !nWrapOn(); try { localStorage.setItem('dp.nwrap', on ? '1' : '0'); } catch { } const n = $('#notes'); n.classList.toggle('wrap', on); $('#nTa').setAttribute('wrap', on ? 'soft' : 'off'); el.setAttribute('aria-pressed', on); nScroll(); };
+A.nCopy = () => { const v = $('#nTa')?.value || ''; navigator.clipboard?.writeText(v).then(() => toast(L('Notes copied', 'Notas copiadas'), 'file'), () => toast(L('Clipboard not available', 'Portapapeles no disponible'), 'info')); };
+addEventListener('beforeunload', () => { if (NT) { nSave(); try { writeLocal(); } catch { } } });

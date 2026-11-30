@@ -8,7 +8,7 @@ PAGES.home = {
     return `
     <div class="ph"><div>
       <h1 data-reveal>${esc(greet())}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1>
-      <p>${cap(fd(T, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${L(`Day ${doy(T)} of ${diy(T.getFullYear())}`, `Día ${doy(T)} de ${diy(T.getFullYear())}`)} · ${sub}</p>
+      <p>${cap(fd(T, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${sub}</p>
     </div><div class="acts">
       ${U.hEdit
         ? `<button class="btn ghost" data-a="wReset">${ic('reset', 16)}${L('Reset', 'Restablecer')}</button><button class="btn" data-a="wAdd">${ic('plus', 16, '', 2.2)}${L('Add widget', 'Añadir widget')}</button><button class="btn pri" data-a="hDone">${ic('check', 16, '', 2.4)}${L('Done', 'Listo')}</button>`
@@ -40,30 +40,33 @@ const WSZ_FR = { s: .25, m: 1 / 3, l: .5, xl: 2 / 3, f: 1 };
 const wszIcon = z => `<svg viewBox="0 0 20 12" width="20" height="12" aria-hidden="true"><rect x=".75" y=".75" width="18.5" height="10.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="2.6" y="2.6" width="${(14.8 * WSZ_FR[z]).toFixed(2)}" height="6.8" rx="1.3" fill="currentColor"/></svg>`;
 const WSZ_NAME = { s: ['Quarter width', 'Un cuarto'], m: ['A third', 'Un tercio'], l: ['Half width', 'La mitad'], xl: ['Two thirds', 'Dos tercios'], f: ['Full width', 'Ancho completo'] };
 const WIDGETS = {
-  clock: { p: 'clock', ic: 'clock', n: ['Clock & progress', 'Reloj y progreso'], d: ['Time, date and how much of the day, week, month and year has gone', 'Hora, fecha y cuánto llevas de día, semana, mes y año'], size: 's', sizes: ['s', 'm', 'l'] },
-  weather: { p: 'wx', ic: 'sun', n: ['Weather', 'El tiempo'], d: ['Now and the next four days', 'Ahora y los próximos cuatro días'], size: 's', sizes: ['s', 'm', 'l'] },
-  quote: { p: 'quote', ic: 'quote', n: ['Quote of the day', 'Frase del día'], d: ['Spanish writers, a new line every day', 'Escritores españoles, una frase nueva cada día'], size: 'l', sizes: ['m', 'l', 'xl', 'f'] },
-  calendar: { p: 'cal', ic: 'cal', n: ['Calendar', 'Calendario'], d: ['The month, with your planned goals', 'El mes, con tus metas planificadas'], size: 'm', sizes: ['m', 'l'] },
-  goals: { p: 'goals', ic: 'target', n: ['Daily goals', 'Metas diarias'], d: ['Today’s goals, or any other day’s', 'Las metas de hoy o de cualquier otro día'], size: 'm', sizes: ['m', 'l', 'xl'] },
-  focus: { p: 'focus', ic: 'bolt', n: ['Focus timer', 'Temporizador de foco'], d: ['Pomodoro with short and long breaks', 'Pomodoro con descansos cortos y largos'], size: 'm', sizes: ['s', 'm'] },
-  habits: { p: 'habits', ic: 'flame', n: ['Habit tracker', 'Hábitos'], d: ['This week’s habits and your streaks', 'Los hábitos de la semana y tus rachas'], size: 'xl', sizes: ['l', 'xl', 'f'] },
-  work: { p: 'worknow', ic: 'work', n: ['Work', 'Trabajo'], d: ['What’s in progress and what’s next', 'Lo que está en curso y lo siguiente'], size: 'm', sizes: ['m', 'l'] },
-  money: { p: 'money', ic: 'wallet', n: ['Monthly spending', 'Gasto del mes'], d: ['Budget left and top categories', 'Presupuesto restante y categorías principales'], size: 'm', sizes: ['s', 'm', 'l'] },
-  savings: { p: 'savesnap', ic: 'coins', n: ['Savings', 'Ahorros'], d: ['Progress of every savings goal', 'El progreso de cada meta de ahorro'], size: 'm', sizes: ['s', 'm', 'l'] },
-  gym: { p: 'gymweek', ic: 'gym', n: ['Gym this week', 'Gym esta semana'], d: ['Sessions, streak and today’s plan', 'Sesiones, racha y el plan de hoy'], size: 'm', sizes: ['m', 'l'] },
-  water: { p: 'water', ic: 'drop', n: ['Water intake', 'Agua'], d: ['Glasses today and over the last week', 'Vasos de hoy y de la última semana'], size: 'm', sizes: ['s', 'm', 'l'] },
-  upcoming: { p: 'upcoming', ic: 'flag', n: ['Coming up', 'Próximamente'], d: ['Planned goals and ticket due dates', 'Metas planificadas y vencimientos de tickets'], size: 'xl', sizes: ['m', 'l', 'xl', 'f'] },
-  note: { p: 'hnote', ic: 'note', n: ['Today’s note', 'Nota de hoy'], d: ['A quick note for today', 'Una nota rápida para hoy'], size: 'm', sizes: ['s', 'm', 'l'] },
-  month: { p: 'mgoals', ic: 'flag', n: ['Month goals', 'Metas del mes'], d: ['What would make this month a win', 'Lo que haría de este mes un éxito'], size: 'm', sizes: ['s', 'm', 'l'] },
-  year: { p: 'ygoals', ic: 'flag', n: ['Year goals', 'Metas del año'], d: ['The big ones for this year', 'Las grandes metas de este año'], size: 'm', sizes: ['s', 'm', 'l'] },
-  glance: { p: 'yglance', ic: 'spark', n: ['Year at a glance', 'El año de un vistazo'], d: ['Days left, workouts, savings and tickets closed', 'Días que quedan, entrenos, ahorro y tickets cerrados'], size: 'm', sizes: ['s', 'm', 'l'] },
-  records: { p: 'prs', ic: 'trophy', n: ['Personal records', 'Récords personales'], d: ['Your heaviest lifts', 'Tus levantamientos más pesados'], size: 'm', sizes: ['m', 'l'] },
-  weight: { p: 'bw', ic: 'scale', n: ['Bodyweight', 'Peso corporal'], d: ['The trend of your weigh-ins', 'La tendencia de tus pesajes'], size: 'm', sizes: ['m', 'l'] },
+  rings: { p: 'rings', tone: 'var(--acc)', ic: 'spark', n: ['Your day', 'Tu día'], d: ['Goals, habits and water as three rings to close', 'Metas, hábitos y agua en tres anillos que cerrar'], size: 'l', sizes: ['m', 'l', 'xl'] },
+  clock: { p: 'clock', tone: '#5E5CE6', ic: 'clock', n: ['Clock & progress', 'Reloj y progreso'], d: ['Time, date and how much of the day, week, month and year has gone', 'Hora, fecha y cuánto llevas de día, semana, mes y año'], size: 's', sizes: ['s', 'm', 'l'] },
+  weather: { p: 'wx', tone: '#64D2FF', ic: 'sun', n: ['Weather', 'El tiempo'], d: ['Now and the next four days', 'Ahora y los próximos cuatro días'], size: 's', sizes: ['s', 'm', 'l'] },
+  quote: { p: 'quote', tone: '#AC8E68', ic: 'quote', n: ['Quote of the day', 'Frase del día'], d: ['Spanish writers, a new line every day', 'Escritores españoles, una frase nueva cada día'], size: 'l', sizes: ['m', 'l', 'xl', 'f'] },
+  calendar: { p: 'cal', tone: '#FF453A', ic: 'cal', n: ['Calendar', 'Calendario'], d: ['The month, with your planned goals', 'El mes, con tus metas planificadas'], size: 'm', sizes: ['m', 'l'] },
+  goals: { p: 'goals', tone: 'var(--acc)', ic: 'target', n: ['Daily goals', 'Metas diarias'], d: ['Today’s goals, or any other day’s', 'Las metas de hoy o de cualquier otro día'], size: 'm', sizes: ['m', 'l', 'xl'] },
+  focus: { p: 'focus', tone: '#BF5AF2', ic: 'bolt', n: ['Focus timer', 'Temporizador de foco'], d: ['Pomodoro with short and long breaks', 'Pomodoro con descansos cortos y largos'], size: 'm', sizes: ['s', 'm'] },
+  habits: { p: 'habits', tone: '#FF9F0A', ic: 'flame', n: ['Habit tracker', 'Hábitos'], d: ['This week’s habits and your streaks', 'Los hábitos de la semana y tus rachas'], size: 'xl', sizes: ['l', 'xl', 'f'] },
+  work: { p: 'worknow', tone: '#0A84FF', ic: 'work', n: ['Work', 'Trabajo'], d: ['What’s in progress and what’s next', 'Lo que está en curso y lo siguiente'], size: 'm', sizes: ['m', 'l'] },
+  money: { p: 'money', tone: '#FFB340', ic: 'wallet', n: ['Monthly spending', 'Gasto del mes'], d: ['Budget left and top categories', 'Presupuesto restante y categorías principales'], size: 'm', sizes: ['s', 'm', 'l'] },
+  savings: { p: 'savesnap', tone: '#63E6BE', ic: 'coins', n: ['Savings', 'Ahorros'], d: ['Progress of every savings goal', 'El progreso de cada meta de ahorro'], size: 'm', sizes: ['s', 'm', 'l'] },
+  gym: { p: 'gymweek', tone: '#FF375F', ic: 'gym', n: ['Gym this week', 'Gym esta semana'], d: ['Sessions, streak and today’s plan', 'Sesiones, racha y el plan de hoy'], size: 'm', sizes: ['m', 'l'] },
+  water: { p: 'water', tone: '#40C8E0', ic: 'drop', n: ['Water intake', 'Agua'], d: ['Glasses today and over the last week', 'Vasos de hoy y de la última semana'], size: 'm', sizes: ['s', 'm', 'l'] },
+  upcoming: { p: 'upcoming', tone: '#7D7AFF', ic: 'flag', n: ['Coming up', 'Próximamente'], d: ['Planned goals and ticket due dates', 'Metas planificadas y vencimientos de tickets'], size: 'xl', sizes: ['m', 'l', 'xl', 'f'] },
+  note: { p: 'hnote', tone: '#FFD60A', ic: 'note', n: ['Today’s note', 'Nota de hoy'], d: ['A quick note for today', 'Una nota rápida para hoy'], size: 'm', sizes: ['s', 'm', 'l'] },
+  month: { p: 'mgoals', tone: '#30D158', ic: 'flag', n: ['Month goals', 'Metas del mes'], d: ['What would make this month a win', 'Lo que haría de este mes un éxito'], size: 'm', sizes: ['s', 'm', 'l'] },
+  year: { p: 'ygoals', tone: '#63E6BE', ic: 'flag', n: ['Year goals', 'Metas del año'], d: ['The big ones for this year', 'Las grandes metas de este año'], size: 'm', sizes: ['s', 'm', 'l'] },
+  glance: { p: 'yglance', tone: '#BF5AF2', ic: 'spark', n: ['Year at a glance', 'El año de un vistazo'], d: ['Days left, workouts, savings and tickets closed', 'Días que quedan, entrenos, ahorro y tickets cerrados'], size: 'm', sizes: ['s', 'm', 'l'] },
+  records: { p: 'prs', tone: '#FF9F0A', ic: 'trophy', n: ['Personal records', 'Récords personales'], d: ['Your heaviest lifts', 'Tus levantamientos más pesados'], size: 'm', sizes: ['m', 'l'] },
+  weight: { p: 'bw', tone: '#FF375F', ic: 'scale', n: ['Bodyweight', 'Peso corporal'], d: ['The trend of your weigh-ins', 'La tendencia de tus pesajes'], size: 'm', sizes: ['m', 'l'] },
 };
-const HOME_DEFAULT = ['clock', 'weather', 'quote', 'calendar', 'goals', 'focus', 'habits', 'work', 'money', 'savings', 'gym', 'water', 'upcoming'];
+// a calm first screen: the day at a glance, then what to do; everything else is one tap away in "Add widget"
+const HOME_DEFAULT = ['rings', 'clock', 'weather', 'goals', 'calendar', 'quote', 'habits', 'work', 'upcoming', 'reminders'];
+const HOME_SIZE = { clock: 's', weather: 's', rings: 'l', goals: 'm', calendar: 'm', quote: 'm', habits: 'xl', work: 'm', upcoming: 'xl', focus: 'm', reminders: 'm' };
 const wn = id => L(...WIDGETS[id].n);
 function homeW() {
-  const l = S.home && Array.isArray(S.home.w) ? S.home.w : HOME_DEFAULT.map(id => ({ id, size: WIDGETS[id].size }));
+  const l = S.home && Array.isArray(S.home.w) ? S.home.w : HOME_DEFAULT.map(id => ({ id, size: HOME_SIZE[id] || WIDGETS[id].size }));
   return l.filter(w => WIDGETS[w.id]).map(w => ({ id: w.id, size: WIDGETS[w.id].sizes.includes(w.size) ? w.size : WIDGETS[w.id].size }));
 }
 function setHome(list) { S.home = { w: list.map(w => ({ id: w.id, size: w.size })) }; save(); }
@@ -76,7 +79,7 @@ function decorateWidget(el, id) {
   const def = WIDGETS[id]; if (!def || !el) return el;
   const size = homeW().find(x => x.id === id)?.size || def.size;
   el.className = (el.className.replace(/\b(s\d+|h-hab|h-up|w-(?:s|m|l|xl|f))\b/g, '').replace(/\s+/g, ' ').trim() + ' w-' + size);
-  el.dataset.w = id; el.dataset.flip = 'w-' + id;
+  el.dataset.w = id; el.dataset.flip = 'w-' + id; el.style.setProperty('--tone', def.tone); el.style.setProperty('--tink', toneInk(def.tone));
   if (U.hEdit && cur === 'home') {
     el.dataset.drag = id;
     el.insertAdjacentHTML('beforeend', `<div class="wshade"></div>
@@ -111,7 +114,7 @@ DROP.home = (id, list, ids) => { const by = Object.fromEntries(homeW().map(w => 
 /* ---------- clock + progress ---------- */
 P.clock = () => {
   const n = new Date(), T = today();
-  const rows = [[L('Day', 'Día'), 'day'], [L('Week', 'Semana'), 'week'], [L('Month', 'Mes'), 'month'], [L('Year', 'Año'), 'year']];
+  const rows = [[L('Day', 'Día'), 'day'], [L('Year', 'Año'), 'year']];
   return `<div class="card clock s3" data-part="clock">
     <div class="ch"><h3>${ic('clock', 17)}${L('Now', 'Ahora')}</h3><span class="chip">${L('Week', 'Semana')} ${isoWeek(T)}</span></div>
     <div class="t" data-clock>${pad(n.getHours())}:${pad(n.getMinutes())}<small>${pad(n.getSeconds())}</small></div>
@@ -269,11 +272,11 @@ P.goals = () => {
     ${goalList(key)}${goalAdd(key, 'home')}${goalProgress(key)}
   </div>`;
 };
-const goalParts = () => ['goals', 'cal', 'pday', 'mgrid', 'upcoming'];
+const goalParts = () => ['goals', 'cal', 'pday', 'mgrid', 'upcoming', 'rings'];
 function regoal(focusSel) { flip(document.body, () => refresh(...goalParts())); if (focusSel) pop($(focusSel)); }
 A.selShift = el => { U.sel = ymd(addDays(pd(U.sel || tkey()), +el.dataset.d)); U.calM = U.sel.slice(0, 7); refresh('goals', 'cal', 'pday', 'mgrid'); slideIn($('[data-part="goals"] .goals, [data-part="goals"] .empty'), +el.dataset.d); };
 A.selToday = () => { U.sel = tkey(); U.calM = ymk(today()); refresh('goals', 'cal'); };
-A.gToggle = el => { const k = el.dataset.k, g = goalsFor(k).find(x => x.id === el.dataset.id); if (!g) return; setGoalCount(k, g.id, g.done ? 0 : g.target); regoal(`[data-id="${g.id}"].ck`); if (!g.done && goalsFor(k).every(x => x.done)) toast(L('Every goal done. Nice work!', 'Todas las metas hechas. ¡Bien hecho!'), 'spark'); };
+A.gToggle = el => { const k = el.dataset.k, g = goalsFor(k).find(x => x.id === el.dataset.id); if (!g) return; setGoalCount(k, g.id, g.done ? 0 : g.target); regoal(`[data-id="${g.id}"].ck`); if (!g.done && goalsFor(k).every(x => x.done)) confetti($(`[data-id="${g.id}"].ck`)), toast(L('Every goal done. Nice work!', 'Todas las metas hechas. ¡Bien hecho!'), 'spark'); };
 A.gBump = el => { const k = el.dataset.k, g = goalsFor(k).find(x => x.id === el.dataset.id); if (!g) return; setGoalCount(k, g.id, g.count + 1); regoal(`[data-a="gBump"][data-id="${g.id}"]`); };
 A.gDel = el => { snapshot(); const k = el.dataset.k, g = goalsFor(k).find(x => x.id === el.dataset.id); delGoal(k, el.dataset.id); regoal(); toast(g?.rec ? L('Repeating goal stopped from this day', 'La meta repetida termina en este día') : L('Goal deleted', 'Meta borrada'), 'trash', { undo: true }); };
 A.gOpts = () => { U.gOpts = !U.gOpts; $$('.gopts').forEach(o => o.classList.toggle('hide', !U.gOpts)); };
@@ -360,7 +363,7 @@ P.habits = () => {
     </tbody></table></div>` : `<div class="empty">${L('No habits yet.', 'Aún no hay hábitos.')}<br><button class="btn sm" style="margin-top:10px" data-a="habitsEdit">${L('Add habits', 'Añadir hábitos')}</button></div>`}
   </div>`;
 };
-A.habitTog = el => { const { k, h } = el.dataset; const Lg = (S.habitLog[k] ||= {}); Lg[h] ? delete Lg[h] : Lg[h] = 1; save(); refresh('habits'); pop($(`[data-a="habitTog"][data-k="${k}"][data-h="${h}"]`)); };
+A.habitTog = el => { const { k, h } = el.dataset; const Lg = (S.habitLog[k] ||= {}); Lg[h] ? delete Lg[h] : Lg[h] = 1; save(); refresh('habits', 'rings'); pop($(`[data-a="habitTog"][data-k="${k}"][data-h="${h}"]`)); };
 A.habitsEdit = () => modal(L('Habits', 'Hábitos'), `<div class="fld"><span>${L('One habit per line — reorder by moving lines', 'Un hábito por línea; cambia el orden moviendo las líneas')}</span><textarea class="in" name="list" rows="8">${esc(S.habits.map(h => h.n).join('\n'))}</textarea></div>`, {
   onSubmit: v => { const names = v.list.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20); S.habits = names.map(n => S.habits.find(h => h.n === n) || { id: uid(), n }); save(); render(false); }
 });
@@ -374,8 +377,8 @@ P.worknow = () => {
     <div class="ch"><h3>${ic('work', 17)}${L('Work', 'Trabajo')}</h3><a class="lnk" href="#work" data-go="work">${L('Open board', 'Abrir tablero')} ${ic('right', 14)}</a></div>
     <div class="stats3"><div><b data-count="${doing.length}">${doing.length}</b><span>${nm(STATUS.doing)}</span></div><div><b data-count="${todo.length}">${todo.length}</b><span>${nm(STATUS.todo)}</span></div><div><b data-count="${doneT}">${doneT}</b><span>${L('Done today', 'Hechos hoy')}</span></div></div>
     ${list.length ? `<div class="wn">${list.map(t => `<div class="it" data-a="openTk" data-id="${t.id}">
-      ${t.status === 'doing' ? '<i class="live"></i>' : `<i style="width:8px;height:8px;border-radius:50%;background:${PRI[t.priority].c};flex:none"></i>`}
-      <div class="tt"><div>${esc(t.title)}</div><small class="mono">${esc(tcode(t))} · ${nm(PRI[t.priority])}</small></div>
+      ${labById(t.lab) ? `<i class="wlab${t.status === 'doing' ? ' on' : ''}" style="--lc:${labById(t.lab).c}"></i>` : t.status === 'doing' ? '<i class="live"></i>' : `<i style="width:8px;height:8px;border-radius:50%;background:${PRI[t.priority].c};flex:none"></i>`}
+      <div class="tt"><div>${esc(t.title)}</div><small class="mono">${esc(tcode(t))} · ${labById(t.lab) ? esc(labById(t.lab).n) + ' · ' : ''}${nm(PRI[t.priority])}</small></div>
       ${t.status === 'doing' ? `<span class="mono nowrap" style="font-size:13px;color:#7cc0ff" data-timer="${t.id}"><span>${hms(spentMs(t))}</span></span>` : `<span class="faint nowrap" style="font-size:12.5px">${t.due ? L('Due ', 'Vence: ') + esc(relDay(t.due)) : ''}</span>`}
     </div>`).join('')}</div>` : `<div class="empty">${L('Queue is clear. Enjoy it.', 'Cola vacía. Disfrútalo.')}</div>`}
   </div>`;
@@ -429,18 +432,19 @@ P.water = () => {
     <div class="faint" style="font-size:12.5px">${L(`Last 7 days · goal ${t} glasses`, `Últimos 7 días · objetivo ${t} vasos`)}</div>
   </div>`;
 };
-A.water = el => { const k = tkey(), n = +el.dataset.n; S.water[k] = (S.water[k] === n ? n - 1 : n); save(); refresh('water'); pop($(`[data-a="water"][data-n="${n}"]`)); };
-A.waterStep = el => { const k = tkey(); S.water[k] = clamp((S.water[k] || 0) + +el.dataset.d, 0, 30); save(); refresh('water'); if (+el.dataset.d > 0 && S.water[k] === S.waterTarget) toast(L('Hydration goal reached', 'Objetivo de agua cumplido'), 'drop'); };
+A.water = el => { const k = tkey(), n = +el.dataset.n; S.water[k] = (S.water[k] === n ? n - 1 : n); save(); refresh('water', 'rings'); pop($(`[data-a="water"][data-n="${n}"]`)); };
+A.waterStep = el => { const k = tkey(); S.water[k] = clamp((S.water[k] || 0) + +el.dataset.d, 0, 30); save(); refresh('water', 'rings'); if (+el.dataset.d > 0 && S.water[k] === S.waterTarget) toast(L('Hydration goal reached', 'Objetivo de agua cumplido'), 'drop'); };
 
 /* ---------- coming up ---------- */
 P.upcoming = () => {
   const T = tkey(), items = [];
   Object.keys(S.goals).filter(k => k > T).sort().forEach(k => S.goals[k].forEach(g => items.push({ k, t: g.text, kind: L('Goal', 'Meta'), cls: 'acc' })));
   S.tickets.filter(t => t.due && t.due >= T && t.status !== 'done').forEach(t => items.push({ k: t.due, t: `${tcode(t)} · ${t.title}`, kind: L('Due', 'Vence'), cls: 'blue', id: t.id }));
+  (S.rem || []).filter(r => !r.done && r.at.slice(0, 10) >= T).forEach(r => items.push({ k: r.at.slice(0, 10), t: `${fTime(new Date(r.at))} · ${r.t}`, kind: L('Reminder', 'Aviso'), cls: 'orange', rem: r.id }));
   items.sort((a, b) => a.k.localeCompare(b.k));
   return `<div class="card s8 h-up" data-part="upcoming">
     <div class="ch"><h3>${ic('flag', 17)}${L('Coming up', 'Próximamente')}</h3><button class="btn sm" data-a="planAhead">${ic('cal', 14)}${L('Plan ahead', 'Planificar')}</button></div>
-    ${items.length ? `<div class="up-list">${items.slice(0, 7).map(i => `<div class="up-it"${i.id ? ` data-a="openTk" data-id="${i.id}" style="cursor:pointer"` : ''}><span class="when">${esc(relDay(i.k))}</span><span class="what">${esc(i.t)}</span><span class="chip ${i.cls}">${i.kind}</span></div>`).join('')}</div>` : `<div class="empty">${L('Nothing scheduled yet. Plan a goal for any future date — even next January.', 'Aún no hay nada programado. Planifica una meta para cualquier fecha futura, incluso el próximo enero.')}</div>`}
+    ${items.length ? `<div class="up-list">${items.slice(0, 7).map(i => `<div class="up-it"${i.id ? ` data-a="openTk" data-id="${i.id}" style="cursor:pointer"` : i.rem ? ` data-a="remEdit" data-id="${i.rem}" style="cursor:pointer"` : ''}><span class="when">${esc(relDay(i.k))}</span><span class="what">${esc(i.t)}</span><span class="chip ${i.cls}">${i.kind}</span></div>`).join('')}</div>` : `<div class="empty">${L('Nothing scheduled yet. Plan a goal for any future date — even next January.', 'Aún no hay nada programado. Planifica una meta para cualquier fecha futura, incluso el próximo enero.')}</div>`}
   </div>`;
 };
 A.planAhead = () => goalModal({ date: ymd(addDays(today(), 1)) });
@@ -451,3 +455,29 @@ P.hnote = () => {
   return `<div class="card col-flex" data-part="hnote"><div class="ch"><h3>${ic('note', 17)}${L('Today’s note', 'Nota de hoy')}</h3><span class="faint" style="font-size:13px">${cap(fd(today(), { weekday: 'short', day: 'numeric', month: 'short' }))}</span></div>
     <textarea class="in" id="homeNote" rows="5" style="flex:1" data-inp="note" data-k="${k}" placeholder="${L('Anything to remember today…', 'Algo que recordar hoy…')}">${esc(S.notes[k] || '')}</textarea></div>`;
 };
+
+/* ---------- your day: three rings to close (goals, habits, water) ---------- */
+const RING_COL = { goals: 'var(--acc)', habits: '#FF9F0A', water: '#40C8E0' };
+function dayRings() {
+  const k = tkey(), gs = goalsFor(k), gd = sum(gs, g => Math.min(1, g.count / g.target));
+  const hd = S.habits.filter(h => S.habitLog[k]?.[h.id]).length, w = S.water[k] || 0;
+  return [
+    { k: 'goals', v: gs.length ? gd / gs.length : 0, a: Math.round(gd), b: gs.length, n: L('Goals', 'Metas') },
+    { k: 'habits', v: S.habits.length ? hd / S.habits.length : 0, a: hd, b: S.habits.length, n: L('Habits', 'Hábitos') },
+    { k: 'water', v: S.waterTarget ? Math.min(1, w / S.waterTarget) : 0, a: w, b: S.waterTarget, n: L('Glasses of water', 'Vasos de agua') },
+  ];
+}
+P.rings = () => {
+  const R = dayRings(), all = R.every(r => r.v >= 1), pct = Math.round(sum(R, r => r.v) / 3 * 100);
+  const radii = [82, 60, 38];
+  return `<div class="card col-flex" data-part="rings">
+    <div class="ch"><h3>${ic('spark', 17)}${L('Your day', 'Tu día')}</h3><span class="chip ${all ? 'acc' : ''}">${all ? L('All rings closed', 'Anillos cerrados') : `${pct}%`}</span></div>
+    <div class="rings">
+      <svg viewBox="0 0 200 200" class="rg" role="img" aria-label="${R.map(r => `${r.n}: ${r.a}/${r.b}`).join(', ')}">${R.map((r, i) => { const rr = radii[i], C = 2 * Math.PI * rr, off = C * (1 - r.v); return `<circle cx="100" cy="100" r="${rr}" fill="none" stroke="${RING_COL[r.k]}" stroke-opacity=".16" stroke-width="18"/><circle cx="100" cy="100" r="${rr}" fill="none" stroke="${RING_COL[r.k]}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${r.v >= 1 ? 0 : Math.max(off, r.v > 0 ? 0 : C)}" data-ring="${r.v >= 1 ? 0 : off}" transform="rotate(-90 100 100)" style="filter:drop-shadow(0 0 6px color-mix(in srgb, ${RING_COL[r.k]} 55%, transparent))"/>`; }).join('')}</svg>
+      <div class="rlist">${R.map(r => `<div class="rli" style="--c:${RING_COL[r.k]}"><i></i><div><b class="tnum">${r.a}<small>/${r.b}</small></b><span>${r.n}</span></div>${r.k === 'water' ? `<button class="btn sm ic ok" data-a="waterStep" data-d="1" aria-label="${L('One more glass', 'Un vaso más')}">${ic('plus', 15, '', 2.4)}</button>` : r.k === 'goals' ? `<button class="btn sm ic ghost" data-a="ringGoals" aria-label="${L('Go to the goals', 'Ir a las metas')}">${ic('right', 15)}</button>` : `<button class="btn sm ic ghost" data-a="ringHabits" aria-label="${L('Go to the habits', 'Ir a los hábitos')}">${ic('right', 15)}</button>`}</div>`).join('')}</div>
+    </div>
+  </div>`;
+};
+const toWidget = (id, fallback) => { const c = $(`[data-w="${id}"]`); if (c) { c.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); pop(c); } else fallback?.(); };
+A.ringGoals = () => toWidget('goals', () => go('planner'));
+A.ringHabits = () => toWidget('habits', () => A.habitsEdit());

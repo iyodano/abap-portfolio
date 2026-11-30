@@ -2,13 +2,9 @@
 const SWATCH = ['#30D158', '#64D2FF', '#0A84FF', '#7D7AFF', '#BF5AF2', '#FF375F', '#FF9F0A', '#FFD60A'];
 const monthsTo = ym => { if (!ym) return null; const [y, m] = ym.split('-').map(Number), T = today(); return (y - T.getFullYear()) * 12 + (m - 1 - T.getMonth()) + 1; };
 const avgMonthly = g => { const from = ymd(addMonths(today(), -3)); return sum(g.hist.filter(h => h.d >= from && h.a > 0), h => h.a) / 3; };
-PAGES.savings = {
-  t: 'Savings', es: 'Ahorros', ic: 'coins',
-  render() { return `${P.shead()}<div class="g">${P.skpi()}</div><div data-part="sgrid" class="g" style="margin-top:16px">${sgridInner()}</div><div class="g" style="margin-top:16px">${P.shist()}</div>`; },
-};
 P.shead = () => {
   const tot = sum(S.savings, saved), mk = ymk(today()), added = sum(S.savings.flatMap(g => g.hist).filter(h => h.d.startsWith(mk)), h => h.a), n = S.savings.length;
-  return `<div class="ph" data-part="shead"><div><h1 data-reveal>${L('Savings', 'Ahorros')}</h1><p>${L(`<b>${money(tot)}</b> saved across ${n} goal${n === 1 ? '' : 's'} · ${money(added)} added this month`, `<b>${money(tot)}</b> ahorrados en ${n} meta${n === 1 ? '' : 's'} · ${money(added)} añadidos este mes`)}</p></div>
+  return `<div class="ph" data-part="shead"><div><h1 data-reveal>${L('Finance', 'Finanzas')}</h1><p>${L(`<b>${money(tot)}</b> saved across ${n} goal${n === 1 ? '' : 's'} · ${money(added)} added this month`, `<b>${money(tot)}</b> ahorrados en ${n} meta${n === 1 ? '' : 's'} · ${money(added)} añadidos este mes`)}</p></div>
     <div class="acts"><button class="btn pri" data-a="svNew">${ic('plus', 17, '', 2.2)}${L('New goal', 'Nueva meta')}</button></div></div>`;
 };
 P.skpi = () => {
@@ -53,7 +49,7 @@ function contribute(id, amt) {
   flip(document.body, () => refresh(...svParts()));
   const c = $(`[data-flip="${id}"] .sring`); pop(c);
   const m = money(Math.abs(amt), 2);
-  if (!was && saved(g) >= g.target) toast(L(`${g.n}: goal reached!`, `${g.n}: ¡meta cumplida!`), 'trophy');
+  if (!was && saved(g) >= g.target) confetti(c), toast(L(`${g.n}: goal reached!`, `${g.n}: ¡meta cumplida!`), 'trophy');
   else toast(amt > 0 ? L(`Added ${m} to ${g.n}`, `${m} añadidos a ${g.n}`) : L(`Withdrew ${m} from ${g.n}`, `${m} retirados de ${g.n}`), 'coins');
 }
 A.svQuick = el => contribute(el.dataset.id, +el.dataset.v);
@@ -74,7 +70,7 @@ function savingsModal(g) {
         const t = parseFloat(String(v.target).replace(',', '.')); if (!v.n.trim() || !(t > 0)) return false;
         if (g) Object.assign(g, { n: v.n.trim(), target: t, deadline: v.deadline || '', c: v.c });
         else { const st = parseFloat(String(v.start || '0').replace(',', '.')) || 0; S.savings.push({ id: uid(), n: v.n.trim(), target: t, deadline: v.deadline || '', c: v.c, hist: st ? [{ d: tkey(), a: st }] : [] }); }
-        save(); if (cur === 'savings') flip(document.body, () => refresh(...svParts())); else refresh('savesnap');
+        save(); if (cur === 'finance' && U.ftab === 'savings') flip(document.body, () => refresh(...svParts())); else refresh('savesnap');
         toast(g ? L('Goal updated', 'Meta actualizada') : L(`${v.n.trim()} created`, `${v.n.trim()} creada`), 'coins');
       }
     });

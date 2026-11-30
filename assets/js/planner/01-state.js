@@ -30,6 +30,9 @@ const QUOTES = [
 /* ================= taxonomies (n: English, es: Spanish) ================= */
 const PRI = { 1: { n: 'Critical', es: 'Crítica', s: 'P1', c: 'var(--red)' }, 2: { n: 'High', es: 'Alta', s: 'P2', c: 'var(--orange)' }, 3: { n: 'Medium', es: 'Media', s: 'P3', c: 'var(--yellow)' }, 4: { n: 'Low', es: 'Baja', s: 'P4', c: 'var(--gray)' } };
 const TYPES = { ticket: { n: 'Ticket', es: 'Ticket', p: 'TCK', ic: 'ticket' }, req: { n: 'Requirement', es: 'Requisito', p: 'REQ', ic: 'req' }, bug: { n: 'Bug', es: 'Bug', p: 'BUG', ic: 'bug' }, task: { n: 'Task', es: 'Tarea', p: 'TSK', ic: 'task' } };
+/* colours a person can give their tickets: one named colour per kind of work (e.g. "FM" blue, "Report" orange) */
+const LCOLS = ['#0A84FF', '#64D2FF', '#63E6BE', '#30D158', '#FFD60A', '#FF9F0A', '#FF6B4A', '#FF375F', '#BF5AF2', '#7D7AFF', '#AC8E68', '#8E8E93'];
+const labById = id => id ? (S.work.labels || []).find(l => l.id === id) : null;
 const STATUS = { doing: { n: 'In progress', es: 'En curso', ic: 'play' }, blocked: { n: 'Blocked', es: 'Bloqueado', ic: 'ban' }, todo: { n: 'Up next', es: 'En cola', ic: 'inbox' }, done: { n: 'Done', es: 'Hecho', ic: 'check' } };
 const EXP = [
   { k: 'housing', n: 'Housing', es: 'Vivienda', c: '#5E5CE6' }, { k: 'groceries', n: 'Groceries', es: 'Supermercado', c: '#30D158' }, { k: 'eating', n: 'Eating out', es: 'Comer fuera', c: '#FF9F0A' },
@@ -53,7 +56,8 @@ const DEF = () => ({
   habits: (LANG === 'es' ? ['Meditar', 'Ejercicio', 'Lectura', 'Sin móvil antes de las 9', 'Madrugar', 'Beber 2 L de agua'] : ['Meditation', 'Exercise', 'Reading', 'No phone before 9', 'Wake up early', 'Drink 2 L of water']).map(n => ({ id: uid(), n })), habitLog: {},
   home: null,
   tickets: [], seq: { ticket: 1190, req: 2052, bug: 322, task: 77 },
-  work: { view: 'queue', sort: 'priority', type: 'all', showAllDone: false },
+  pnotes: [], rem: [],
+  work: { view: 'queue', sort: 'priority', type: 'all', lab: 'all', labels: [], showAllDone: false },
   tx: [], budget: 1800,
   savings: [],
   workouts: [], gym: { target: 4, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' } }, weight: [],
@@ -68,6 +72,8 @@ function migrate(o) {
   const d = DEF(); const out = Object.assign(d, o);
   for (const k of ['profile', 'work', 'gym', 'quotes', 'focus', 'seq']) out[k] = Object.assign(DEF()[k], o[k] || {});
   if (out.home && !Array.isArray(out.home.w)) out.home = null;
+  if (!Array.isArray(out.work.labels)) out.work.labels = [];
+  if (out.work.lab !== 'all' && out.work.lab !== 'none' && !out.work.labels.some(l => l.id === out.work.lab)) out.work.lab = 'all';
   return out;
 }
 /* true when this device already had data for the current mode */
@@ -236,6 +242,27 @@ function seed() {
   tk('ticket', 1179, L('Reset 2FA for account #4471', 'Restablecer el 2FA de la cuenta #4471'), L('Identity verified by phone.', 'Identidad verificada por teléfono.'), 2, 'done', { age: 1, doneAgo: .2, took: .3 });
   tk('req', 2019, L('CSV import with column mapping', 'Importación de CSV con mapeo de columnas'), L('Let users map columns before importing.', 'Que el usuario elija las columnas antes de importar.'), 2, 'done', { age: 12, doneAgo: 3, took: 9 });
   tk('task', 71, L('Update the API docs for v2', 'Actualizar la documentación de la API v2'), '', 3, 'done', { age: 8, doneAgo: 5, took: 2 });
+  // colours for the kinds of work, so the board reads at a glance
+  const LB = [[L('Development', 'Desarrollo'), '#0A84FF'], [L('Fixes', 'Correcciones'), '#FF375F'], [L('Support', 'Soporte'), '#FF9F0A'], [L('Team', 'Equipo'), '#BF5AF2']].map(([n, c]) => ({ id: uid(), n, c }));
+  S.work.labels = LB;
+  const byType = { req: LB[0].id, bug: LB[1].id, ticket: LB[2].id, task: LB[3].id };
+  S.tickets.forEach(t => { t.lab = byType[t.type] || ''; });
+  // personal notes and reminders
+  const nt = (t, b, c, pin, ago) => ({ id: uid(), t, b, c, pin, at: now - ago * H, created: now - ago * H });
+  S.pnotes = [
+    nt(L('Weekend ideas', 'Ideas para el finde'), L('- [x] Book the padel court\n- [ ] Try the new ramen place\n- [ ] Long run by the river\n- [ ] Call Laura about Sunday', '- [x] Reservar la pista de pádel\n- [ ] Probar el ramen nuevo\n- [ ] Tirada larga por el río\n- [ ] Llamar a Laura por lo del domingo'), '#30D158', true, 5),
+    nt(L('Books to read', 'Libros pendientes'), L('Four Thousand Weeks — Oliver Burkeman\nDon Quixote (again, properly this time)\nThe Pragmatic Programmer', 'Cuatro mil semanas — Oliver Burkeman\nEl Quijote (otra vez, esta vez entero)\nThe Pragmatic Programmer'), '#FFD60A', false, 30),
+    nt(L('Gift ideas', 'Ideas de regalos'), L('Mum: the blue scarf from the market\nPablo: climbing chalk bag\nLaura: concert tickets?', 'Mamá: la bufanda azul del mercado\nPablo: bolsa de magnesio para escalar\nLaura: ¿entradas para el concierto?'), '#BF5AF2', false, 72),
+    nt('', L('The quiet hours before 9 are the best for deep work. Protect them.', 'Las horas tranquilas antes de las 9 son las mejores para concentrarse. Protégelas.'), '', false, 120),
+  ];
+  const at = (d, h, m = 0) => { const x = addDays(T, d); x.setHours(h, m, 0, 0); return localISO(x); };
+  S.rem = [
+    { id: uid(), t: L('Pay the electricity bill', 'Pagar la factura de la luz'), at: at(0, Math.min(23, new Date().getHours() + 2)), rep: 'none', done: false },
+    { id: uid(), t: L('Stand-up meeting', 'Reunión de equipo'), at: at(1, 9, 30), rep: 'weekdays', done: false },
+    { id: uid(), t: L('Water the plants', 'Regar las plantas'), at: at(2, 19), rep: 'weekly', done: false },
+    { id: uid(), t: L('Renew the gym membership', 'Renovar la cuota del gym'), at: at(5, 10), rep: 'monthly', done: false },
+    { id: uid(), t: L('Send the expenses report', 'Enviar la nota de gastos'), at: at(-1, 12), rep: 'none', done: true },
+  ];
   // money
   const add = (d, type, cat, amt, note) => { if (ymd(d) <= K) S.tx.push({ id: uid(), date: ymd(d), type, cat, amt: Math.round(amt * 100) / 100, note }); };
   for (let m = -5; m <= 0; m++) {
@@ -276,7 +303,8 @@ function seed() {
 }
 function clearSample() {
   snapshot();
-  Object.assign(S, { goals: {}, rec: [], recDone: {}, monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, tickets: [], tx: [], savings: [], workouts: [], weight: [], water: {}, sample: false });
+  Object.assign(S, { goals: {}, rec: [], recDone: {}, monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, tickets: [], tx: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], sample: false });
+  S.work.labels = []; S.work.lab = 'all';
   S.focus.done = {}; save(); render(false);
   toast(L('Sample data cleared — it’s all yours now', 'Datos de ejemplo borrados: ahora es todo tuyo'), 'check', { undo: true });
 }

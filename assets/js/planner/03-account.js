@@ -5,7 +5,7 @@
    cloud.js (ES module) does the Firebase work and talks to this file through window events. */
 const PARTS = {
   core: ['v', 'sample', 'profile', 'work', 'gym', 'quotes', 'focus', 'seq', 'waterTarget', 'budget', 'habits', 'home'],
-  days: ['goals', 'rec', 'recDone', 'monthGoals', 'yearGoals', 'notes', 'habitLog', 'water'],
+  days: ['goals', 'rec', 'recDone', 'monthGoals', 'yearGoals', 'notes', 'habitLog', 'water', 'pnotes', 'rem'],
   tickets: ['tickets'],
   money: ['tx', 'savings'],
   gym: ['workouts', 'weight'],

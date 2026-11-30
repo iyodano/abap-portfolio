@@ -8,7 +8,12 @@
 <link rel="icon" href="assets/img/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/icon-192.png">
 <link rel="canonical" href="https://danroca.com/planner">
-<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="assets/img/planner-180.png">
+<link rel="manifest" href="planner.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Planner">
 <meta name="theme-color" content="#020305">
 <script>
   // Clean addresses, as on the rest of the site: GitHub Pages serves planner.html for /planner.
@@ -34,7 +39,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/planner.css">
+<link rel="stylesheet" href="assets/css/planner.css?v=e0b7817b">
 </head>
 <body>
 <!-- Daily Planner. The app is plain JavaScript in assets/js/planner/ (one file per section; see PLANNER.md).
@@ -47,20 +52,22 @@
 </div>
 <div id="toasts" role="status"></div>
 <noscript><p style="padding:40px;color:#fff">Daily Planner needs JavaScript turned on. · Daily Planner necesita JavaScript activado.</p></noscript>
-<script src="assets/js/planner/firebase-config.js"></script>
-<script src="assets/js/planner/00-util.js"></script>
-<script src="assets/js/planner/01-state.js"></script>
-<script src="assets/js/planner/02-ui.js"></script>
-<script src="assets/js/planner/03-account.js"></script>
-<script src="assets/js/planner/04-i18n.js"></script>
-<script src="assets/js/planner/10-home.js"></script>
-<script src="assets/js/planner/11-work.js"></script>
-<script src="assets/js/planner/12-planner.js"></script>
-<script src="assets/js/planner/13-finance.js"></script>
-<script src="assets/js/planner/14-savings.js"></script>
-<script src="assets/js/planner/15-gym.js"></script>
-<script src="assets/js/planner/16-settings.js"></script>
-<script src="assets/js/planner/99-boot.js"></script>
-<script type="module" src="assets/js/planner/cloud.js"></script>
+<script src="assets/js/planner/firebase-config.js?v=e38977f8"></script>
+<script src="assets/js/planner/00-util.js?v=1d11f07e"></script>
+<script src="assets/js/planner/01-state.js?v=40f3b728"></script>
+<script src="assets/js/planner/02-ui.js?v=2ea4aaf5"></script>
+<script src="assets/js/planner/03-account.js?v=1a0b9f84"></script>
+<script src="assets/js/planner/04-i18n.js?v=7d09d896"></script>
+<script src="assets/js/planner/05-bg.js?v=ac9311ff"></script>
+<script src="assets/js/planner/10-home.js?v=98e3ce5d"></script>
+<script src="assets/js/planner/11-work.js?v=34a7a8a2"></script>
+<script src="assets/js/planner/12-planner.js?v=4e320099"></script>
+<script src="assets/js/planner/13-finance.js?v=8495c55a"></script>
+<script src="assets/js/planner/14-savings.js?v=390ea532"></script>
+<script src="assets/js/planner/15-gym.js?v=cc7d2c57"></script>
+<script src="assets/js/planner/16-settings.js?v=f91b3759"></script>
+<script src="assets/js/planner/17-notes.js?v=3dcb0f68"></script>
+<script src="assets/js/planner/99-boot.js?v=b0da2b9e"></script>
+<script type="module" src="assets/js/planner/cloud.js?v=4fd2f6ea"></script>
 </body>
 </html>
