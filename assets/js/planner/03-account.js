@@ -120,6 +120,7 @@ async function enterCloud(u) {
     SY.blank = false; writeLocal(); applyTheme();
     setTimeout(() => toast(bring ? L('Your demo data is now in your account', 'Tus datos de la demo ya están en tu cuenta') : L(`Welcome${firstName() ? ', ' + firstName() : ''}! Your planner is ready`, `¡Hola${firstName() ? ', ' + firstName() : ''}! Tu planner está listo`), 'spark'), 600);
   }
+  if (u.created) { const c = ymd(new Date(u.created)); if (c && (!S.profile.since || c < S.profile.since)) { S.profile.since = c; save(); } }
   flushPush(); if (!SY.pending) setSync('synced');
   watchRemote(); splash(false);
   shell(); updateRail(true); render(switching);

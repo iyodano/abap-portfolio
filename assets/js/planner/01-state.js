@@ -48,7 +48,23 @@ const GYM_DEF = () => WTYPES.filter(t => t !== 'Rest').map(n => ({ n, c: WCOL[n]
 const gymTypes = () => (S.gym.types && S.gym.types.length ? S.gym.types : GYM_DEF());
 const wcol = t => gymTypes().find(x => x.n === t)?.c || WCOL[t] || '#8E8E93';
 const WCOL = { Push: '#FF9F0A', Pull: '#0A84FF', Legs: '#BF5AF2', Upper: '#FF375F', Lower: '#5E5CE6', 'Full body': '#64D2FF', Cardio: '#30D158', Mobility: '#FFD60A', Rest: '#8E8E93' };
-const ACCENTS = { green: ['#30D158', '48,209,88', '#03140a'], blue: ['#0A84FF', '10,132,255', '#ffffff'], indigo: ['#7D7AFF', '125,122,255', '#0b0a2a'], teal: ['#64D2FF', '100,210,255', '#04202b'], orange: ['#FF9F0A', '255,159,10', '#2a1700'], pink: ['#FF375F', '255,55,95', '#ffffff'] };
+const ACCENTS = {
+  green: ['#30D158', '48,209,88', '#03140a'], mint: ['#66D4CF', '102,212,207', '#032220'], teal: ['#64D2FF', '100,210,255', '#04202b'], blue: ['#0A84FF', '10,132,255', '#ffffff'],
+  indigo: ['#7D7AFF', '125,122,255', '#0b0a2a'], purple: ['#BF5AF2', '191,90,242', '#1a0626'], pink: ['#FF375F', '255,55,95', '#ffffff'], red: ['#FF453A', '255,69,58', '#ffffff'],
+  orange: ['#FF9F0A', '255,159,10', '#2a1700'], yellow: ['#FFD60A', '255,214,10', '#2a2200'], gold: ['#E8C268', '232,194,104', '#2a1f00'], silver: ['#D1D1D6', '209,209,214', '#111114'],
+  matrix: ['#00FF41', '0,255,65', '#002a0b'], lime: ['#B6FF3B', '182,255,59', '#1a2600'], cyan: ['#00F0FF', '0,240,255', '#00262a'], magenta: ['#FF2BD6', '255,43,214', '#2a0024'],
+  volt: ['#7CFFCB', '124,255,203', '#002a1c'], sunset: ['#FF6B35', '255,107,53', '#2a0d00'],
+};
+const ACC_NEON = ['matrix', 'lime', 'cyan', 'magenta', 'volt', 'sunset'];
+const ACC_NAME = { green: ['Green', 'Verde'], mint: ['Mint', 'Menta'], teal: ['Sky', 'Celeste'], blue: ['Blue', 'Azul'], indigo: ['Indigo', 'Índigo'], purple: ['Purple', 'Morado'], pink: ['Pink', 'Rosa'], red: ['Red', 'Rojo'], orange: ['Orange', 'Naranja'], yellow: ['Yellow', 'Amarillo'], gold: ['Gold', 'Oro'], silver: ['Silver', 'Plata'], matrix: ['Matrix green', 'Verde Matrix'], lime: ['Acid lime', 'Lima ácida'], cyan: ['Neon cyan', 'Cian neón'], magenta: ['Neon magenta', 'Magenta neón'], volt: ['Volt', 'Voltio'], sunset: ['Neon sunset', 'Atardecer neón'] };
+/* any #rrggbb works too: the text on top goes dark or light depending on how bright the colour is */
+function accentOf(v) {
+  if (ACCENTS[v]) return ACCENTS[v];
+  const m = /^#([0-9a-f]{6})$/i.exec(v || ''); if (!m) return ACCENTS.green;
+  const n = parseInt(m[1], 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
+  const lin = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }, lum = .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b);
+  return [v, `${r},${g},${b}`, lum > .18 ? '#0b0b0f' : '#ffffff'];
+}
 
 /* ================= state ================= */
 const KEY = 'dp.planner.v1';
@@ -78,6 +94,10 @@ function migrate(o) {
   if (!Array.isArray(out.work.labels)) out.work.labels = [];
   if (!Array.isArray(out.gym.types) || !out.gym.types.length) out.gym.types = GYM_DEF();
   if (!Array.isArray(out.pnotes)) out.pnotes = [];
+  if (!out.profile.since) {                          // the day this planner started: the earliest thing in it, or today
+    const T = ymd(new Date()), ds = [...(out.workouts || []).map(w => w.date), ...(out.weight || []).map(w => w.d), ...(out.tickets || []).map(t => t.createdAt && ymd(new Date(t.createdAt))), ...(out.pnotes || []).map(n => n.created && ymd(new Date(n.created)))].filter(x => x && x <= T).sort();
+    out.profile.since = ds[0] || T;
+  }
   if (Array.isArray(out.rem) && out.rem.length) {
     out.rem.filter(r => !r.done).forEach(r => out.pnotes.push({ id: r.id, t: r.t, b: '', c: '', pin: false, at: Date.now(), created: Date.now(), rem: { at: r.at, rep: r.rep || 'none', fired: r.fired || null } }));
     out.rem = [];

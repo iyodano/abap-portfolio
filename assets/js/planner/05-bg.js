@@ -1,8 +1,8 @@
 /* ================= BACKGROUNDS — night mountains, pure black and five "coding" scenes ================= */
-const BG_ORDER = ['mountains', 'black', 'term', 'editor', 'grid', 'rain', 'synth', 'circuit'];
+const BG_ORDER = ['mountains', 'black', 'term', 'git', 'city', 'hud', 'editor', 'grid', 'rain', 'synth', 'circuit'];
 const BG_NAME = {
   mountains: ['Night mountains', 'Montañas de noche'], black: ['Pure black', 'Negro puro'], editor: ['Code editor', 'Editor de código'],
-  grid: ['Glow grid', 'Rejilla de luz'], term: ['Neon terminal', 'Terminal neón'], rain: ['Code rain', 'Lluvia de código'], synth: ['Synthwave', 'Synthwave'], circuit: ['Circuit board', 'Circuito'],
+  grid: ['Glow grid', 'Rejilla de luz'], term: ['Neon terminal', 'Terminal neón'], git: ['Git graph', 'Git graph'], city: ['Neon city', 'Ciudad neón'], hud: ['Cyber HUD', 'HUD'], rain: ['Code rain', 'Lluvia de código'], synth: ['Synthwave', 'Synthwave'], circuit: ['Circuit board', 'Circuito'],
 };
 let BGCUR = null, BGSTOP = () => { };
 const bgRand = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -196,6 +196,146 @@ BGS.term = {
       draw();
     }, mob ? 20 : 30);
     return () => { stop(); removeEventListener('resize', size); };
+  }
+};
+
+/* ---------- git graph: a live repo log — branches fork, merge and push in at the top ---------- */
+BGS.git = {
+  cls: 'bg-git', mount(bg) {
+    bg.innerHTML = '<canvas></canvas><div class="vig"></div>';
+    const c = $('canvas', bg), x = c.getContext('2d'), R = bgRand(29), mob = innerWidth < 760;
+    const lh = mob ? 26 : 32, sp = mob ? 14 : 18, x0 = mob ? 18 : 122, MAX = mob ? 4 : 6, fs = mob ? 11 : 12.5;
+    const COLS = ['#00f0ff', '#ff2bd6', '#39ff88', '#ffd400', '#a78bfa', '#ff8a3d'];
+    const BR = ['feature/fm-report', 'fix/sy-subrc-4', 'feature/cds-tickets', 'hotfix/invoice-rounding', 'refactor/oo-alv', 'feature/gym-calendar', 'feat/neon-terminal', 'fix/sync-parts'];
+    const MSG = ['feat: add CDS view Z_I_TICKET', 'fix(ZCL_INVOICE): handle sy-subrc = 4', 'refactor: extract method build_payload', 'perf: FOR ALL ENTRIES → INNER JOIN', 'test: unit tests for ZCL_DAILY_PLANNER', 'chore: bump abapGit', 'feat(api): expose OData V4 service', 'fix: rounding on 0.01 € differences', 'docs: update PLANNER.md', 'style: pretty printer', 'feat: drag tickets into In test', 'fix: race in sync worker', 'refactor: replace FORM with methods', 'feat: BAdI for month-end report', 'ci: run ATC checks on push', 'fix(ui): flicker on reload', 'feat: SELECT ... INTO TABLE @DATA(lt)', 'chore: transport K900142 released'];
+    const WHO = ['dan', 'dan', 'dan', 'marta', 'luis', 'ci-bot', 'ana'];
+    const hex = () => Array.from({ length: 7 }, () => '0123456789abcdef'[Math.floor(R() * 16)]).join('');
+    let slots, rows, tick = 0;
+    /* one commit, in time order. Edges join this row to the older row below it: lanes alive in both go straight down,
+       a new branch curves down into the lane it forked from, a merge pulls the finished lane up into its target */
+    const commit = () => {
+      const before = slots.slice(), act = before.map((b, i) => b ? i : -1).filter(i => i >= 0), r = R();
+      let at = 0, ref = '', merged = null, extra = null;
+      if (r < .16 && act.length < MAX) {
+        const from = act[Math.floor(R() * act.length)], free = slots.findIndex(b => !b), to = free >= 0 ? free : slots.length;
+        slots[to] = { c: COLS[to % COLS.length], n: BR[Math.floor(R() * BR.length)] }; at = to; ref = slots[to].n; extra = [to, from, slots[to].c];
+      } else if (r < .3 && act.length > 1) {
+        const cand = act.filter(i => i), m = cand[Math.floor(R() * cand.length)], others = act.filter(i => i !== m);
+        at = R() < .75 ? 0 : others[Math.floor(R() * others.length)]; merged = before[m]; extra = [at, m, merged.c]; slots[m] = null;
+      } else {
+        at = R() < .45 ? 0 : act[Math.floor(R() * act.length)];
+        if (at === 0 && R() < .12) ref = `v1.${4 + Math.floor(tick / 9)}.${tick % 9}`;
+      }
+      const edges = []; before.forEach((b, i) => { if (b && slots[i] === b) edges.push([i, i, b.c]); }); if (extra) edges.push(extra);
+      tick++;
+      return { at, c: slots[at].c, edges, h: hex(), ref, msg: merged ? `Merge branch '${merged.n}'` : MSG[Math.floor(R() * MSG.length)], who: WHO[Math.floor(R() * WHO.length)], born: performance.now() };
+    };
+    let W, H, n, shift = 0, shiftAt = 0, next = 0;
+    const fill = () => { slots = [{ c: COLS[0], n: 'main' }]; rows = []; const t = performance.now(); for (let i = 0; i < n + 2; i++) { const r = commit(); r.born = t - (n + 2 - i) * 47000; rows.push(r); } rows.reverse(); };
+    const size = () => { const d = bgDpr(); W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); const k = Math.ceil(H / lh) + 2; if (!rows || k > n) { n = k; fill(); } else n = k; };
+    const X = i => x0 + i * sp;
+    const draw = t => {
+      const p = shift ? Math.min(1, (t - shiftAt) / 520) : 1, off = (1 - (1 - (1 - p) ** 3)) * lh * (shift ? 1 : 0);
+      if (p >= 1) shift = 0;
+      x.clearRect(0, 0, W, H); x.lineWidth = 2; x.lineCap = 'round'; x.textBaseline = 'middle';
+      const tx = x0 + MAX * sp + 18;
+      rows.forEach((r, i) => {
+        const y = 40 + i * lh - off, y1 = y + lh, older = rows[i + 1];
+        if (y > H + lh) return;
+        for (const [a, b, col] of r.edges) {
+          if (!older) break;
+          x.strokeStyle = col; x.globalAlpha = .75; x.beginPath(); x.moveTo(X(a), y);
+          a === b ? x.lineTo(X(b), y1) : x.bezierCurveTo(X(a), y + lh * .55, X(b), y1 - lh * .55, X(b), y1); x.stroke();
+        }
+        x.globalAlpha = 1;
+        const age = (t - r.born) / 1000, glow = i === 0 ? .5 + .5 * Math.sin(t / 380) : 0;
+        x.shadowColor = r.c; x.shadowBlur = i === 0 ? 10 + glow * 10 : 6; x.fillStyle = '#05040b'; x.strokeStyle = r.c; x.lineWidth = 2.4;
+        x.beginPath(); x.arc(X(r.at), y, i === 0 ? 5.5 : 4.5, 0, 7); x.fill(); x.stroke(); x.shadowBlur = 0; x.lineWidth = 2;
+        if (r.msg.startsWith('Merge')) { x.fillStyle = r.c; x.beginPath(); x.arc(X(r.at), y, 2, 0, 7); x.fill(); }
+        x.font = `600 ${fs}px "SF Mono",ui-monospace,Consolas,monospace`; let px = tx;
+        x.fillStyle = 'rgba(255,196,80,.85)'; x.fillText(r.h, px, y); px += x.measureText(r.h).width + 10;
+        const pill = (txt, col) => { x.font = `700 ${fs - 1.5}px "SF Mono",ui-monospace,Consolas,monospace`; const w = x.measureText(txt).width + 12; x.fillStyle = col + '26'; x.strokeStyle = col + 'aa'; x.lineWidth = 1; x.beginPath(); x.roundRect ? x.roundRect(px, y - 9, w, 18, 6) : x.rect(px, y - 9, w, 18); x.fill(); x.stroke(); x.fillStyle = col; x.fillText(txt, px + 6, y + .5); px += w + 8; x.lineWidth = 2; };
+        if (i === 0) pill('HEAD → ' + (slots[r.at]?.n || 'main'), '#39ff88');
+        if (r.ref) pill(r.ref, r.ref.startsWith('v') ? '#ffd400' : r.c);
+        x.font = `500 ${fs}px "SF Mono",ui-monospace,Consolas,monospace`; x.fillStyle = i === 0 ? 'rgba(240,244,255,.95)' : 'rgba(220,226,255,.62)'; x.fillText(r.msg, px, y); px += x.measureText(r.msg).width + 12;
+        x.fillStyle = 'rgba(150,160,200,.4)'; x.fillText(`${r.who} · ${age < 60 ? Math.max(1, Math.round(age)) + 's' : age < 3600 ? Math.round(age / 60) + 'm' : Math.round(age / 3600) + 'h'}`, px, y);
+      });
+      if (t > next) { rows.unshift(commit()); rows.length = Math.min(rows.length, n + 2); shift = 1; shiftAt = t; next = t + 2400 + R() * 2600; }
+    };
+    size(); addEventListener('resize', size);
+    const stop = bgLoop(draw, mob ? 20 : 30);
+    return () => { stop(); removeEventListener('resize', size); };
+  }
+};
+
+/* ---------- neon city: rainy cyberpunk skyline, flickering signs, searchlights and flying cars ---------- */
+BGS.city = {
+  cls: 'bg-city', mount(bg) {
+    const W = 1600, H = 900, R = bgRand(41), WC = ['#00f0ff', '#ff2bd6', '#ffd400', '#ff8a3d', '#a78bfa'];
+    const layer = (base, minH, maxH, fill, lit, glowA, signs) => {
+      let x = -20, out = '', sg = '';
+      while (x < W + 20) {
+        const w = 40 + R() * 90, h = minH + R() * (maxH - minH), top = base - h;
+        out += `<path d="M${x.toFixed(0)},${base} V${top.toFixed(0)}${R() < .3 ? ` h${(w * .3).toFixed(0)} v-${(10 + R() * 30).toFixed(0)} h${(w * .4).toFixed(0)} v${(10 + R() * 30).toFixed(0)}` : ''} H${(x + w).toFixed(0)} V${base} Z" fill="${fill}"/>`;
+        if (R() < .25) out += `<line x1="${(x + w / 2).toFixed(0)}" y1="${top.toFixed(0)}" x2="${(x + w / 2).toFixed(0)}" y2="${(top - 20 - R() * 50).toFixed(0)}" stroke="${fill}" stroke-width="2"/><circle cx="${(x + w / 2).toFixed(0)}" cy="${(top - 22 - R() * 46).toFixed(0)}" r="1.8" fill="#ff3b5c" class="blink" style="animation-delay:${(-R() * 2).toFixed(2)}s"/>`;
+        for (let wy = top + 10; wy < base - 8; wy += 13) for (let wx = x + 6; wx < x + w - 6; wx += 10) if (R() < lit) out += `<rect x="${wx.toFixed(0)}" y="${wy.toFixed(0)}" width="4" height="6" fill="${R() < .7 ? '#ffd9a0' : WC[Math.floor(R() * WC.length)]}" opacity="${(glowA * (.4 + R() * .6)).toFixed(2)}"/>`;
+        if (signs && R() < .22 && h > 240) {
+          const col = WC[Math.floor(R() * 3)], txt = ['ABAP', 'SAP', '24H', 'NEON', 'ラーメン', 'バー', 'CODE', 'RFC'][Math.floor(R() * 8)], vx = x + w * .5, vy = top + 40 + R() * 60, vert = R() < .55;
+          sg += vert ? `<g class="sign" style="animation-delay:${(-R() * 9).toFixed(2)}s;color:${col}"><rect x="${(vx - 13).toFixed(0)}" y="${vy.toFixed(0)}" width="26" height="${txt.length * 22 + 12}" rx="4" fill="rgba(5,3,12,.85)" stroke="currentColor" stroke-width="2"/>${[...txt].map((ch, i) => `<text x="${vx.toFixed(0)}" y="${(vy + 26 + i * 22).toFixed(0)}" text-anchor="middle" font-size="17" font-weight="800" fill="currentColor">${ch}</text>`).join('')}</g>`
+            : `<g class="sign" style="animation-delay:${(-R() * 9).toFixed(2)}s;color:${col}"><rect x="${(vx - txt.length * 9 - 8).toFixed(0)}" y="${vy.toFixed(0)}" width="${txt.length * 18 + 16}" height="30" rx="5" fill="rgba(5,3,12,.85)" stroke="currentColor" stroke-width="2"/><text x="${vx.toFixed(0)}" y="${(vy + 22).toFixed(0)}" text-anchor="middle" font-size="18" font-weight="800" letter-spacing="2" fill="currentColor">${txt}</text></g>`;
+        }
+        x += w + (R() < .2 ? 6 + R() * 20 : 0);
+      }
+      return out + `<g filter="url(#bgcg)" font-family="'SF Mono',ui-monospace,Consolas,monospace">${sg}</g>`;
+    };
+    const rainTile = (n, len, op) => { let l = ''; for (let i = 0; i < n; i++) { const x = (R() * 300).toFixed(0), y = (R() * 300).toFixed(0); l += `<line x1='${x}' y1='${y}' x2='${x - 4}' y2='${+y + len}' stroke='rgba(170,210,255,${op})' stroke-width='1'/>`; } return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'>${l}</svg>`)}")`; };
+    bg.innerHTML = `<div class="sky"></div><div class="beam b1"></div><div class="beam b2"></div>
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><filter id="bgcg" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <linearGradient id="bgcf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff2bd6" stop-opacity="0"/><stop offset="1" stop-color="#ff2bd6" stop-opacity=".22"/></linearGradient></defs>
+        ${layer(H, 260, 560, '#1a0b33', .05, .5)}<rect x="0" y="${H - 420}" width="${W}" height="420" fill="url(#bgcf)"/>${layer(H, 180, 440, '#0e0620', .09, .7)}${layer(H, 120, 380, '#05030b', .14, 1, true)}</svg>
+      <div class="cars"><i style="top:34%;animation-duration:14s"></i><i class="l" style="top:41%;animation-duration:19s;animation-delay:-6s"></i><i style="top:27%;animation-duration:23s;animation-delay:-13s"></i><i class="l" style="top:48%;animation-duration:11s;animation-delay:-3s"></i></div>
+      <div class="rain r1" style="background-image:${rainTile(60, 18, .22)}"></div><div class="rain r2" style="background-image:${rainTile(40, 26, .3)}"></div>
+      <div class="fog"></div><div class="vig"></div>`;
+  }
+};
+
+/* ---------- cyber HUD: radar sweep, rotating rings, live readouts ---------- */
+BGS.hud = {
+  cls: 'bg-hud', mount(bg) {
+    const W = 1600, H = 900, cx = 1190, cy = 590, R = bgRand(53);
+    const ticks = (r, n, len, w) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, l = i % 5 ? len : len * 2; return `<line x1="${(cx + Math.cos(a) * r).toFixed(1)}" y1="${(cy + Math.sin(a) * r).toFixed(1)}" x2="${(cx + Math.cos(a) * (r - l)).toFixed(1)}" y2="${(cy + Math.sin(a) * (r - l)).toFixed(1)}" stroke-width="${w}"/>`; }).join('');
+    const arc = (r, a0, a1) => { const p = a => `${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`; return `M${p(a0)} A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${p(a1)}`; };
+    const blips = Array.from({ length: 7 }, () => { const a = R() * 7, d = 60 + R() * 250; return `<circle class="blip" cx="${(cx + Math.cos(a) * d).toFixed(0)}" cy="${(cy + Math.sin(a) * d).toFixed(0)}" r="${(3 + R() * 3).toFixed(1)}" style="animation-delay:${(-R() * 6).toFixed(2)}s"/>`; }).join('');
+    const bars = Array.from({ length: 14 }, (_, i) => `<i style="animation-delay:${(-R() * 3).toFixed(2)}s"></i>`).join('');
+    bg.innerHTML = `<div class="hexg"></div>
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" fill="none" stroke="#00f0ff">
+        <g opacity=".5"><circle cx="${cx}" cy="${cy}" r="330" stroke-opacity=".35"/><circle cx="${cx}" cy="${cy}" r="240" stroke-opacity=".28"/><circle cx="${cx}" cy="${cy}" r="150" stroke-opacity=".25"/><circle cx="${cx}" cy="${cy}" r="60" stroke-opacity=".3"/>
+          <line x1="${cx - 360}" y1="${cy}" x2="${cx + 360}" y2="${cy}" stroke-opacity=".18"/><line x1="${cx}" y1="${cy - 360}" x2="${cx}" y2="${cy + 360}" stroke-opacity=".18"/></g>
+        <g class="rot r1" style="transform-origin:${cx}px ${cy}px" stroke-opacity=".55">${ticks(372, 120, 6, 1.2)}</g>
+        <g class="rot r2" style="transform-origin:${cx}px ${cy}px" stroke="#ff2bd6" stroke-opacity=".6" stroke-width="3"><path d="${arc(395, .2, 1.3)}"/><path d="${arc(395, 2.4, 2.9)}"/><path d="${arc(395, 4.1, 5.6)}"/></g>
+        <g class="rot r3" style="transform-origin:${cx}px ${cy}px" stroke="#ffb340" stroke-opacity=".55" stroke-width="2" stroke-dasharray="2 10"><circle cx="${cx}" cy="${cy}" r="282"/></g>
+        <g class="rot r4" style="transform-origin:${cx}px ${cy}px" stroke-opacity=".5" stroke-width="6" stroke-dasharray="40 26"><circle cx="${cx}" cy="${cy}" r="196"/></g>
+        <g fill="#00f0ff" stroke="none">${blips}</g>
+        <g stroke-opacity=".55" stroke-width="2"><path d="M40,110 V40 H110"/><path d="M${W - 110},40 H${W - 40} V110"/><path d="M40,${H - 110} V${H - 40} H110"/><path d="M${W - 110},${H - 40} H${W - 40} V${H - 110}"/></g>
+        <g font-family="'SF Mono',ui-monospace,Consolas,monospace" font-size="13" fill="#00f0ff" stroke="none" fill-opacity=".55" letter-spacing="1.5"><text x="${cx + 20}" y="${cy - 336}">N 000°</text><text x="${cx + 340}" y="${cy - 8}">E 090°</text><text x="${cx + 20}" y="${cy + 352}">S 180°</text><text x="${cx - 395}" y="${cy - 8}">W 270°</text></g>
+      </svg>
+      <div class="sweep" style="--x:${(cx / W * 100).toFixed(2)}%;--y:${(cy / H * 100).toFixed(2)}%"></div>
+      <div class="ro tl"><b>SYS://PLANNER</b><span data-h="clock"></span><span data-h="up"></span><span data-h="loc"></span></div>
+      <div class="ro br"><span data-h="cpu"></span><div class="bars">${bars}</div><span data-h="net"></span><span data-h="sync"></span></div>
+      <div class="scan"></div><div class="vig"></div>`;
+    const t0 = Date.now(), set = (k, v) => { const e = bg.querySelector(`[data-h="${k}"]`); if (e) e.textContent = v; };
+    const fmt = n => String(n).padStart(2, '0');
+    const tickHud = () => {
+      const d = new Date(), up = Math.floor((Date.now() - t0) / 1000), p = S.profile;
+      set('clock', `T ${fmt(d.getHours())}:${fmt(d.getMinutes())}:${fmt(d.getSeconds())} · ${d.toISOString().slice(0, 10)}`);
+      set('up', `UPTIME ${fmt(Math.floor(up / 3600))}:${fmt(Math.floor(up / 60) % 60)}:${fmt(up % 60)}`);
+      set('loc', `LOC ${Math.abs(p.lat || 0).toFixed(4)}${(p.lat || 0) >= 0 ? 'N' : 'S'} ${Math.abs(p.lon || 0).toFixed(4)}${(p.lon || 0) >= 0 ? 'E' : 'W'} · ${(p.city || '—').toUpperCase()}`);
+      set('cpu', `CPU ${18 + Math.floor(Math.random() * 40)}% · MEM ${52 + Math.floor(Math.random() * 18)}%`);
+      set('net', `NET ↑${(Math.random() * 3).toFixed(1)} ↓${(4 + Math.random() * 20).toFixed(1)} MB/s`);
+      set('sync', `SYNC ${typeof MODE !== 'undefined' && MODE === 'cloud' ? 'CLOUD ●' : 'LOCAL ●'} OK`);
+    };
+    tickHud(); const iv = reduced() ? 0 : setInterval(tickHud, 1000);
+    return () => clearInterval(iv);
   }
 };
 

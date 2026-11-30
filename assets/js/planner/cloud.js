@@ -67,6 +67,6 @@ async function start() {
 
   emit('cloud:ready');
   A.getRedirectResult(auth).catch(e => console.warn('[planner] redirect sign-in', e));
-  A.onAuthStateChanged(auth, u => emit('cloud:user', u ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' } : null));
+  A.onAuthStateChanged(auth, u => emit('cloud:user', u ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '', created: Date.parse(u.metadata?.creationTime || '') || null } : null));
 }
 start();

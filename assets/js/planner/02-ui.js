@@ -13,7 +13,7 @@ const U = { sel: null, calM: null, wxBusy: false };   // ephemeral UI state
 
 /* ================= theme + background ================= */
 function applyTheme() {
-  const a = ACCENTS[S.profile.accent] || ACCENTS.green, r = document.documentElement.style;
+  const a = accentOf(S.profile.accent), r = document.documentElement.style;
   r.setProperty('--acc', a[0]); r.setProperty('--acc-rgb', a[1]); r.setProperty('--on-acc', a[2]);
   if (typeof mountBg === 'function') mountBg();
 }
@@ -123,7 +123,8 @@ function refresh(...names) {
       if (!P[n]) continue; hit = true;
       const t = document.createElement('template'); t.innerHTML = P[n]().trim();
       const oldRings = $$('[data-ring]', el).map(c => c.getAttribute('stroke-dashoffset'));
-      const nu = t.content.firstElementChild; if (el.dataset.w) decorateWidget(nu, el.dataset.w); el.replaceWith(nu); if (nu.classList.contains('ph')) decoratePh(nu.parentElement); initSegs(nu, segs, false); mountDraws(nu, false);
+      const sx = $$('.hscroll', el).map(e => e.scrollLeft);
+      const nu = t.content.firstElementChild; if (el.dataset.w) decorateWidget(nu, el.dataset.w); el.replaceWith(nu); $$('.hscroll', nu).forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; }); if (nu.classList.contains('ph')) decoratePh(nu.parentElement); initSegs(nu, segs, false); mountDraws(nu, false);
       // progress rings glide from their old value to the new one
       if (!reduced()) $$('[data-ring]', nu).forEach((c, i) => { const o = oldRings[i], v = c.getAttribute('stroke-dashoffset'); if (o != null && o !== v) c.animate([{ strokeDashoffset: o }, { strokeDashoffset: v }], { duration: 750, easing: CB }); });
     }
