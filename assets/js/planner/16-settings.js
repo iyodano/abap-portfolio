@@ -18,7 +18,7 @@ PAGES.settings = {
         ${P.setnotif()}
         <div class="sr"><div class="k"><div>${L('Currency', 'Moneda')}</div></div><select class="in" style="width:120px" data-ch="stCur" aria-label="${L('Currency', 'Moneda')}">${CURRENCIES.map(c => `<option${p.currency === c ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
         <div class="sr"><div class="k"><div>${L('Week starts on', 'La semana empieza el')}</div></div><div class="seg sm" id="segWs"><button class="${p.weekStart === 1 ? 'on' : ''}" data-a="stWs" data-v="1">${cap(dayName(1))}</button><button class="${p.weekStart === 0 ? 'on' : ''}" data-a="stWs" data-v="0">${cap(dayName(0))}</button></div></div>
-        <div class="sr"><div class="k"><div>${L('Daily water target', 'Objetivo diario de agua')}</div><small>${L('Glasses of 250 ml', 'Vasos de 250 ml')}</small></div><input class="in" type="number" min="1" max="20" style="width:90px" value="${S.waterTarget}" data-ch="stWater" aria-label="${L('Daily water target', 'Objetivo diario de agua')}"></div>
+        <div class="sr"><div class="k"><div>${L('Daily work target', 'Objetivo diario de trabajo')}</div><small>${L('Tickets to finish each day — the blue ring in “Your day”', 'Tickets que quieres terminar al día: el anillo azul de «Tu día»')}</small></div><input class="in" type="number" min="1" max="50" style="width:90px" value="${S.work.daily || 3}" data-ch="stWork" aria-label="${L('Daily work target', 'Objetivo diario de trabajo')}"></div>
         <div class="sr"><div class="k"><div>${L('Focus lengths', 'Duración del foco')}</div><small>${L('Pomodoro · short · long break, in minutes', 'Pomodoro · descanso corto · largo, en minutos')}</small></div><div class="row">${['pomodoro', 'short', 'long'].map(m => `<input class="in" type="number" min="1" max="180" style="width:66px" value="${S.focus.len[m]}" data-ch="stFocus" data-m="${m}" aria-label="${FMODES()[m]}">`).join('')}</div></div>
       </div></div>
       <div class="card s6"><div class="ch"><h3>${ic('spark', 17)}${L('Appearance', 'Apariencia')}</h3></div><div class="set">
@@ -50,7 +50,7 @@ A.stWs = el => { S.profile.weekStart = +el.dataset.v; save(); A.segPick(el); };
 A.stBg = el => { S.profile.bg = el.dataset.v; save(); $$('.bgpick .bgt').forEach(b => { b.classList.toggle('on', b === el); b.setAttribute('aria-checked', b === el); }); pop(el.querySelector('.bgth')); mountBg(); };
 A.stAcc = el => { S.profile.accent = el.dataset.v; save(); applyTheme(); $$('.sw button', el.parentElement).forEach(b => b.classList.toggle('on', b === el)); pop(el); };
 CH.stCur = el => { S.profile.currency = el.value; save(); toast(L(`Currency set to ${el.value}`, `Moneda: ${el.value}`)); };
-CH.stWater = el => { S.waterTarget = clamp(+el.value || 8, 1, 20); save(); };
+CH.stWork = el => { S.work.daily = clamp(+el.value || 3, 1, 50); save(); };
 CH.stFocus = el => { S.focus.len[el.dataset.m] = clamp(+el.value || 1, 1, 180); const f = S.focus.cur; if (f && !f.endAt && f.mode === el.dataset.m) f.left = S.focus.len[f.mode] * 60e3; save(); };
 F.geo = async (f, d) => {
   const q = d.q?.trim(); if (!q) return; const box = $('#geoRes'); box.innerHTML = `<div class="faint" style="font-size:13px;padding:6px 2px">${L('Searching…', 'Buscando…')}</div>`;

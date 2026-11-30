@@ -34,9 +34,9 @@ PAGES.work = {
 };
 P.whead = () => {
   const doing = S.tickets.filter(t => t.status === 'doing').length, todo = S.tickets.filter(t => t.status === 'todo').length, tr = dur(trackedOn(tkey()));
-  const dw = S.tickets.filter(t => t.status === 'done' && t.doneAt >= weekStartTs()).length;
+  const dw = S.tickets.filter(t => t.status === 'done' && t.doneAt >= weekStartTs()).length, ts = S.tickets.filter(t => t.status === 'test').length;
   return `<div class="ph" data-part="whead"><div><h1 data-reveal>${L('Work', 'Trabajo')}</h1>
-    <p>${L(`<b>${doing} in progress</b> · ${todo} up next · ${dw} done this week · ${tr} tracked today`, `<b>${doing} en curso</b> · ${todo} en cola · ${dw} hecho${dw === 1 ? '' : 's'} esta semana · ${tr} registrados hoy`)}</p></div>
+    <p>${L(`<b>${doing} in progress</b> · ${ts ? `${ts} in test · ` : ''}${todo} up next · ${dw} done this week · ${tr} tracked today`, `<b>${doing} en curso</b> · ${ts ? `${ts} en test · ` : ''}${todo} en cola · ${dw} hecho${dw === 1 ? '' : 's'} esta semana · ${tr} registrados hoy`)}</p></div>
     <div class="acts"><button class="btn pri" data-a="newTk">${ic('plus', 17, '', 2.2)}${L('New ticket', 'Nuevo ticket')}</button></div></div>`;
 };
 P.wkpi = () => {
@@ -56,7 +56,7 @@ P.wkpi = () => {
 P.wbody = () => {
   const vis = visTickets(), drop = L('Drop here', 'Suelta aquí');
   if (S.work.view === 'board') {
-    return `<div class="board" data-part="wbody">${['todo', 'doing', 'blocked', 'done'].map(st => {
+    return `<div class="board" data-part="wbody">${['todo', 'doing', 'test', 'blocked', 'done'].map(st => {
       let l = tkSorted(st, vis); const n = l.length; if (st === 'done' && !S.work.showAllDone) l = l.slice(0, 8);
       return `<div class="col glass"><div class="colh"><span class="ic ic-${st}">${ic(STATUS[st].ic, 13, '', 2.2)}</span>${nm(STATUS[st])}<span class="n">${n}</span></div>
       <div class="tklist" data-list="${st}" data-group="work">${l.map(t => tkCard(t, true)).join('') || `<div class="drop-hint">${drop}</div>`}</div>
@@ -66,13 +66,13 @@ P.wbody = () => {
   const sec = (st, hint) => {
     const all = tkSorted(st, vis); let l = all; if (st === 'done' && !S.work.showAllDone) l = all.slice(0, 6);
     return `<section class="sec"><div class="sec-h"><span class="ic ic-${st}">${ic(STATUS[st].ic, 13, '', 2.2)}</span>${nm(STATUS[st])}<span class="n">${all.length}</span><span class="sp"></span><span class="faint" style="font-size:12.5px;font-weight:500">${hint}</span></div>
-      <div class="tklist" data-list="${st}" data-group="work">${l.map(t => tkCard(t)).join('') || `<div class="drop-hint">${st === 'doing' ? L('Drag a ticket here — or press Start — to begin', 'Arrastra un ticket aquí, o pulsa Empezar, para comenzar') : drop}</div>`}</div>
+      <div class="tklist" data-list="${st}" data-group="work">${l.map(t => tkCard(t)).join('') || `<div class="drop-hint">${st === 'doing' ? L('Drag a ticket here — or press Start — to begin', 'Arrastra un ticket aquí, o pulsa Empezar, para comenzar') : st === 'test' ? L('Drag here what’s waiting to be tested', 'Arrastra aquí lo que está pendiente de probar') : st === 'blocked' ? L('Drag here what’s waiting on someone else', 'Arrastra aquí lo que depende de otros') : drop}</div>`}</div>
       ${st === 'done' && all.length > 6 ? `<div class="row end" style="margin-top:10px"><button class="btn sm ghost" data-a="wAllDone">${S.work.showAllDone ? L('Show fewer', 'Ver menos') : L(`Show all ${all.length} done`, `Ver los ${all.length} hechos`)}${ic(S.work.showAllDone ? 'cu' : 'cd', 14)}</button></div>` : ''}</section>`;
   };
-  const anyBlocked = vis.some(t => t.status === 'blocked');
   return `<div data-part="wbody">
     ${sec('doing', L('Live timers · drag to reorder', 'Cronómetros en vivo · arrastra para ordenar'))}
-    ${anyBlocked ? sec('blocked', L('Waiting on someone', 'Esperando a alguien')) : ''}
+    ${sec('test', L('Ready to be tested', 'Listo para probar'))}
+    ${sec('blocked', L('Waiting on someone', 'Esperando a alguien'))}
     ${sec('todo', S.work.sort === 'priority' ? L('Sorted by priority · drag across to re-prioritise', 'Por prioridad · arrastra entre otros para cambiarla') : S.work.sort === 'manual' ? L('Your order · drag to reorder', 'Tu orden · arrastra para reordenar') : L(`Sorted by ${L(...SORTS[S.work.sort]).toLowerCase()}`, `Ordenado por ${L(...SORTS[S.work.sort]).toLowerCase()}`))}
     ${sec('done', L('Kept for the record', 'Se guardan como registro'))}
   </div>`;
@@ -89,7 +89,8 @@ function tkCard(t, compact) {
   const nb = `<button class="btn sm ghost tnote${nl ? ' has' : ''}" data-a="tkNotes" data-id="${t.id}" title="${nl ? L(`Notes · ${nl} line${nl > 1 ? 's' : ''}`, `Notas · ${nl} línea${nl > 1 ? 's' : ''}`) : L('Notes', 'Notas')}" aria-label="${L('Notes', 'Notas')}">${ic('note', 15)}${nl ? `<span>${nl}</span>` : ''}</button>`;
   const foot = {
     todo: `<span class="when">${ic('clock', 13)} ${ago(t.createdAt)}</span><span class="sp"></span>${nb}<button class="btn sm blue" data-a="tkStart" data-id="${t.id}">${ic('play', 13)}${L('Start', 'Empezar')}</button>`,
-    doing: `<span class="timer" data-timer="${t.id}"><i class="live"></i><span>${hms(spentMs(t))}</span></span><span class="sp"></span>${nb}<button class="btn sm ic" data-a="tkPause" data-id="${t.id}" title="${L('Pause — back to the queue', 'Pausar: vuelve a la cola')}" aria-label="${L('Pause', 'Pausar')}">${ic('pause', 14)}</button><button class="btn sm ok" data-a="tkDone" data-id="${t.id}">${ic('check', 14, '', 2.4)}${L('Done', 'Hecho')}</button>`,
+    doing: `<span class="timer" data-timer="${t.id}"><i class="live"></i><span>${hms(spentMs(t))}</span></span><span class="sp"></span>${nb}<button class="btn sm ic" data-a="tkPause" data-id="${t.id}" title="${L('Pause — back to the queue', 'Pausar: vuelve a la cola')}" aria-label="${L('Pause', 'Pausar')}">${ic('pause', 14)}</button><button class="btn sm ic" data-a="tkTest" data-id="${t.id}" title="${L('Send to test', 'Pasar a test')}" aria-label="${L('Send to test', 'Pasar a test')}">${ic('flask', 14)}</button><button class="btn sm ok" data-a="tkDone" data-id="${t.id}">${ic('check', 14, '', 2.4)}${L('Done', 'Hecho')}</button>`,
+    test: `<span class="when">${ic('flask', 13)} ${L('in test', 'en test')} ${last ? ago(last.t) : ''}</span><span class="sp"></span>${nb}<button class="btn sm ic" data-a="tkStart" data-id="${t.id}" title="${L('Back to work', 'Volver a trabajar')}" aria-label="${L('Back to work', 'Volver a trabajar')}">${ic('play', 13)}</button><button class="btn sm ok" data-a="tkDone" data-id="${t.id}">${ic('check', 14, '', 2.4)}${L('Done', 'Hecho')}</button>`,
     blocked: `<span class="when">${ic('ban', 13)} ${L('blocked', 'bloqueado')} ${last ? ago(last.t) : ''}</span><span class="sp"></span>${nb}<button class="btn sm" data-a="tkStart" data-id="${t.id}">${ic('play', 13)}${L('Resume', 'Reanudar')}</button>`,
     done: `<span class="when">${ic('check', 13)} ${t.doneAt ? (ymd(new Date(t.doneAt)) === tkey() ? L('today ', 'hoy ') + fTime(t.doneAt) : relDay(ymd(new Date(t.doneAt)))) : ''} · ${dur(t.spent || 0)}</span><span class="sp"></span>${nb}<button class="btn sm ghost" data-a="tkReopen" data-id="${t.id}">${L('Reopen', 'Reabrir')}</button>`,
   }[t.status];
@@ -117,6 +118,7 @@ A.openTk2 = el => openTicket(el.dataset.id);
 A.tkStart = el => { const t = tkById(el.dataset.id); setStatus(t, 'doing'); rework(L(`Started ${tcode(t)}`, `${tcode(t)} en marcha`), 'play'); };
 A.tkPause = el => { const t = tkById(el.dataset.id); setStatus(t, 'todo'); rework(L(`${tcode(t)} paused · ${dur(t.spent)} tracked`, `${tcode(t)} en pausa · ${dur(t.spent)} registrados`), 'pause'); };
 A.tkDone = el => { const t = tkById(el.dataset.id); confetti(el); setStatus(t, 'done'); rework(L(`${tcode(t)} done in ${dur(t.spent)}`, `${tcode(t)} hecho en ${dur(t.spent)}`), 'check'); };
+A.tkTest = el => { const t = tkById(el.dataset.id); setStatus(t, 'test'); rework(L(`${tcode(t)} is in test`, `${tcode(t)} en test`), 'flask'); };
 A.tkReopen = el => { const t = tkById(el.dataset.id); setStatus(t, 'todo'); rework(L(`${tcode(t)} is back in the queue`, `${tcode(t)} vuelve a la cola`), 'reset'); };
 DROP.work = (id, st, ids) => {
   const t = tkById(id); if (!t) return; const was = t.status;
@@ -149,8 +151,8 @@ function drawSheet() { const sh = $('#sheet'); if (!sh || !SH) return; const b =
 function sheetHTML() {
   const { t, isNew } = SH, cl = t.checklist || [], cd = cl.filter(c => c.done).length;
   const seg = (id, f, opts) => `<div class="seg" id="${id}" style="flex-wrap:wrap">${opts.map(([v, n]) => `<button type="button" class="${String(t[f]) === String(v) ? 'on' : ''}" data-a="tkSeg" data-f="${f}" data-v="${v}">${n}</button>`).join('')}</div>`;
-  const fmtLog = l => ({ created: L('Created', 'Creado'), doing: L('Started', 'Empezado'), todo: L('Back to queue', 'Vuelta a la cola'), blocked: L('Blocked', 'Bloqueado'), done: L('Done', 'Hecho') }[l.s] || l.s);
-  return `<div class="sh-h"><span class="mono" style="font-size:13px;color:var(--ink2);font-weight:600">${esc(tcode(t))}</span><span class="chip ${t.status === 'doing' ? 'blue' : t.status === 'done' ? 'acc' : t.status === 'blocked' ? 'purple' : ''}">${nm(STATUS[t.status])}</span>
+  const fmtLog = l => ({ created: L('Created', 'Creado'), test: L('In test', 'En test'), doing: L('Started', 'Empezado'), todo: L('Back to queue', 'Vuelta a la cola'), blocked: L('Blocked', 'Bloqueado'), done: L('Done', 'Hecho') }[l.s] || l.s);
+  return `<div class="sh-h"><span class="mono" style="font-size:13px;color:var(--ink2);font-weight:600">${esc(tcode(t))}</span><span class="chip ${t.status === 'doing' ? 'blue' : t.status === 'done' ? 'acc' : t.status === 'blocked' ? 'purple' : t.status === 'test' ? 'orange' : ''}">${nm(STATUS[t.status])}</span>
     ${t.status === 'doing' ? `<span class="mono" style="font-size:13px;color:#7cc0ff" data-timer="${t.id}"><span>${hms(spentMs(t))}</span></span>` : ''}
     <span style="flex:1"></span>${isNew ? '' : `<button class="btn sm ic ghost" data-a="tkMenu" aria-label="${L('More', 'Más')}">${ic('more', 18)}</button>`}<button class="btn sm ic ghost" data-a="closeSheet" aria-label="${L('Close', 'Cerrar')}">${ic('x', 18)}</button></div>
   <div class="sh-b">
@@ -158,7 +160,7 @@ function sheetHTML() {
     <textarea class="in" id="tkDesc" rows="4" placeholder="${L('Details, acceptance criteria, links…', 'Detalles, criterios de aceptación, enlaces…')}" data-inp="tkF" data-f="desc" aria-label="${L('Description', 'Descripción')}">${esc(t.desc)}</textarea>
     ${isNew ? '' : `<div class="fld"><span>${L('Notes', 'Notas')}</span><button type="button" class="npv${t.notes ? ' has' : ''}" data-a="tkNotesSheet">${t.notes ? `<code>${esc(t.notes.split('\n').slice(0, 5).join('\n'))}</code><span class="lnk">${ic('note', 13)}${L(`Open notes · ${t.notes.split('\n').length} lines`, `Abrir notas · ${t.notes.split('\n').length} líneas`)}</span>` : `<span class="faint">${ic('note', 15)}${L('Open notes — paste code, steps, links… no size limit', 'Abrir notas: pega código, pasos, enlaces… sin límite de tamaño')}</span>`}</button></div>`}
     <div class="fld"><span>${L('Colour', 'Color')}<button type="button" class="lnk" data-a="labManage" style="margin-left:auto">${ic('edit', 13)}${L('Edit colours', 'Editar colores')}</button></span>${labPicker(t)}</div>
-    <div class="fld"><span>${L('Status', 'Estado')}</span>${seg('segTkS', 'status', ['todo', 'doing', 'blocked', 'done'].map(k => [k, nm(STATUS[k])]))}</div>
+    <div class="fld"><span>${L('Status', 'Estado')}</span>${seg('segTkS', 'status', ['todo', 'doing', 'test', 'blocked', 'done'].map(k => [k, nm(STATUS[k])]))}</div>
     ${t.status === 'blocked' ? `<label class="f">${L('Blocked by', 'Bloqueado por')}<input class="in" id="tkBlk" value="${esc(t.blockedReason || '')}" placeholder="${L('Who or what are you waiting for?', '¿A quién o qué estás esperando?')}" data-inp="tkF" data-f="blockedReason"></label>` : ''}
     <div class="fld"><span>${L('Priority', 'Prioridad')}</span>${seg('segTkP', 'priority', Object.entries(PRI).map(([k, p]) => [k, `<i style="width:8px;height:8px;border-radius:50%;background:${p.c}"></i>${nm(p)}`]))}</div>
     <div class="fld"><span>${L('Type', 'Tipo')}</span>${seg('segTkT', 'type', Object.entries(TYPES).map(([k, v]) => [k, ic(v.ic, 14) + nm(v)]))}</div>

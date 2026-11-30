@@ -27,17 +27,17 @@ P.heat = () => {
   for (let i = 0; i < 7 * 53; i++) {
     const d = addDays(start, i), k = ymd(d), w = woOn(k), col = Math.floor(i / 7), row = i % 7;
     if (row === 0 && d.getDate() <= 7) months.push(`<span style="left:${col * 16}px">${cap(fd(d, { month: 'short' }).replace('.', ''))}</span>`);
-    cells.push(k > T ? '<i class="b"></i>' : `<i${k === T ? ' class="t"' : ''} data-cell="${row},${col}" title="${cap(fd(d, { weekday: 'short', day: 'numeric', month: 'short' }))}${w.length ? ' · ' + esc(w.map(x => `${wt(x.type)} ${x.min}′`).join(', ')) : ''}" style="${w.length ? `background:${WCOL[w[0].type] || 'var(--acc)'};opacity:${(.55 + Math.min(1, w[0].min / 80) * .45).toFixed(2)}` : ''}"></i>`);
+    cells.push(k > T ? '<i class="b"></i>' : `<i${k === T ? ' class="t"' : ''} data-cell="${row},${col}" title="${cap(fd(d, { weekday: 'short', day: 'numeric', month: 'short' }))}${w.length ? ' · ' + esc(w.map(x => `${wt(x.type)} ${x.min}′`).join(', ')) : ''}" style="${w.length ? `background:${wcol(w[0].type)};opacity:${(.55 + Math.min(1, w[0].min / 80) * .45).toFixed(2)}` : ''}"></i>`);
   }
   const used = [...new Set(S.workouts.map(w => w.type))];
-  return `<div class="card s8" data-part="heat"><div class="ch"><h3>${ic('cal', 17)}${L('Last 12 months', 'Últimos 12 meses')}</h3><span class="legend" style="flex-wrap:wrap">${used.map(t => `<i style="background:${WCOL[t]}"></i>${esc(wt(t))}`).join('&nbsp;')}</span></div>
+  return `<div class="card s8" data-part="heat"><div class="ch"><h3>${ic('cal', 17)}${L('Last 12 months', 'Últimos 12 meses')}</h3><span class="legend" style="flex-wrap:wrap">${used.map(t => `<i style="background:${wcol(t)}"></i>${esc(wt(t))}`).join('&nbsp;')}</span></div>
     <div class="hscroll" style="overflow-x:auto"><div style="min-width:${53 * 16}px"><div class="hmonths">${months.join('')}</div><div class="heat">${cells.join('')}</div></div></div>
-    <div class="tbreak">${used.map(t => { const Lw = S.workouts.filter(w => w.type === t); return `<div><span><i style="background:${WCOL[t]}"></i>${esc(wt(t))}</span><b data-count="${Lw.length}">${Lw.length}</b><span>${L('avg', 'media')} ${Math.round(sum(Lw, w => w.min) / Lw.length)} min</span></div>`; }).join('')}</div></div>`;
+    <div class="tbreak">${used.map(t => { const Lw = S.workouts.filter(w => w.type === t); return `<div><span><i style="background:${wcol(t)}"></i>${esc(wt(t))}</span><b data-count="${Lw.length}">${Lw.length}</b><span>${L('avg', 'media')} ${Math.round(sum(Lw, w => w.min) / Lw.length)} min</span></div>`; }).join('')}</div></div>`;
 };
 P.plan = () => {
   const ws = S.profile.weekStart ?? 1, td = today().getDay();
-  return `<div class="card s4" data-part="plan"><div class="ch"><h3>${ic('queue', 17)}${L('Weekly plan', 'Plan semanal')}</h3><span class="row" style="gap:6px;font-size:13px;color:var(--ink3)">${L('Target', 'Objetivo')}<input class="in sm" type="number" min="1" max="14" value="${S.gym.target}" data-ch="gTarget" style="width:56px" aria-label="${L('Sessions per week', 'Sesiones por semana')}"></span></div>
-    <div class="plan">${Array.from({ length: 7 }, (_, i) => { const d = (ws + i) % 7; return `<div class="pd${d === td ? ' tdy' : ''}"><b>${cap(dayName(d, 'short').replace('.', ''))}</b><select class="in sm" data-ch="gPlan" data-d="${d}" aria-label="${L('Plan for', 'Plan del')} ${dayName(d)}">${WTYPES.map(t => `<option value="${t}"${S.gym.plan[d] === t ? ' selected' : ''}>${esc(wt(t))}</option>`).join('')}</select></div>`; }).join('')}</div></div>`;
+  return `<div class="card s4" data-part="plan"><div class="ch"><h3>${ic('queue', 17)}${L('Weekly plan', 'Plan semanal')}</h3><span class="row" style="gap:6px;font-size:13px;color:var(--ink3)"><button class="btn sm ghost" data-a="gTypes" title="${L('Your workout types', 'Tus tipos de entreno')}">${ic('edit', 14)}${L('Types', 'Tipos')}</button>${L('Target', 'Objetivo')}<input class="in sm" type="number" min="1" max="14" value="${S.gym.target}" data-ch="gTarget" style="width:56px" aria-label="${L('Sessions per week', 'Sesiones por semana')}"></span></div>
+    <div class="plan">${Array.from({ length: 7 }, (_, i) => { const d = (ws + i) % 7; return `<div class="pd${d === td ? ' tdy' : ''}"><b>${cap(dayName(d, 'short').replace('.', ''))}</b><select class="in sm" data-ch="gPlan" data-d="${d}" aria-label="${L('Plan for', 'Plan del')} ${dayName(d)}">${[...gymTypes().map(t => t.n), 'Rest'].concat(gymTypes().some(t => t.n === S.gym.plan[d]) || S.gym.plan[d] === 'Rest' ? [] : [S.gym.plan[d]]).map(t => `<option value="${esc(t)}"${S.gym.plan[d] === t ? ' selected' : ''}>${esc(wt(t))}</option>`).join('')}</select></div>`; }).join('')}</div></div>`;
 };
 CH.gPlan = el => { S.gym.plan[el.dataset.d] = el.value; save(); refresh('ghead'); const dn = dayName(+el.dataset.d); toast(L(`${dn}s are now ${el.value.toLowerCase()}`, `Los ${dn} ahora toca ${wt(el.value).toLowerCase()}`), 'cal'); };
 CH.gTarget = el => { S.gym.target = clamp(+el.value || 1, 1, 14); save(); refresh('ghead', 'gkpi', 'gymweek'); };
@@ -45,7 +45,7 @@ P.wlist = () => {
   const Lw = [...S.workouts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, U.wAll ? 200 : 8);
   return `<div class="card s7" data-part="wlist"><div class="ch"><h3>${ic('gym', 17)}${L('Recent workouts', 'Entrenos recientes')}</h3><span class="faint" style="font-size:13px">${L(`${S.workouts.length} logged`, `${S.workouts.length} apuntados`)}</span></div>
     ${Lw.length ? Lw.map(w => `<div class="wo${U.wOpen === w.id ? ' open' : ''}" data-a="woOpen" data-id="${w.id}" data-flip="${w.id}">
-      <div class="h"><span class="d">${esc(relDay(w.date))}</span><span class="chip" style="color:${WCOL[w.type]};background:${WCOL[w.type]}1f;box-shadow:inset 0 0 0 1px ${WCOL[w.type]}44">${esc(wt(w.type))}</span><span class="sp"></span><span class="faint nowrap" style="font-size:13px">${w.min} min · ${w.ex.length} ${L('ex.', 'ej.')}</span></div>
+      <div class="h"><span class="d">${esc(relDay(w.date))}</span><span class="chip" style="color:${wcol(w.type)};background:${wcol(w.type)}1f;box-shadow:inset 0 0 0 1px ${wcol(w.type)}44">${esc(wt(w.type))}</span><span class="sp"></span><span class="faint nowrap" style="font-size:13px">${w.min} min · ${w.ex.length} ${L('ex.', 'ej.')}</span></div>
       <div class="sum">${esc(w.ex.map(exLine).join(' · ') || w.notes || '')}</div>
       <div class="ex">${w.ex.map(e => `<div><span>${esc(e.n)}</span><span>${e.sets > 1 || e.reps > 1 ? `${e.sets} × ${e.reps}` : ''}${e.kg ? ` @ ${num(e.kg, e.kg % 1 ? 1 : 0)} kg` : ''}</span></div>`).join('')}
         ${w.notes ? `<p class="faint" style="margin:6px 0 0">${esc(w.notes)}</p>` : ''}
@@ -90,13 +90,13 @@ function weightModal() {
 const exNames = () => [...new Set(S.workouts.flatMap(w => w.ex.map(e => e.n)))].sort();
 const exRow = (e = {}) => `<div class="exr"><input class="in sm" name="n" list="exList" value="${esc(e.n || '')}" placeholder="${L('Exercise', 'Ejercicio')}" aria-label="${L('Exercise', 'Ejercicio')}"><input class="in sm" name="sets" type="number" min="0" value="${e.sets ?? 3}" aria-label="${L('Sets', 'Series')}"><input class="in sm" name="reps" type="number" min="0" value="${e.reps ?? 10}" aria-label="${L('Reps', 'Repeticiones')}"><input class="in sm" name="kg" inputmode="decimal" value="${e.kg || ''}" placeholder="kg" aria-label="${L('Kilos', 'Kilos')}"><button type="button" class="btn sm ic ghost" data-a="exDel" aria-label="${L('Remove', 'Quitar')}">${ic('x', 14)}</button></div>`;
 function workoutModal(w) {
-  const date = w?.date || tkey(), type = w?.type || (S.gym.plan[pd(date).getDay()] !== 'Rest' ? S.gym.plan[pd(date).getDay()] : 'Full body');
+  const date = w?.date || tkey(), type = w?.type || (S.gym.plan[pd(date).getDay()] !== 'Rest' ? S.gym.plan[pd(date).getDay()] : gymTypes()[0]?.n || 'Full body');
   const editing = !!w?.id;
   const last = !w ? [...S.workouts].filter(x => x.type === type).sort((a, b) => b.date.localeCompare(a.date))[0] : null;
   const ex = w?.ex || last?.ex || [{}, {}, {}];
   modal(editing ? L('Edit workout', 'Editar entreno') : L('Log a workout', 'Apuntar un entreno'), `
     <div class="grid3"><label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="date" value="${date}"></label>
-      <label class="f">${L('Type', 'Tipo')}<select class="in" name="type" data-ch="woType">${WTYPES.filter(t => t !== 'Rest').map(t => `<option value="${t}"${t === type ? ' selected' : ''}>${esc(wt(t))}</option>`).join('')}</select></label>
+      <label class="f"><span class="row sb">${L('Type', 'Tipo')}<button type="button" class="lnk" data-a="gTypes" style="font-size:12.5px">${ic('edit', 12)}${L('Edit types', 'Editar tipos')}</button></span><select class="in" name="type" data-ch="woType">${[...gymTypes().map(t => t.n)].concat(gymTypes().some(t => t.n === type) ? [] : [type]).map(t => `<option value="${esc(t)}"${t === type ? ' selected' : ''}>${esc(wt(t))}</option>`).join('')}</select></label>
       <label class="f">${L('Minutes', 'Minutos')}<input class="in" type="number" name="min" min="1" value="${w?.min || (type === 'Cardio' ? 40 : 60)}"></label></div>
     <div class="fld"><span>${L('Exercises', 'Ejercicios')} ${last ? `<span class="faint" style="font-weight:500">${L(`· prefilled from your last ${esc(type.toLowerCase())} day`, `· rellenado con tu último día de ${esc(wt(type).toLowerCase())}`)}</span>` : ''}</span>
       <div class="exr exh"><span>${L('Exercise', 'Ejercicio')}</span><span>${L('Sets', 'Series')}</span><span>${L('Reps', 'Reps')}</span><span>Kg</span><span></span></div>
@@ -119,3 +119,42 @@ function workoutModal(w) {
 A.exAdd = () => { $('#exRows').insertAdjacentHTML('beforeend', exRow({ sets: 3, reps: 10 })); const r = $('#exRows').lastElementChild; r.querySelector('input').focus(); if (!reduced()) r.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: CB }); };
 A.exDel = el => el.closest('.exr').remove();
 CH.woType = el => { const last = [...S.workouts].filter(x => x.type === el.value).sort((a, b) => b.date.localeCompare(a.date))[0]; const rows = $('#exRows'); if (last && rows) { rows.innerHTML = last.ex.map(exRow).join(''); toast(L(`Prefilled from your last ${el.value.toLowerCase()} day`, `Rellenado con tu último día de ${wt(el.value).toLowerCase()}`), 'repeat'); } };
+
+/* ---------- workout types: name them your way (Chest & triceps, Back & biceps…) ---------- */
+A.gTypes = () => {
+  U.gtDraft = gymTypes().map(t => ({ id: uid(), o: t.n, n: wt(t.n), c: t.c })); U.gtGone = [];
+  const reopen = $('#modal [name="type"]') ? { ...Object.fromEntries(new FormData($('#modal form'))) } : null;
+  modal(L('Your workout types', 'Tus tipos de entreno'), `<p class="faint" style="margin:0 0 4px;font-size:14px">${L('Name them the way you train — “Chest & triceps”, “Back & biceps”, “Swimming”… Renaming one also renames it in your log and plan.', 'Ponles el nombre que uses tú: «Pecho y tríceps», «Espalda y bíceps», «Natación»… Si renombras uno, se cambia también en tus entrenos y en el plan.')}</p>
+    <div id="gtRows" class="lrows">${gtRows()}</div><button type="button" class="btn sm ghost" data-a="gtAdd" style="justify-self:start">${ic('plus', 14, '', 2.2)}${L('Add type', 'Añadir tipo')}</button>`, {
+    submit: L('Save', 'Guardar'), onSubmit: (v, f) => {
+      gtSync(f);
+      const keep = U.gtDraft.filter(t => t.n.trim());
+      const names = keep.map(t => (t.o && t.n.trim() === wt(t.o)) ? t.o : t.n.trim());
+      if (new Set(names.map(x => x.toLowerCase())).size !== names.length) { toast(L('Two types have the same name', 'Hay dos tipos con el mismo nombre'), 'info'); return false; }
+      keep.forEach((t, i) => {
+        const nn = names[i];
+        if (t.o && t.o !== nn) { S.workouts.forEach(w => { if (w.type === t.o) w.type = nn; }); Object.keys(S.gym.plan).forEach(d => { if (S.gym.plan[d] === t.o) S.gym.plan[d] = nn; }); }
+      });
+      const gone = [...U.gtGone, ...U.gtDraft.filter(t => t.o && !t.n.trim()).map(t => t.o)];
+      Object.keys(S.gym.plan).forEach(d => { if (gone.includes(S.gym.plan[d])) S.gym.plan[d] = 'Rest'; });
+      S.gym.types = keep.map((t, i) => ({ n: names[i], c: t.c }));
+      save(); if (cur === 'gym') render(false); else refresh('gymweek');
+      toast(L('Workout types saved', 'Tipos de entreno guardados'), 'gym');
+      if (reopen) setTimeout(() => workoutModal(), 250);
+    }
+  });
+  setTimeout(() => { const i = $$('#gtRows input'); const e = i.find(x => !x.value); (e || i[0])?.focus(); }, 300);
+};
+function gtRows() {
+  return U.gtDraft.map(t => `<div class="lrow" data-id="${t.id}" style="--lc:${t.c}">
+    <button type="button" class="ldot" data-a="gtOpen" aria-label="${L('Change colour', 'Cambiar color')}"></button>
+    <input class="in sm" value="${esc(t.n)}" maxlength="40" placeholder="${L('e.g. Chest & triceps', 'p. ej. Pecho y tríceps')}" aria-label="${L('Name', 'Nombre')}">
+    <span class="faint tnum" style="font-size:12.5px;min-width:22px;text-align:right" title="${L('Workouts logged', 'Entrenos apuntados')}">${t.o ? S.workouts.filter(w => w.type === t.o).length || '' : ''}</span>
+    <button type="button" class="btn sm ic ghost" data-a="gtDel" aria-label="${L('Remove type', 'Quitar tipo')}">${ic('trash', 14)}</button>
+    <div class="lsw">${LCOLS.map(c => `<button type="button" data-a="gtCol" data-c="${c}" class="${c === t.c ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div></div>`).join('');
+}
+const gtSync = (root = document) => $$('#gtRows .lrow', root).forEach(r => { const d = U.gtDraft.find(x => x.id === r.dataset.id); if (d) d.n = r.querySelector('input').value; });
+A.gtOpen = el => { const r = el.closest('.lrow'), was = r.classList.contains('open'); $$('#gtRows .lrow').forEach(x => x.classList.remove('open')); r.classList.toggle('open', !was); };
+A.gtCol = el => { const r = el.closest('.lrow'), d = U.gtDraft.find(x => x.id === r.dataset.id); d.c = el.dataset.c; r.style.setProperty('--lc', d.c); $$('.lsw button', r).forEach(b => b.classList.toggle('on', b === el)); r.classList.remove('open'); };
+A.gtDel = el => { gtSync(); const id = el.closest('.lrow').dataset.id, d = U.gtDraft.find(x => x.id === id); if (d?.o) U.gtGone.push(d.o); U.gtDraft = U.gtDraft.filter(x => x.id !== id); $('#gtRows').innerHTML = gtRows(); };
+A.gtAdd = () => { gtSync(); const used = new Set(U.gtDraft.map(t => t.c)); U.gtDraft.push({ id: uid(), o: '', n: '', c: LCOLS.find(c => !used.has(c)) || LCOLS[0] }); $('#gtRows').innerHTML = gtRows(); $('#gtRows .lrow:last-child input').focus(); };

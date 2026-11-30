@@ -33,7 +33,7 @@ const TYPES = { ticket: { n: 'Ticket', es: 'Ticket', p: 'TCK', ic: 'ticket' }, r
 /* colours a person can give their tickets: one named colour per kind of work (e.g. "FM" blue, "Report" orange) */
 const LCOLS = ['#0A84FF', '#64D2FF', '#63E6BE', '#30D158', '#FFD60A', '#FF9F0A', '#FF6B4A', '#FF375F', '#BF5AF2', '#7D7AFF', '#AC8E68', '#8E8E93'];
 const labById = id => id ? (S.work.labels || []).find(l => l.id === id) : null;
-const STATUS = { doing: { n: 'In progress', es: 'En curso', ic: 'play' }, blocked: { n: 'Blocked', es: 'Bloqueado', ic: 'ban' }, todo: { n: 'Up next', es: 'En cola', ic: 'inbox' }, done: { n: 'Done', es: 'Hecho', ic: 'check' } };
+const STATUS = { doing: { n: 'In progress', es: 'En curso', ic: 'play' }, test: { n: 'In test', es: 'En test', ic: 'flask' }, blocked: { n: 'Blocked', es: 'Bloqueado', ic: 'ban' }, todo: { n: 'Up next', es: 'En cola', ic: 'inbox' }, done: { n: 'Done', es: 'Hecho', ic: 'check' } };
 const EXP = [
   { k: 'housing', n: 'Housing', es: 'Vivienda', c: '#5E5CE6' }, { k: 'groceries', n: 'Groceries', es: 'Supermercado', c: '#30D158' }, { k: 'eating', n: 'Eating out', es: 'Comer fuera', c: '#FF9F0A' },
   { k: 'transport', n: 'Transport', es: 'Transporte', c: '#64D2FF' }, { k: 'bills', n: 'Bills & utilities', es: 'Facturas y suministros', c: '#0A84FF' }, { k: 'subs', n: 'Subscriptions', es: 'Suscripciones', c: '#BF5AF2' },
@@ -44,6 +44,9 @@ const CAT = Object.fromEntries([...EXP, ...INC].map(c => [c.k, c]));
 const WTYPES = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Cardio', 'Mobility', 'Rest'];   // stored in English, shown with wt()
 const WT_ES = { Push: 'Empuje', Pull: 'Tirón', Legs: 'Pierna', Upper: 'Tren superior', Lower: 'Tren inferior', 'Full body': 'Cuerpo completo', Cardio: 'Cardio', Mobility: 'Movilidad', Rest: 'Descanso' };
 const wt = t => L(t, WT_ES[t] || t);
+const GYM_DEF = () => WTYPES.filter(t => t !== 'Rest').map(n => ({ n, c: WCOL[n] }));
+const gymTypes = () => (S.gym.types && S.gym.types.length ? S.gym.types : GYM_DEF());
+const wcol = t => gymTypes().find(x => x.n === t)?.c || WCOL[t] || '#8E8E93';
 const WCOL = { Push: '#FF9F0A', Pull: '#0A84FF', Legs: '#BF5AF2', Upper: '#FF375F', Lower: '#5E5CE6', 'Full body': '#64D2FF', Cardio: '#30D158', Mobility: '#FFD60A', Rest: '#8E8E93' };
 const ACCENTS = { green: ['#30D158', '48,209,88', '#03140a'], blue: ['#0A84FF', '10,132,255', '#ffffff'], indigo: ['#7D7AFF', '125,122,255', '#0b0a2a'], teal: ['#64D2FF', '100,210,255', '#04202b'], orange: ['#FF9F0A', '255,159,10', '#2a1700'], pink: ['#FF375F', '255,55,95', '#ffffff'] };
 
@@ -57,10 +60,10 @@ const DEF = () => ({
   home: null,
   tickets: [], seq: { ticket: 1190, req: 2052, bug: 322, task: 77 },
   pnotes: [], rem: [],
-  work: { view: 'queue', sort: 'priority', type: 'all', lab: 'all', labels: [], showAllDone: false },
+  work: { view: 'queue', sort: 'priority', type: 'all', lab: 'all', labels: [], showAllDone: false, daily: 3 },
   tx: [], budget: 1800,
   savings: [],
-  workouts: [], gym: { target: 4, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' } }, weight: [],
+  workouts: [], gym: { target: 4, types: null, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' } }, weight: [],
   quotes: { custom: [], fav: [] },
   water: {}, waterTarget: 8,
   focus: { done: {}, len: { pomodoro: 25, short: 5, long: 15 }, cur: null },
@@ -73,6 +76,12 @@ function migrate(o) {
   for (const k of ['profile', 'work', 'gym', 'quotes', 'focus', 'seq']) out[k] = Object.assign(DEF()[k], o[k] || {});
   if (out.home && !Array.isArray(out.home.w)) out.home = null;
   if (!Array.isArray(out.work.labels)) out.work.labels = [];
+  if (!Array.isArray(out.gym.types) || !out.gym.types.length) out.gym.types = GYM_DEF();
+  if (!Array.isArray(out.pnotes)) out.pnotes = [];
+  if (Array.isArray(out.rem) && out.rem.length) {
+    out.rem.filter(r => !r.done).forEach(r => out.pnotes.push({ id: r.id, t: r.t, b: '', c: '', pin: false, at: Date.now(), created: Date.now(), rem: { at: r.at, rep: r.rep || 'none', fired: r.fired || null } }));
+    out.rem = [];
+  }
   if (out.work.lab !== 'all' && out.work.lab !== 'none' && !out.work.labels.some(l => l.id === out.work.lab)) out.work.lab = 'all';
   return out;
 }
@@ -256,13 +265,13 @@ function seed() {
     nt('', L('The quiet hours before 9 are the best for deep work. Protect them.', 'Las horas tranquilas antes de las 9 son las mejores para concentrarse. Protégelas.'), '', false, 120),
   ];
   const at = (d, h, m = 0) => { const x = addDays(T, d); x.setHours(h, m, 0, 0); return localISO(x); };
-  S.rem = [
-    { id: uid(), t: L('Pay the electricity bill', 'Pagar la factura de la luz'), at: at(0, Math.min(23, new Date().getHours() + 2)), rep: 'none', done: false },
-    { id: uid(), t: L('Stand-up meeting', 'Reunión de equipo'), at: at(1, 9, 30), rep: 'weekdays', done: false },
-    { id: uid(), t: L('Water the plants', 'Regar las plantas'), at: at(2, 19), rep: 'weekly', done: false },
-    { id: uid(), t: L('Renew the gym membership', 'Renovar la cuota del gym'), at: at(5, 10), rep: 'monthly', done: false },
-    { id: uid(), t: L('Send the expenses report', 'Enviar la nota de gastos'), at: at(-1, 12), rep: 'none', done: true },
-  ];
+  const rn = (t, b, c, when, rp) => ({ id: uid(), t, b, c, pin: false, at: now - 2 * H, created: now - 2 * H, rem: { at: when, rep: rp, fired: null } });
+  S.pnotes.push(
+    rn(L('Pay the electricity bill', 'Pagar la factura de la luz'), L('Account ending 4471 · due this week', 'Cuenta acabada en 4471 · vence esta semana'), '#FF9F0A', at(0, Math.min(23, new Date().getHours() + 2)), 'none'),
+    rn(L('Stand-up meeting', 'Reunión de equipo'), L('- [ ] Demo of the PDF export\n- [ ] Ask about the Safari bug', '- [ ] Demo de la exportación a PDF\n- [ ] Preguntar por el bug de Safari'), '#64D2FF', at(1, 9, 30), 'weekdays'),
+    rn(L('Renew the gym membership', 'Renovar la cuota del gym'), '', '', at(5, 10), 'monthly'),
+  );
+  S.rem = [];
   // money
   const add = (d, type, cat, amt, note) => { if (ymd(d) <= K) S.tx.push({ id: uid(), date: ymd(d), type, cat, amt: Math.round(amt * 100) / 100, note }); };
   for (let m = -5; m <= 0; m++) {

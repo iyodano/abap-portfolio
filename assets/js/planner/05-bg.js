@@ -1,8 +1,8 @@
 /* ================= BACKGROUNDS — night mountains, pure black and five "coding" scenes ================= */
-const BG_ORDER = ['mountains', 'black', 'editor', 'grid', 'rain', 'synth', 'circuit'];
+const BG_ORDER = ['mountains', 'black', 'term', 'editor', 'grid', 'rain', 'synth', 'circuit'];
 const BG_NAME = {
   mountains: ['Night mountains', 'Montañas de noche'], black: ['Pure black', 'Negro puro'], editor: ['Code editor', 'Editor de código'],
-  grid: ['Glow grid', 'Rejilla de luz'], rain: ['Code rain', 'Lluvia de código'], synth: ['Synthwave', 'Synthwave'], circuit: ['Circuit board', 'Circuito'],
+  grid: ['Glow grid', 'Rejilla de luz'], term: ['Neon terminal', 'Terminal neón'], rain: ['Code rain', 'Lluvia de código'], synth: ['Synthwave', 'Synthwave'], circuit: ['Circuit board', 'Circuito'],
 };
 let BGCUR = null, BGSTOP = () => { };
 const bgRand = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -147,6 +147,56 @@ const BGS = {
       return () => { removeEventListener('pointermove', mv); clearTimeout(idle); cancelAnimationFrame(raf); raf = 0; };
     }
   },
+};
+
+/* ---------- neon terminal: a hacker log typing itself, hex grid, scanlines and glitches ---------- */
+BGS.term = {
+  cls: 'bg-term', mount(bg) {
+    bg.innerHTML = `<svg class="hex" aria-hidden="true"><defs><pattern id="bghex" width="56" height="97" patternUnits="userSpaceOnUse" patternTransform="scale(.9)"><path d="M28 0 56 16v32L28 64 0 48V16zM28 64v33M0 112" fill="none" stroke="rgba(0,240,255,.09)" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#bghex)"/></svg>
+      <canvas></canvas><div class="sig">SYS://PLANNER</div><div class="scan"></div><div class="vig"></div>`;
+    const c = $('canvas', bg), x = c.getContext('2d'), R = bgRand(17), mob = innerWidth < 760, fs = mob ? 11.5 : 13, lh = mob ? 18 : 21;
+    const C = { ts: 'rgba(0,240,255,.55)', ok: '#39ff88', warn: '#ffd400', sys: '#ff2bd6', net: '#00f0ff', hex: 'rgba(190,140,255,.6)', tx: 'rgba(230,235,255,.78)', dim: 'rgba(160,170,210,.45)' };
+    const pick = a => a[Math.floor(R() * a.length)];
+    const hex = n => Array.from({ length: n }, () => Math.floor(R() * 256).toString(16).toUpperCase().padStart(2, '0')).join(' ');
+    const ts = () => { const d = new Date(); return `[${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}]`; };
+    const objs = ['ZCL_DAILY_PLANNER', 'Z_I_TICKET', 'ZFM_SYNC_PARTS', 'ZR_MONTH_REPORT', 'BAPI_SALESORDER_GETLIST', 'node-07', 'auth.service', 'sync.worker'];
+    const gen = () => pick([
+      () => [[ts(), C.ts], [' [OK]   ', C.ok], [pick(['handshake · AES-256-GCM', `${Math.floor(R() * 900 + 20)} rows · sy-subrc = 0`, 'tokens rotated', 'cache warm · 12ms', 'unit tests 48/48 passed']), C.tx]],
+      () => [[ts(), C.ts], [' [SYS]  ', C.sys], [pick(['compiling ', 'activating ', 'transporting ', 'deploying ']) + pick(objs), C.tx]],
+      () => [[ts(), C.ts], [' [WARN] ', C.warn], [pick(['latency 48ms · retrying ', 'deprecated call in ', 'lock wait on ', 'memory 81% on ']) + pick(objs), C.tx]],
+      () => [[ts(), C.ts], [' [NET]  ', C.net], [`10.0.${Math.floor(R() * 9)}.${Math.floor(R() * 250)} → 10.0.${Math.floor(R() * 9)}.${Math.floor(R() * 250)}  :${pick(['443', '3200', '8000', '50000'])}  ${pick(['ESTABLISHED', 'SYN_SENT', 'LISTEN'])}`, C.dim]],
+      () => [[`0x${Math.floor(R() * 0xffffffff).toString(16).toUpperCase().padStart(8, '0')}  `, C.hex], [hex(8) + '  ' + hex(8), C.dim]],
+      () => [['>>> ', C.sys], [pick(['git push origin main', 'npm run build', 'ssh dan@s4-prd', 'SE80 → ' + pick(objs), 'abapgit pull', 'docker compose up -d']), C.ok]],
+      () => { const p = Math.floor(R() * 10); return [['▓'.repeat(p) + '░'.repeat(10 - p), C.net], [`  ${p * 10}%  ${pick(['indexing', 'compiling', 'syncing', 'decrypting'])} ${pick(objs)}`, C.tx]]; },
+    ])();
+    let W, H, rows, lines = [], cur = null, pos = 0, glitch = 0;
+    const len = l => l.reduce((a, [t]) => a + t.length, 0);
+    const draw = () => {
+      x.clearRect(0, 0, W, H); x.font = `500 ${fs}px "SF Mono",ui-monospace,Consolas,monospace`; x.textBaseline = 'top';
+      const all = cur ? [...lines, cur] : lines, x0 = mob ? 14 : 116;
+      all.forEach((l, i) => {
+        let px = x0, left = l === cur ? pos : Infinity; const y = H - (all.length - i) * lh - 26;
+        for (const [t, col] of l) { if (left <= 0) break; const s = t.slice(0, left); x.fillStyle = col; x.fillText(s, px, y); px += x.measureText(s).width; left -= t.length; }
+        if (l === cur) { x.fillStyle = '#00f0ff'; x.fillRect(px + 2, y + 1, 8, fs); }
+      });
+      if (glitch > 0) {
+        for (let k = 0; k < 4; k++) { const y = R() * H, h = 6 + R() * 26, dx = (R() - .5) * 60; x.drawImage(c, 0, y * c.width / W, c.width, h * c.width / W, dx, y, W, h); x.fillStyle = R() < .5 ? 'rgba(255,43,214,.10)' : 'rgba(0,240,255,.10)'; x.fillRect(0, y, W, h); }
+        glitch--;
+      }
+    };
+    const size = () => { const d = bgDpr(); W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); rows = Math.ceil(H / lh); while (lines.length < rows) lines.push(gen()); draw(); };
+    size(); addEventListener('resize', size);
+    if (reduced()) return () => removeEventListener('resize', size);
+    let nextGlitch = performance.now() + 3000;
+    const stop = bgLoop(t => {
+      if (!cur) { cur = gen(); pos = 0; }
+      pos += 2 + Math.floor(R() * 3);
+      if (pos >= len(cur)) { lines.push(cur); cur = null; if (lines.length > rows) lines.splice(0, lines.length - rows); }
+      if (t > nextGlitch) { glitch = 3; bg.classList.add('gl'); setTimeout(() => bg.classList.remove('gl'), 180); nextGlitch = t + 3500 + R() * 5000; }
+      draw();
+    }, mob ? 20 : 30);
+    return () => { stop(); removeEventListener('resize', size); };
+  }
 };
 
 /* ---------- the code the editor background types ---------- */
