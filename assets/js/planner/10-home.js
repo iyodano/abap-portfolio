@@ -220,7 +220,7 @@ P.cal = () => {
       const what = [ne ? L(`${ne} appointment${ne === 1 ? '' : 's'}`, `${ne} cita${ne === 1 ? '' : 's'}`) : '', nt ? L(`${nt} more`, `${nt} más`) : ''].filter(Boolean).join(', ');
       return `<button class="dd${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${mk.length ? ' has' : ''}" data-a="pickDay" data-k="${k}" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}${what ? ' · ' + what : ''} · ${L('see it hour by hour', 'verlo por horas')}"><span class="n">${d.getDate()}</span>${dots ? `<span class="dots">${dots}</span>` : ''}</button>`;
     }).join('')}</div></div>
-    <div class="row sb push" style="padding-top:12px"><span class="faint" style="font-size:13px">${sumUp}</span><a class="lnk" href="#planner" data-go="planner">${L('Open the planner', 'Abrir el planificador')} ${ic('right', 14)}</a></div>
+    <div class="row sb push wrap" style="padding-top:12px"><span class="faint" style="font-size:13px;flex:1 1 150px;min-width:0">${sumUp}</span><a class="lnk" href="#planner" data-go="planner">${L('Open the planner', 'Abrir el planificador')} ${ic('right', 14)}</a></div>
   </div>`;
 };
 A.calNav = el => { const d = pd((U.calM || ymk(today())) + '-01'); U.calM = ymk(addMonths(d, +el.dataset.d)); refresh('cal', 'mgoals'); slideIn($('[data-part="cal"] .gd'), +el.dataset.d); };

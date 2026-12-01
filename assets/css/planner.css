@@ -1383,3 +1383,25 @@ button.pk-tt:hover{background:var(--fill)}
 .gwp.dn{opacity:.6;cursor:pointer}
 .gwr{font-size:12px;color:var(--ink4);display:flex;align-items:center;gap:5px;min-width:0}.gwr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:760px){.gweek{gap:4px}.gwd{padding:6px 4px;min-height:66px;border-radius:11px;gap:4px}.gwh{font-size:10.5px;flex-direction:column;align-items:flex-start;gap:0}.gwh em{font-size:13px}.gwp{padding:4px 5px;font-size:11px}.gwp svg{display:none}.gwp small{font-size:10.5px}.gwr{font-size:10.5px}.gwr span{display:none}.gwc{position:absolute;margin:0}.gwd{position:relative}.gwd .gwc{top:6px;right:5px}}
+/* ---------- v11: how far ahead Tu agenda looks ---------- */
+.plan .agr{gap:4px;font-size:12.5px;color:var(--ink2);padding:0 8px 0 10px}
+.plan .agr svg{opacity:.7}
+.pmore{display:flex;align-items:center;gap:6px;margin-top:12px;padding:9px 12px;border-radius:12px;font-size:13px;color:var(--ink2);background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--stroke);transition:background .2s,color .2s}
+.pmore:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+.pmore svg{margin-left:auto;opacity:.6}
+
+/* ---------- v11b: everything fits its box on phones ---------- */
+.row.wrap{flex-wrap:wrap;row-gap:6px}.row.wrap>.lnk{margin-left:auto}
+.lnk{flex:none}
+.hnav,.hnav button{flex:none;white-space:nowrap}
+.wo .h{min-width:0}.wo .h .d{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wo .h .chip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:1}.wo .h .faint{flex:none}
+.gwp{overflow:hidden}
+@media (max-width:760px){
+  .gweek{margin:0 -6px;gap:3px}
+  .gwd{padding:5px 3px;gap:4px}
+  .gwp{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:0;padding:3px 3px 3px 4px;border-radius:7px}
+  .gwp b{font-size:10.5px;flex:none}
+  .gwp small{font-size:9.5px;letter-spacing:-.04em;white-space:nowrap;overflow:hidden;text-overflow:clip}
+  .gwh{padding-left:1px}
+}
+@media (max-width:760px){ .ch{flex-wrap:wrap;row-gap:8px} .ch>.r{margin-left:auto;max-width:100%} }

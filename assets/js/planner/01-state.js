@@ -70,7 +70,7 @@ function accentOf(v) {
 const KEY = 'dp.planner.v1';
 const DEF = () => ({
   v: 1, sample: false,
-  profile: { name: '', city: 'Madrid', region: L('Community of Madrid, Spain', 'Comunidad de Madrid, España'), lat: 40.4168, lon: -3.7038, unit: 'C', currency: 'EUR', weekStart: 1, accent: 'green', bg: 'mountains' },
+  profile: { name: '', city: 'Madrid', region: L('Community of Madrid, Spain', 'Comunidad de Madrid, España'), lat: 40.4168, lon: -3.7038, unit: 'C', currency: 'EUR', weekStart: 1, accent: 'green', bg: 'mountains', agAhead: 3 },
   goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {},
   habits: (LANG === 'es' ? ['Meditar', 'Ejercicio', 'Lectura', 'Sin móvil antes de las 9', 'Madrugar', 'Beber 2 L de agua'] : ['Meditation', 'Exercise', 'Reading', 'No phone before 9', 'Wake up early', 'Drink 2 L of water']).map(n => ({ id: uid(), n })), habitLog: {},
   home: null,

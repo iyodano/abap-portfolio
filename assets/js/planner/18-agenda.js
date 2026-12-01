@@ -174,7 +174,14 @@ A.tkTog = el => { const k = el.dataset.k, t = S.tasks.find(x => x.id === el.data
 A.tkToday = () => { const n = overdueTasks(); n.forEach(t => { t.d = tkey(); t.fired = null; }); save(); agendaRefresh(); toast(L(`${n.length} task${n.length === 1 ? '' : 's'} moved to today`, `${n.length} tarea${n.length === 1 ? '' : 's'} pasada${n.length === 1 ? '' : 's'} a hoy`), 'right'); };
 
 /* ---------- "Your agenda" on Today: what's next, then today, tomorrow and the next days ---------- */
-function agendaDays(n = 8) {
+/* how far ahead Tu agenda looks: just today, today and tomorrow, 3 more days, a week or two weeks */
+const AG_RANGES = () => [[0, L('Just today', 'Solo hoy'), L('Today', 'Hoy')], [1, L('Today and tomorrow', 'Hoy y mañana'), L('2 days', '2 días')], [3, L('Today and the next 3 days', 'Hoy y los 3 días siguientes'), L('4 days', '4 días')], [7, L('Today and the next week', 'Hoy y la semana siguiente'), L('1 week', '1 semana')], [14, L('Today and the next two weeks', 'Hoy y las dos semanas siguientes'), L('2 weeks', '2 semanas')]];
+const agAhead = () => { const n = S.profile.agAhead; return AG_RANGES().some(r => r[0] === n) ? n : 3; };
+A.agRange = el => {
+  const n = agAhead();
+  menu(el, [{ h: L('Show in your agenda', 'Mostrar en tu agenda') }, ...AG_RANGES().map(([v, t]) => ({ ic: v === 0 ? 'sun' : 'cal', t, on: v === n, fn: () => { S.profile.agAhead = v; save(); flip($('[data-part="agenda"]') || document.body, () => refresh('agenda')); } }))]);
+};
+function agendaDays(n = agAhead() + 1) {
   return Array.from({ length: n }, (_, i) => { const k = ymd(addDays(today(), i)); return { k, tasks: tasksOn(k), evs: evOn(k), gym: gymOn(k) }; });
 }
 function untilTxt(ms) { const m = Math.max(1, Math.round(ms / 6e4)); return m < 60 ? L(`in ${m} min`, `en ${m} min`) : m < 1440 ? L(`in ${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`, `en ${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`) : L(`in ${Math.round(m / 1440)} days`, `en ${Math.round(m / 1440)} días`); }
@@ -197,13 +204,14 @@ function gymRow(k, g) {
   return `<div class="pr task gym${g.done ? ' dn' : ''}" style="--c:${g.c}"><button class="ck${g.done ? ' on' : ''}" data-a="gymTog" data-k="${k}" aria-label="${g.done ? L('Undo the workout', 'Quitar el entreno') : L('Log the workout', 'Apuntar el entreno')}">${ic('check', 12, '', 3)}</button>${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tt" data-a="gymMenu" data-k="${k}" role="button" tabindex="0">${ic('gym', 13)}${esc(g.text)}</span><span class="mt">${durName(g.dur)}${g.s && S.gym.al != null && !g.done ? ic('bell', 12) : ''}</span></div>`;
 }
 P.agenda = () => {
-  const days = agendaDays(), T = tkey(), nm0 = nowMin(), od = overdueTasks(), { cur, nx } = nextUp(days);
+  const ahead = agAhead(), days = agendaDays(), T = tkey(), nm0 = nowMin(), od = overdueTasks(), { cur, nx } = nextUp(days);
   const hero = cur ? `<div class="phero now" style="--c:${cur.it.c || EVCOLS[0]}"><span>${L('Now', 'Ahora')} · ${L('until', 'hasta las')} ${cur.it.e}</span><b>${esc(cur.it.t)}</b></div>`
     : nx ? `<div class="phero" style="--c:${nx.ev ? nx.it.c || EVCOLS[0] : 'var(--acc)'}"><span>${L('Next up', 'Lo siguiente')} · ${untilTxt(nx.a - Date.now())}</span><b>${esc(nx.ev ? nx.it.t : nx.it.text)}</b><small>${esc(relDay(nx.k))}, ${nx.it.s}${nx.ev ? '–' + nx.it.e : ''}</small></div>`
-      : `<div class="phero calm"><span>${L('Nothing with a time in the next days', 'Nada con hora en los próximos días')}</span><b>${L('Clear schedule', 'Agenda despejada')}</b></div>`;
-  let rows = '', count = 0; const MAX = 14;
+      : `<div class="phero calm"><span>${ahead ? L('Nothing with a time in the next days', 'Nada con hora en los próximos días') : L('Nothing else with a time today', 'Nada más con hora hoy')}</span><b>${L('Clear schedule', 'Agenda despejada')}</b></div>`;
+  let rows = '', count = 0; const MAX = 80;                // the range you chose decides the length; this only guards against extremes
   if (od.length) rows += `<div class="psec od"><span>${L('Overdue', 'Atrasadas')} · ${od.length}</span><button class="btn sm ghost" data-a="tkToday">${L('Move to today', 'Pasar a hoy')}</button></div>${od.slice(0, 3).map(t => planRow(t.d, taskAt(t, t.d), false)).join('')}`;
-  for (const { k, tasks, evs, gym } of days) {
+  for (const { k, tasks: all, evs, gym } of days) {
+    const tasks = k === T ? all : all.filter(t => !(t.rec === 'daily' || t.rec === 'weekdays'));   // everyday tasks already show under Today
     const isT = k === T, untimed = tasks.filter(t => !t.s), timed = [...tasks.filter(t => t.s).map(t => ({ m: toMin(t.s), h: x => planRow(k, t, false) })), ...evs.map(e => ({ m: toMin(e.s), e: toMin(e.e), h: x => planRow(k, e, true, isT && toMin(e.e) <= nm0) })), ...(gym?.s ? [{ m: toMin(gym.s), h: x => gymRow(k, gym) }] : [])].sort((a, b) => a.m - b.m);
     const gu = gym && !gym.s ? gym : null, nAll = tasks.length + (gym ? 1 : 0), nDone = tasks.filter(t => t.done).length + (gym?.done ? 1 : 0);
     if (!isT && !untimed.length && !timed.length && !gu) continue;
@@ -218,10 +226,14 @@ P.agenda = () => {
     count += pend.length + timed.length + (gu ? 1 : 0);
     rows += `<div class="psec"><span>${isT ? L('Today', 'Hoy') : cap(relDay(k))}</span>${isT ? `<small>${nDone}/${nAll} ${L('done', 'hechas')}</small>` : `<small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small>`}</div>${body || `<div class="pempty">${L('Nothing for today yet.', 'Nada para hoy todavía.')}</div>`}`;
   }
-  return `<div class="card col-flex plan" data-part="agenda"><div class="ch"><h3>${ic('cal', 17)}${L('Your agenda', 'Tu agenda')}</h3><span class="r"><button class="btn sm ghost" data-a="qAdd" title="${L('Add with all the options', 'Añadir con todas las opciones')}">${ic('more', 15)}</button><a class="lnk" href="#planner" data-go="planner">${L('Planner', 'Planificador')} ${ic('right', 14)}</a></span></div>
+  return `<div class="card col-flex plan" data-part="agenda"><div class="ch"><h3>${ic('cal', 17)}${L('Your agenda', 'Tu agenda')}</h3><span class="r"><button class="btn sm ghost agr" data-a="agRange" title="${L('How many days to show', 'Cuántos días mostrar')}" aria-haspopup="menu">${AG_RANGES().find(r => r[0] === ahead)[2]}${ic('cd', 12)}</button><button class="btn sm ghost" data-a="qAdd" title="${L('Add with all the options', 'Añadir con todas las opciones')}">${ic('more', 15)}</button><a class="lnk" href="#planner" data-go="planner">${L('Planner', 'Planificador')} ${ic('right', 14)}</a></span></div>
     ${hero}
     <form class="pq" data-f="planQuick"><input name="q" data-inp="planQ" placeholder="${L('Add: “mechanic tomorrow 10:30”, “call the bank Friday”…', 'Añadir: «mecánico mañana 10:30», «llamar al banco el viernes»…')}" autocomplete="off" aria-label="${L('Add a task or appointment', 'Añadir tarea o cita')}"><button class="btn sm ic pri" aria-label="${L('Add', 'Añadir')}">${ic('plus', 15, '', 2.4)}</button><div class="pqp" id="planQP"></div></form>
-    <div class="plist">${rows}</div></div>`;
+    <div class="plist">${rows}</div>${(() => {                    // a hint of what's beyond the range you chose
+      if (ahead >= 7) return '';
+      const more = agendaDays(8).slice(ahead + 1).reduce((a, d) => a + d.tasks.filter(t => !t.done && !(t.rec === 'daily' || t.rec === 'weekdays')).length + d.evs.filter(e => !(e.rep === 'daily' || e.rep === 'weekdays')).length + (d.gym ? 1 : 0), 0);
+      return more ? `<a class="pmore" href="#planner">${L(`${more} more thing${more === 1 ? '' : 's'} this week`, `${more} ${more === 1 ? 'cosa más' : 'cosas más'} esta semana`)} ${ic('right', 13)}</a>` : '';
+    })()}</div>`;
 };
 IN.planQ = el => { const p = $('#planQP'); if (!p) return; const v = el.value.trim(); p.textContent = v ? quickDesc(parseQuick(v)) : ''; p.classList.toggle('on', !!v); };
 F.planQuick = (f, v) => { const q = v.q?.trim(); if (!q) return; const p = parseQuick(q); if (!p.t) { f.q.focus(); return; } const r = saveItem(p); if (!r) return; f.q.value = ''; agendaRefresh(); savedToast(r); setTimeout(() => $('[data-f="planQuick"] [name=q]')?.focus(), 0); };

@@ -145,7 +145,7 @@ P.gweek = () => {
     const d = addDays(ws, i), k = ymd(d), g = gymOn(k, true), fut = k >= T, ch = S.gym.day[k] != null || S.gym.at[k] != null;
     const pill = g ? `<div class="gwp${g.done ? ' dn' : ''}" style="--c:${g.c}"${fut && !g.done ? ` data-drag="g|${k}|gym"` : ''} title="${esc(g.text + (g.s ? ' · ' + g.s : ''))}">${ic(g.done ? 'check' : 'gym', 12)}<b>${esc(wt(g.type))}</b>${g.s ? `<small>${g.s}</small>` : ''}</div>`
       : `<div class="gwr">${k < T ? '' : `${ic('moon', 12)}<span>${L('Rest', 'Descanso')}</span>`}</div>`;
-    return `<div class="gwd${k === T ? ' t' : ''}${fut ? '' : ' past'}${ch ? ' ch' : ''}"${fut ? ` data-list="${k}" data-group="gymdays" data-a="gwDay" data-k="${k}" role="button" tabindex="0"` : ''} aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}">
+    return `<div class="gwd${k === T ? ' t' : ''}${fut ? '' : ' past'}${ch ? ' gwx' : ''}"${fut ? ` data-list="${k}" data-group="gymdays" data-a="gwDay" data-k="${k}" role="button" tabindex="0"` : ''} aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}">
       <span class="gwh">${cap(fd(d, { weekday: 'short' }).replace('.', ''))} <em>${d.getDate()}</em>${ch ? `<i class="gwc" title="${L('Changed for this day only', 'Cambiado solo este día')}"></i>` : ''}</span>${pill}</div>`;
   });
   return `<div class="card s12" data-part="gweek"><div class="ch"><h3>${ic('cal', 17)}${L('This week and next', 'Esta semana y la siguiente')}</h3><span class="r">
