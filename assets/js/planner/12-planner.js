@@ -23,10 +23,10 @@ P.mgrid = () => {
     <div class="mgrid">${wdNames().map(w => `<div class="wd">${w}</div>`).join('')}
     ${cells.map(d => {
       const k = ymd(d), ts = tasksOn(k), dues = S.tickets.filter(t => t.due === k && t.status !== 'done'), gy = gymOn(k);
-      const gg = gy ? `<div class="gi gym${gy.done ? ' dn2' : ''}${gy.s ? ' tim' : ''}" style="--c:${gy.c}"${!gy.done && k >= T ? ` data-drag="g|${k}|gym"` : ''} title="${esc((gy.s ? gy.s + ' · ' : '') + gy.text)}">${gy.s ? `<span class="tm">${gy.s}</span>` : ''}${ic('gym', 11)}${esc(wt(gy.type))}</div>` : '';
+      const gg = gy ? `<div class="gi gym${gy.done ? ' dn2' : ''}" style="--c:${gy.c}"${!gy.done && k >= T ? ` data-drag="g|${k}|gym"` : ''} title="${esc((gy.s ? gy.s + ' · ' : '') + gy.text)}">${ic('gym', 11)}<span class="gn">${esc(wt(gy.type))}</span></div>` : '';
       const flood = t => t.rec === 'daily' || t.rec === 'weekdays', rec = ts.filter(flood).length, shown = ts.filter(t => !flood(t));
-      const gi = t => `<div class="gi${t.done ? ' dn2' : ''}${t.s ? ' tim' : ''}"${t.rec ? '' : ` data-drag="k|${k}|${t.id}"`} title="${esc((t.s ? t.s + ' · ' : '') + t.text)}">${t.s ? `<span class="tm">${t.s}</span>` : ''}${esc(t.text)}</div>`;
-      const timed = [...evOn(k).map(e => ({ s: e.s, h: `<div class="gi ev" style="--c:${e.c || EVCOLS[0]}"${isRep(e) ? '' : ` data-drag="e|${k}|${e.id}"`} title="${esc(e.s + '–' + e.e + ' · ' + e.t)}"><span class="tm">${e.s}</span>${esc(e.t)}</div>` })),
+      const gi = t => `<div class="gi${t.done ? ' dn2' : ''}"${t.rec ? '' : ` data-drag="k|${k}|${t.id}"`} title="${esc((t.s ? t.s + ' · ' : '') + t.text)}">${esc(t.text)}</div>`;
+      const timed = [...evOn(k).map(e => ({ s: e.s, h: `<div class="gi ev" style="--c:${e.c || EVCOLS[0]}"${isRep(e) ? '' : ` data-drag="e|${k}|${e.id}"`} title="${esc(e.s + '–' + e.e + ' · ' + e.t)}">${esc(e.t)}</div>` })),
         ...shown.filter(t => t.s && !t.done).map(t => ({ s: t.s, h: gi(t) })), ...(gy?.s && !gy.done ? [{ s: gy.s, h: gg }] : [])].sort((a, b) => a.s.localeCompare(b.s)).map(x => x.h);
       const items = [...(gy && !gy.s && !gy.done ? [gg] : []), ...shown.filter(t => !t.s && !t.done).map(gi), ...timed, ...(gy?.done ? [gg] : []), ...shown.filter(t => t.done).map(gi), ...dues.map(t => `<div class="gi due" data-drag="t|${k}|${t.id}">${esc(tcode(t))} · ${esc(t.title)}</div>`)];
       return `<div class="mc${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" data-a="mcOpen" data-k="${k}" data-list="${k}" data-group="days" role="button" tabindex="0" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}">

@@ -1358,7 +1358,7 @@ button.pk-tt:hover{background:var(--fill)}
 .pr.gym .ck.on,.dvg.gym .ck.on{background:var(--c);box-shadow:none;color:#0b0b0f}
 .pr.gym.dn .tt,.dvg.gym.done .tx{opacity:.55}
 .gi.gym{background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff);box-shadow:inset 2px 0 0 var(--c);display:flex;align-items:center;gap:4px}
-.gi.gym svg{flex:none}
+.gi.gym svg{flex:none}.gi.gym .gn{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .gi.gym.dn2{opacity:.55}
 .pdi.gym.dn{opacity:.6}
 .tle.gym b{display:flex;align-items:center;gap:5px;color:color-mix(in srgb,var(--c) 45%,#fff)}
@@ -1405,3 +1405,4 @@ button.pk-tt:hover{background:var(--fill)}
   .gwh{padding-left:1px}
 }
 @media (max-width:760px){ .ch{flex-wrap:wrap;row-gap:8px} .ch>.r{margin-left:auto;max-width:100%} }
+.seg.wrap3{display:flex;flex-wrap:wrap;width:100%}.seg.wrap3 button{flex:1 1 auto;justify-content:center}

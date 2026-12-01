@@ -218,11 +218,11 @@ P.agenda = () => {
     if (!isT && count >= MAX) break;
     const pend = untimed.filter(t => !t.done), done = untimed.filter(t => t.done);
     let body = (gu && !gu.done ? gymRow(k, gu) : '') + pend.map(t => planRow(k, t, false)).join('');
+    // today reads top to bottom: to do (no time) · what already happened · what you've ticked off · NOW · what's still coming
     let nowDone = !isT;
-    for (const x of timed) { if (!nowDone && x.m > nm0) { body += `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>`; nowDone = true; } body += x.h(); }
-    if (!nowDone && (tasks.length || evs.length || gym)) body += `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>`;
-    if (isT && done.length) body += done.map(t => planRow(k, t, false)).join('');
-    if (isT && gu?.done) body += gymRow(k, gu);
+    const doneH = isT ? done.map(t => planRow(k, t, false)).join('') + (gu?.done ? gymRow(k, gu) : '') : '', line = `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>`;
+    for (const x of timed) { if (!nowDone && x.m > nm0) { body += doneH + line; nowDone = true; } body += x.h(); }
+    if (!nowDone && (tasks.length || evs.length || gym)) body += doneH + line;
     count += pend.length + timed.length + (gu ? 1 : 0);
     rows += `<div class="psec"><span>${isT ? L('Today', 'Hoy') : cap(relDay(k))}</span>${isT ? `<small>${nDone}/${nAll} ${L('done', 'hechas')}</small>` : `<small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small>`}</div>${body || `<div class="pempty">${L('Nothing for today yet.', 'Nada para hoy todavía.')}</div>`}`;
   }
