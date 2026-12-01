@@ -3,25 +3,27 @@ PAGES.home = {
   t: 'Today', es: 'Hoy', ic: 'home',
   render() {
     const T = today(), k = tkey(), gl = goalsFor(k), left = gl.filter(g => !g.done).length, list = homeW();
-    const sub = left ? L(`<b>${left} goal${left > 1 ? 's' : ''}</b> left today`, `<b>${left} meta${left > 1 ? 's' : ''}</b> pendiente${left > 1 ? 's' : ''} hoy`)
-      : gl.length ? L('<b>All goals done</b> today', '<b>Todas las metas hechas</b> hoy') : L('a clean slate today', 'hoy empiezas de cero');
+    const evn = evOn(k).filter(e => toMin(e.e) > nowMin()).length;
+    const sub = (left ? L(`<b>${left} task${left > 1 ? 's' : ''}</b> left today`, `<b>${left} tarea${left > 1 ? 's' : ''}</b> pendiente${left > 1 ? 's' : ''} hoy`)
+      : gl.length ? L('<b>All tasks done</b> today', '<b>Todas las tareas hechas</b> hoy') : L('a clean slate today', 'hoy empiezas de cero'))
+      + (evn ? L(` · ${evn} appointment${evn > 1 ? 's' : ''} still to come`, ` · ${evn} cita${evn > 1 ? 's' : ''} por delante`) : '');
     return `
     <div class="ph"><div>
       <h1 data-reveal>${esc(greet())}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1>
       <p>${cap(fd(T, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${sub}</p>
-    </div><div class="acts">
+    </div><div class="acts"${U.hEdit && U.hActs ? ` style="min-width:${U.hActs.w}px;justify-content:flex-start"` : ''}>
       ${U.hEdit
-        ? `<button class="btn ghost" data-a="wReset">${ic('reset', 16)}${L('Reset', 'Restablecer')}</button><button class="btn" data-a="wAdd">${ic('plus', 16, '', 2.2)}${L('Add widget', 'Añadir widget')}</button><button class="btn pri" data-a="hDone">${ic('check', 16, '', 2.4)}${L('Done', 'Listo')}</button>`
+        ? `<button class="btn pri" data-a="hDone" style="${U.hActs ? `min-width:${U.hActs.b}px;` : ''}justify-content:center">${ic('check', 16, '', 2.4)}${L('Done', 'Listo')}</button><button class="btn" data-a="wAdd">${ic('plus', 16, '', 2.2)}${L('Add widget', 'Añadir widget')}</button>`
         : `<button class="btn ghost" data-a="hEdit">${ic('board', 17)}${L('Customize', 'Personalizar')}</button><button class="btn" data-a="planTomorrow">${ic('cal', 17)}${L('Plan tomorrow', 'Planificar mañana')}</button><button class="btn pri" data-a="newMenu">${ic('plus', 17, '', 2.2)}${L('Quick add', 'Añadir')}</button>`}
     </div></div>
-    ${U.hEdit ? `<div class="banner" data-in>${ic('board', 18)}<span>${L('Drag widgets to reorder them, pick a width at the top right, or tap the red button to remove one.', 'Arrastra los widgets para ordenarlos, elige su ancho arriba a la derecha o pulsa el botón rojo para quitar uno.')}</span></div>` : homeBanner()}
+    ${U.hEdit ? `<div class="banner" data-in>${ic('board', 18)}<span>${L('Drag widgets to reorder them, pick a width at the top right, or tap the red button to remove one.', 'Arrastra los widgets para ordenarlos, elige su ancho arriba a la derecha o pulsa el botón rojo para quitar uno.')}</span><button class="btn sm ghost danger" data-a="wReset" style="margin-left:auto">${ic('reset', 14)}${L('Reset layout', 'Restablecer diseño')}</button></div>` : homeBanner()}
     <div class="g hgrid${U.hEdit ? ' editing' : ''}" data-list="home" data-group="home">${list.map(widgetHTML).join('')}</div>
     ${list.length ? '' : `<div class="card" data-in><div class="empty">${ic('board', 30)}${L('Your home screen is empty.', 'Tu pantalla principal está vacía.')}<br><button class="btn pri" style="margin-top:12px" data-a="wAdd">${ic('plus', 16, '', 2.2)}${L('Add widgets', 'Añadir widgets')}</button></div></div>`}`;
   },
   mount() { if (homeW().some(w => w.id === 'weather') && (!WX || Date.now() - WX.at > 15 * 60e3 || WX.lat !== S.profile.lat || WX.unit !== S.profile.unit)) loadWeather(); },
 };
 A.clearSample = () => clearSample();
-A.planTomorrow = () => goalModal({ date: ymd(addDays(today(), 1)) });
+A.planTomorrow = () => itemModal({ d: ymd(addDays(today(), 1)) });
 P.banner = () => homeBanner();
 function homeBanner() {
   const html = bannerInner();
@@ -44,15 +46,13 @@ const WIDGETS = {
   clock: { p: 'clock', tone: '#5E5CE6', ic: 'clock', n: ['Clock & progress', 'Reloj y progreso'], d: ['Time, date and how much of the day, week, month and year has gone', 'Hora, fecha y cuánto llevas de día, semana, mes y año'], size: 's', sizes: ['s', 'm', 'l'] },
   weather: { p: 'wx', tone: '#64D2FF', ic: 'sun', n: ['Weather', 'El tiempo'], d: ['Now and the next four days', 'Ahora y los próximos cuatro días'], size: 's', sizes: ['s', 'm', 'l'] },
   quote: { p: 'quote', tone: '#AC8E68', ic: 'quote', n: ['Quote of the day', 'Frase del día'], d: ['Spanish writers, a new line every day', 'Escritores españoles, una frase nueva cada día'], size: 'l', sizes: ['m', 'l', 'xl', 'f'] },
-  calendar: { p: 'cal', tone: '#FF453A', ic: 'cal', n: ['Calendar', 'Calendario'], d: ['The month, with your planned goals', 'El mes, con tus metas planificadas'], size: 'm', sizes: ['m', 'l'] },
-  goals: { p: 'goals', tone: 'var(--acc)', ic: 'target', n: ['Daily goals', 'Metas diarias'], d: ['Today’s goals, or any other day’s', 'Las metas de hoy o de cualquier otro día'], size: 'm', sizes: ['m', 'l', 'xl'] },
+  calendar: { p: 'cal', tone: '#FF453A', ic: 'cal', n: ['Calendar', 'Calendario'], d: ['The month, with your planned tasks', 'El mes, con tus tareas planificadas'], size: 'm', sizes: ['m', 'l'] },
   focus: { p: 'focus', tone: '#BF5AF2', ic: 'bolt', n: ['Focus timer', 'Temporizador de foco'], d: ['Pomodoro with short and long breaks', 'Pomodoro con descansos cortos y largos'], size: 'm', sizes: ['s', 'm'] },
   habits: { p: 'habits', tone: '#FF9F0A', ic: 'flame', n: ['Habit tracker', 'Hábitos'], d: ['This week’s habits and your streaks', 'Los hábitos de la semana y tus rachas'], size: 'xl', sizes: ['l', 'xl', 'f'] },
   work: { p: 'worknow', tone: '#0A84FF', ic: 'work', n: ['Work', 'Trabajo'], d: ['What’s in progress and what’s next', 'Lo que está en curso y lo siguiente'], size: 'm', sizes: ['m', 'l'] },
   money: { p: 'money', tone: '#FFB340', ic: 'wallet', n: ['Monthly spending', 'Gasto del mes'], d: ['Budget left and top categories', 'Presupuesto restante y categorías principales'], size: 'm', sizes: ['s', 'm', 'l'] },
   savings: { p: 'savesnap', tone: '#63E6BE', ic: 'coins', n: ['Savings', 'Ahorros'], d: ['Progress of every savings goal', 'El progreso de cada meta de ahorro'], size: 'm', sizes: ['s', 'm', 'l'] },
   gym: { p: 'gymweek', tone: '#FF375F', ic: 'gym', n: ['Gym this week', 'Gym esta semana'], d: ['Sessions, streak and today’s plan', 'Sesiones, racha y el plan de hoy'], size: 'm', sizes: ['m', 'l'] },
-  upcoming: { p: 'upcoming', tone: '#7D7AFF', ic: 'flag', n: ['Coming up', 'Próximamente'], d: ['Planned goals and ticket due dates', 'Metas planificadas y vencimientos de tickets'], size: 'xl', sizes: ['m', 'l', 'xl', 'f'] },
   note: { p: 'hnote', tone: '#FFD60A', ic: 'note', n: ['Today’s note', 'Nota de hoy'], d: ['A quick note for today', 'Una nota rápida para hoy'], size: 'm', sizes: ['s', 'm', 'l'] },
   month: { p: 'mgoals', tone: '#30D158', ic: 'flag', n: ['Month goals', 'Metas del mes'], d: ['What would make this month a win', 'Lo que haría de este mes un éxito'], size: 'm', sizes: ['s', 'm', 'l'] },
   year: { p: 'ygoals', tone: '#63E6BE', ic: 'flag', n: ['Year goals', 'Metas del año'], d: ['The big ones for this year', 'Las grandes metas de este año'], size: 'm', sizes: ['s', 'm', 'l'] },
@@ -61,12 +61,13 @@ const WIDGETS = {
   weight: { p: 'bw', tone: '#FF375F', ic: 'scale', n: ['Bodyweight', 'Peso corporal'], d: ['The trend of your weigh-ins', 'La tendencia de tus pesajes'], size: 'm', sizes: ['m', 'l'] },
 };
 // a calm first screen: the day at a glance, then what to do; everything else is one tap away in "Add widget"
-const HOME_DEFAULT = ['rings', 'clock', 'weather', 'goals', 'calendar', 'quote', 'habits', 'work', 'upcoming', 'pnotes'];
-const HOME_SIZE = { clock: 's', weather: 's', rings: 'l', goals: 'm', calendar: 'm', quote: 'm', habits: 'xl', work: 'm', upcoming: 'xl', focus: 'm', pnotes: 'm' };
+const HOME_DEFAULT = ['rings', 'clock', 'weather', 'plan', 'calendar', 'quote', 'habits', 'work', 'pnotes'];
+const HOME_SIZE = { clock: 's', weather: 's', rings: 'l', plan: 'xl', calendar: 'm', quote: 'm', habits: 'xl', work: 'm', focus: 'm', pnotes: 'm' };
 const wn = id => L(...WIDGETS[id].n);
 function homeW() {
   const l = S.home && Array.isArray(S.home.w) ? S.home.w : HOME_DEFAULT.map(id => ({ id, size: HOME_SIZE[id] || WIDGETS[id].size }));
-  return l.map(w => w.id === 'reminders' ? { ...w, id: 'pnotes' } : w).filter((w, i, a) => WIDGETS[w.id] && a.findIndex(x => x.id === w.id) === i).map(w => ({ id: w.id, size: WIDGETS[w.id].sizes.includes(w.size) ? w.size : WIDGETS[w.id].size }));
+  const AL = { reminders: 'pnotes', goals: 'plan', upcoming: 'plan', agenda: 'plan' };
+  return l.map(w => AL[w.id] ? { ...w, id: AL[w.id], size: AL[w.id] === 'plan' ? 'xl' : w.size } : w).filter((w, i, a) => WIDGETS[w.id] && a.findIndex(x => x.id === w.id) === i).map(w => ({ id: w.id, size: WIDGETS[w.id].sizes.includes(w.size) ? w.size : WIDGETS[w.id].size }));
 }
 function setHome(list) { S.home = { w: list.map(w => ({ id: w.id, size: w.size })) }; save(); }
 function widgetHTML(w) {
@@ -89,11 +90,15 @@ function decorateWidget(el, id) {
   return el;
 }
 const rehome = () => flip(document.body, () => render(false));
-A.hEdit = () => { U.hEdit = true; rehome(); };
+/* 'Done' lands exactly where 'Customize' was, so a double click can't reset anything */
+A.hEdit = el => { const a = el?.closest?.('.acts'); U.hActs = a ? { w: Math.round(a.getBoundingClientRect().width), b: Math.round(el.getBoundingClientRect().width) } : null; U.hEdit = true; rehome(); };
 A.hDone = () => { U.hEdit = false; rehome(); toast(L('Home screen saved', 'Pantalla principal guardada'), 'check'); };
 A.wDel = el => { snapshot(); setHome(homeW().filter(w => w.id !== el.dataset.w)); rehome(); toast(L(`${wn(el.dataset.w)} removed`, `${wn(el.dataset.w)} quitado`), 'minus', { undo: true }); };
 A.wSize = el => { const l = homeW(), w = l.find(x => x.id === el.dataset.w); if (!w) return; w.size = el.dataset.s; setHome(l); rehome(); };
-A.wReset = () => { snapshot(); S.home = null; save(); rehome(); toast(L('Default layout restored', 'Diseño por defecto restaurado'), 'reset', { undo: true }); };
+A.wReset = el => {
+  if (!el?.classList.contains('sure')) { el?.classList.add('sure'); if (el) { el.lastChild.textContent = L('Tap again to reset', 'Pulsa otra vez para restablecer'); clearTimeout(U.wrT); U.wrT = setTimeout(() => { if (el.isConnected) { el.classList.remove('sure'); el.lastChild.textContent = L('Reset layout', 'Restablecer diseño'); } }, 3000); } return; }
+  snapshot(); S.home = null; save(); rehome(); toast(L('Default layout restored', 'Diseño por defecto restaurado'), 'reset', { undo: true });
+};
 A.wAdd = () => {
   const on = new Set(homeW().map(w => w.id)), off = Object.keys(WIDGETS).filter(id => !on.has(id));
   modal(L('Add a widget', 'Añadir un widget'), off.length
@@ -203,7 +208,7 @@ function monthCells(y, m) {
 P.cal = () => {
   const sel = U.sel || tkey(), [y, m] = (U.calM || ymk(today())).split('-').map(Number), T = tkey();
   const cells = monthCells(y, m - 1), mk = `${y}-${pad(m)}`;
-  const planned = sum(Object.keys(S.goals).filter(k => k.startsWith(mk)), k => S.goals[k].length);
+  const planned = S.tasks.filter(t => !isRep(t) && t.d.startsWith(mk)).length;
   return `<div class="card s4 col-flex" data-part="cal">
     <div class="ch"><h3>${ic('cal', 17)}${cap(fd(new Date(y, m - 1, 1), { month: 'long', year: 'numeric' }))}</h3>
       <span class="r"><button class="btn sm ic ghost" data-a="calNav" data-d="-1" aria-label="${L('Previous month', 'Mes anterior')}">${ic('cl', 16)}</button><button class="btn sm ghost" data-a="calToday">${L('Today', 'Hoy')}</button><button class="btn sm ic ghost" data-a="calNav" data-d="1" aria-label="${L('Next month', 'Mes siguiente')}">${ic('cr', 16)}</button></span></div>
@@ -213,7 +218,7 @@ P.cal = () => {
       const dots = gs.slice(0, 3).map(g => `<i class="${(g.target > 1 ? g.count >= g.target : g.done) ? '' : 'a'}"></i>`).join('');
       return `<button class="dd${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" data-a="pickDay" data-k="${k}" aria-label="${fd(d, { day: 'numeric', month: 'long' })}"><span class="n">${d.getDate()}</span>${dots ? `<span class="dots">${dots}</span>` : ''}</button>`;
     }).join('')}</div></div>
-    <div class="row sb push" style="padding-top:12px"><span class="faint" style="font-size:13px">${L(`${planned} goal${planned === 1 ? '' : 's'} planned this month`, `${planned} meta${planned === 1 ? '' : 's'} planificada${planned === 1 ? '' : 's'} este mes`)}</span><a class="lnk" href="#planner" data-go="planner">${L('Open the planner', 'Abrir el planificador')} ${ic('right', 14)}</a></div>
+    <div class="row sb push" style="padding-top:12px"><span class="faint" style="font-size:13px">${L(`${planned} task${planned === 1 ? '' : 's'} planned this month`, `${planned} tarea${planned === 1 ? '' : 's'} planificada${planned === 1 ? '' : 's'} este mes`)}</span><a class="lnk" href="#planner" data-go="planner">${L('Open the planner', 'Abrir el planificador')} ${ic('right', 14)}</a></div>
   </div>`;
 };
 A.calNav = el => { const d = pd((U.calM || ymk(today())) + '-01'); U.calM = ymk(addMonths(d, +el.dataset.d)); refresh('cal', 'mgoals'); slideIn($('[data-part="cal"] .gd'), +el.dataset.d); };
@@ -234,24 +239,22 @@ function goalList(key) {
   if (!gs.length) return `<div class="empty">${ic('target', 28)}${key === tkey() ? L('Nothing planned for today yet.', 'Aún no hay nada planificado para hoy.') : L(`Nothing planned for ${esc(relDay(key))} yet.`, `Aún no hay nada para: ${esc(relDay(key))}.`)}<br>${L('Add a goal below — or pick another date to plan ahead.', 'Añade una meta abajo o elige otra fecha para planificar.')}</div>`;
   return `<div class="goals">${gs.map(g => `<div class="gl${g.done ? ' done' : ''}" data-flip="${g.id}">
     <button class="ck${g.done ? ' on' : ''}" data-a="gToggle" data-k="${key}" data-id="${g.id}" aria-label="${g.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 14, '', 3)}</button>
-    <span class="tx">${esc(g.text)}</span>
-    ${g.rec ? `<span class="rp" title="${L('Repeats', 'Se repite')} ${ruleName(g.rec)}">${ic('repeat', 15)}</span>` : ''}
+    ${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tx" data-a="openTaskEl" data-id="${g.id}" data-k="${key}" role="button" tabindex="0">${esc(g.text)}</span>
+    ${g.al != null && g.s ? `<span class="rp" title="${L('Alert', 'Aviso')}: ${alName(g.al)}">${ic('bell', 14)}</span>` : ''}${g.note ? `<span class="rp">${ic('note', 14)}</span>` : ''}
+    ${g.rec ? `<span class="rp" title="${L('Repeats', 'Se repite')} ${repName(g.rec)}">${ic('repeat', 15)}</span>` : ''}
     ${g.target > 1 ? `<span class="cnt">${g.count}/${g.target}<button class="btn sm ic" data-a="gBump" data-k="${key}" data-id="${g.id}" aria-label="${L('Add one', 'Sumar uno')}">${ic('plus', 14, '', 2.2)}</button></span>` : ''}
-    <button class="btn sm ic ghost del" data-a="gDel" data-k="${key}" data-id="${g.id}" aria-label="${L('Delete goal', 'Borrar meta')}">${ic('x', 15)}</button>
+    <button class="btn sm ic ghost del" data-a="gDel" data-k="${key}" data-id="${g.id}" aria-label="${L('Delete task', 'Borrar tarea')}">${ic('x', 15)}</button>
   </div>`).join('')}</div>`;
 }
 const shortDay = key => key === tkey() ? L('Today', 'Hoy') : fd(key, { day: 'numeric', month: 'short', ...(pd(key).getFullYear() !== today().getFullYear() ? { year: 'numeric' } : {}) });
 function goalAdd(key, ctx) {
   const d = pd(key);
   return `<form data-f="addGoal" data-ctx="${ctx}">
-    <div class="addg"><input type="text" id="gIn-${ctx}" name="text" placeholder="${L('Add a goal…', 'Añade una meta…')}" autocomplete="off" maxlength="160" aria-label="${L('New goal', 'Nueva meta')}">
+    <div class="addg"><input type="text" id="gIn-${ctx}" name="text" placeholder="${L('Add a task or appointment…', 'Añade una tarea o cita…')}" autocomplete="off" maxlength="160" aria-label="${L('New task', 'Nueva tarea')}" data-inp="gQ" data-ctx="${ctx}">
       <label class="datebtn" title="${L('Plan it for another day', 'Planifícala para otro día')}">${ic('cal', 14)}<span>${shortDay(key)}</span><input type="date" name="date" value="${key}" data-ch="gDate" aria-label="${L('Date', 'Fecha')}"></label>
-      <button type="button" class="btn sm ic ghost" data-a="gOpts" aria-label="${L('More options', 'Más opciones')}">${ic('more', 16)}</button>
-      <button class="btn sm ic pri" aria-label="${L('Add goal', 'Añadir meta')}">${ic('plus', 16, '', 2.4)}</button></div>
-    <div class="row wrap gopts${U.gOpts ? '' : ' hide'}" style="margin-top:8px;font-size:13px;color:var(--ink3)">
-      <span>${L('Repeat', 'Repetir')}</span><select class="mini-sel" name="rule">${RULES(d).map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
-      <span>${L('Times', 'Veces')}</span><input class="mini-sel" name="target" type="number" min="1" max="999" value="1" style="width:58px" aria-label="${L('Times', 'Veces')}">
-      <span class="faint">${L('e.g. “Read pages” × 20', 'p. ej. «Leer páginas» × 20')}</span></div>
+      <button type="button" class="btn sm ic ghost" data-a="gOpts" aria-label="${L('All the options', 'Todas las opciones')}">${ic('more', 16)}</button>
+      <button class="btn sm ic pri" aria-label="${L('Add', 'Añadir')}">${ic('plus', 16, '', 2.4)}</button></div>
+    <div class="pqp" id="gQP-${ctx}"></div>
   </form>`;
 }
 function goalProgress(key) {
@@ -264,45 +267,44 @@ function goalProgress(key) {
 P.goals = () => {
   const key = U.sel || tkey();
   return `<div class="card s5" data-part="goals">
-    <div class="ch"><h3>${ic('target', 17)}${L('Daily goals', 'Metas diarias')}</h3><span class="r">
+    <div class="ch"><h3>${ic('target', 17)}${L('Tasks', 'Tareas')}</h3><span class="r">
       <button class="btn sm ic ghost" data-a="selShift" data-d="-1" aria-label="${L('Previous day', 'Día anterior')}">${ic('cl', 16)}</button>
       <button class="btn sm ghost" data-a="selToday" style="min-width:96px">${esc(relDay(key))}</button>
       <button class="btn sm ic ghost" data-a="selShift" data-d="1" aria-label="${L('Next day', 'Día siguiente')}">${ic('cr', 16)}</button></span></div>
     ${goalList(key)}${goalAdd(key, 'home')}${goalProgress(key)}
   </div>`;
 };
-const goalParts = () => ['goals', 'cal', 'pday', 'mgrid', 'upcoming', 'rings'];
+const goalParts = () => ['goals', 'cal', 'pday', 'mgrid', 'agenda', 'rings'];
 function regoal(focusSel) { flip(document.body, () => refresh(...goalParts())); if (focusSel) pop($(focusSel)); }
 A.selShift = el => { U.sel = ymd(addDays(pd(U.sel || tkey()), +el.dataset.d)); U.calM = U.sel.slice(0, 7); refresh('goals', 'cal', 'pday', 'mgrid'); slideIn($('[data-part="goals"] .goals, [data-part="goals"] .empty'), +el.dataset.d); };
 A.selToday = () => { U.sel = tkey(); U.calM = ymk(today()); refresh('goals', 'cal'); };
 A.gToggle = el => { const k = el.dataset.k, g = goalsFor(k).find(x => x.id === el.dataset.id); if (!g) return; setGoalCount(k, g.id, g.done ? 0 : g.target); regoal(`[data-id="${g.id}"].ck`); if (!g.done && goalsFor(k).every(x => x.done)) confetti($(`[data-id="${g.id}"].ck`)), toast(L('Every goal done. Nice work!', 'Todas las metas hechas. ¡Bien hecho!'), 'spark'); };
 A.gBump = el => { const k = el.dataset.k, g = goalsFor(k).find(x => x.id === el.dataset.id); if (!g) return; setGoalCount(k, g.id, g.count + 1); regoal(`[data-a="gBump"][data-id="${g.id}"]`); };
 A.gDel = el => { snapshot(); const k = el.dataset.k, g = goalsFor(k).find(x => x.id === el.dataset.id); delGoal(k, el.dataset.id); regoal(); toast(g?.rec ? L('Repeating goal stopped from this day', 'La meta repetida termina en este día') : L('Goal deleted', 'Meta borrada'), 'trash', { undo: true }); };
-A.gOpts = () => { U.gOpts = !U.gOpts; $$('.gopts').forEach(o => o.classList.toggle('hide', !U.gOpts)); };
+A.gOpts = el => { const f = el.closest('form'), q = f.text.value.trim(), key = f.date.value || U.sel || tkey(); itemModal(q ? parseQuick(q, { defDate: key }) : { d: key }); };
+IN.gQ = el => { const p = $(`#gQP-${el.dataset.ctx}`); if (!p) return; const v = el.value.trim(); p.textContent = v ? quickDesc(parseQuick(v, { defDate: el.form.date.value || U.sel || tkey() })) : ''; p.classList.toggle('on', !!v); };
 A.gMove = el => { const k = el.dataset.k, to = k === tkey() ? ymd(addDays(today(), 1)) : tkey(); const n = moveUnfinished(k, to); regoal(); toast(L(`${n} goal${n > 1 ? 's' : ''} moved to ${relDay(to).toLowerCase()}`, `${n} meta${n > 1 ? 's' : ''} movida${n > 1 ? 's' : ''} a ${relDay(to).toLowerCase()}`), 'right'); };
 CH.gDate = el => { const lab = el.parentElement.querySelector('span'); if (el.value) lab.textContent = shortDay(el.value); const rs = el.form.rule; if (rs && el.value) { const v = rs.value; rs.innerHTML = RULES(pd(el.value)).map(([a, b]) => `<option value="${a}">${b}</option>`).join(''); rs.value = v[0] === 'w' ? 'w' + pd(el.value).getDay() : v; } };
 F.addGoal = (f, d) => {
   if (!d.text?.trim()) { f.text.focus(); return; }
-  const key = d.date || U.sel || tkey(); addGoal(key, d.text, { rule: d.rule || 'once', target: d.target });
-  const shown = U.sel || tkey();
-  if (key !== shown) toast(L(`Planned for ${relDay(key)}`, `Planificada para: ${relDay(key)}`), 'cal');
-  regoal(); const inp = document.getElementById(`gIn-${f.dataset.ctx}`); if (inp) { inp.value = ''; inp.focus(); }
+  const key = d.date || U.sel || tkey(), r = saveItem(parseQuick(d.text, { defDate: key }));
+  if (!r) { f.text.focus(); return; }
+  agendaRefresh(); regoal(); savedToast(r); const inp = document.getElementById(`gIn-${f.dataset.ctx}`); if (inp) { inp.value = ''; inp.focus(); } const p = $(`#gQP-${f.dataset.ctx}`); if (p) { p.textContent = ''; p.classList.remove('on'); }
 };
+/* long-term goals: for a month or a whole year */
 function goalModal(o = {}) {
-  const key = o.date || U.sel || tkey(), d = pd(key);
+  const key = o.date || U.sel || tkey();
   modal(L('New goal', 'Nueva meta'), `
-    <label class="f">${L('What do you want to get done?', '¿Qué quieres conseguir?')}<input class="in" name="text" required maxlength="160" placeholder="${L('e.g. Run 5 km, Call the bank, Read 20 pages', 'p. ej. Correr 5 km, Llamar al banco, Leer 20 páginas')}"></label>
-    <div class="fld"><span>${L('Scope', 'Alcance')}</span><div class="seg" id="segScope"><button type="button" class="on" data-a="segPick" data-v="day">${L('Day', 'Día')}</button><button type="button" data-a="segPick" data-v="month">${L('Month', 'Mes')}</button><button type="button" data-a="segPick" data-v="year">${L('Year', 'Año')}</button><input type="hidden" name="scope" value="day"></div></div>
-    <div class="grid2"><label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="date" value="${key}" data-ch="gDate"></label>
-    <label class="f">${L('Repeat', 'Repetir')}<select class="in" name="rule">${RULES(d).map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label></div>
-    <label class="f">${L('Times to complete', 'Veces para completarla')}<input class="in" type="number" name="target" min="1" max="999" value="1"></label>`,
+    <label class="f">${L('What do you want to achieve?', '¿Qué quieres conseguir?')}<input class="in" name="text" required maxlength="160" placeholder="${L('e.g. Run a 10K, Save €3,000, Read 12 books', 'p. ej. Correr 10 km, Ahorrar 3.000 €, Leer 12 libros')}"></label>
+    <div class="fld"><span>${L('For', 'Para')}</span><div class="seg" id="segScope"><button type="button" class="${o.scope === 'year' ? '' : 'on'}" data-a="segPick" data-v="month">${L('A month', 'Un mes')}</button><button type="button" class="${o.scope === 'year' ? 'on' : ''}" data-a="segPick" data-v="year">${L('The whole year', 'Todo el año')}</button><input type="hidden" name="scope" value="${o.scope === 'year' ? 'year' : 'month'}"></div></div>
+    <label class="f">${L('Month (or any day in it)', 'Mes (o cualquier día de él)')}<input class="in" type="date" name="date" value="${key}"></label>
+    <div class="faint" style="font-size:13px">${L('Day-to-day things are tasks: add them in Your agenda or the Planner.', 'Lo del día a día son tareas: añádelas en Tu agenda o en el Planificador.')}</div>`,
     {
       submit: L('Add goal', 'Añadir meta'), onSubmit: v => {
         if (!v.text.trim()) return false;
         const k = v.date || key;
-        if (v.scope === 'month') { listGoals('monthGoals', k.slice(0, 7)).push({ id: uid(), text: v.text.trim(), done: false }); save(); toast(L(`Added to ${fd(k, { month: 'long', year: 'numeric' })} goals`, `Añadida a las metas de ${fd(k, { month: 'long', year: 'numeric' })}`), 'flag'); }
-        else if (v.scope === 'year') { listGoals('yearGoals', k.slice(0, 4)).push({ id: uid(), text: v.text.trim(), done: false }); save(); toast(L(`Added to ${k.slice(0, 4)} goals`, `Añadida a las metas de ${k.slice(0, 4)}`), 'flag'); }
-        else { addGoal(k, v.text, { rule: v.rule, target: v.target }); toast(L(`Goal planned for ${relDay(k)}`, `Meta planificada para: ${relDay(k)}`), 'target'); }
+        if (v.scope === 'year') { listGoals('yearGoals', k.slice(0, 4)).push({ id: uid(), text: v.text.trim(), done: false }); save(); toast(L(`Added to ${k.slice(0, 4)} goals`, `Añadida a las metas de ${k.slice(0, 4)}`), 'flag'); }
+        else { listGoals('monthGoals', k.slice(0, 7)).push({ id: uid(), text: v.text.trim(), done: false }); save(); toast(L(`Added to ${fd(k, { month: 'long', year: 'numeric' })} goals`, `Añadida a las metas de ${fd(k, { month: 'long', year: 'numeric' })}`), 'flag'); }
         render(false);
       }
     });
@@ -421,18 +423,6 @@ P.gymweek = () => {
 A.logWorkout = () => workoutModal();
 
 /* ---------- coming up ---------- */
-P.upcoming = () => {
-  const T = tkey(), items = [];
-  Object.keys(S.goals).filter(k => k > T).sort().forEach(k => S.goals[k].forEach(g => items.push({ k, t: g.text, kind: L('Goal', 'Meta'), cls: 'acc' })));
-  S.tickets.filter(t => t.due && t.due >= T && t.status !== 'done').forEach(t => items.push({ k: t.due, t: `${tcode(t)} · ${t.title}`, kind: L('Due', 'Vence'), cls: 'blue', id: t.id }));
-  S.events.forEach(e => { for (let i = 0; i < 31; i++) { const k = ymd(addDays(today(), i)); if (repOn(e.d, e.rep, k, e.skip) && (i || toMin(e.e) > new Date().getHours() * 60 + new Date().getMinutes())) { items.push({ k, t: `${e.s} · ${e.t}`, kind: L('Event', 'Evento'), cls: 'indigo', ev: k }); break; } } });
-  S.pnotes.filter(n => n.rem && n.rem.at.slice(0, 10) >= T).forEach(n => items.push({ k: n.rem.at.slice(0, 10), t: `${fTime(new Date(n.rem.at))} · ${n.t || n.b.split('\n')[0]}`, kind: L('Reminder', 'Aviso'), cls: 'orange', rem: n.id }));
-  items.sort((a, b) => a.k.localeCompare(b.k) || (a.t < b.t ? -1 : 1));
-  return `<div class="card s8 h-up" data-part="upcoming">
-    <div class="ch"><h3>${ic('flag', 17)}${L('Coming up', 'Próximamente')}</h3><button class="btn sm" data-a="planAhead">${ic('cal', 14)}${L('Plan ahead', 'Planificar')}</button></div>
-    ${items.length ? `<div class="up-list">${items.slice(0, 7).map(i => `<div class="up-it"${i.id ? ` data-a="openTk" data-id="${i.id}" style="cursor:pointer"` : i.rem ? ` data-a="pnOpen" data-id="${i.rem}" style="cursor:pointer"` : i.ev ? ` data-a="upDay" data-k="${i.ev}" style="cursor:pointer"` : ''}><span class="when">${esc(relDay(i.k))}</span><span class="what">${esc(i.t)}</span><span class="chip ${i.cls}">${i.kind}</span></div>`).join('')}</div>` : `<div class="empty">${L('Nothing scheduled yet. Plan a goal for any future date — even next January.', 'Aún no hay nada programado. Planifica una meta para cualquier fecha futura, incluso el próximo enero.')}</div>`}
-  </div>`;
-};
 A.upDay = el => go('planner').then(() => { U.sel = el.dataset.k; U.calM = el.dataset.k.slice(0, 7); refresh('mgrid', 'pday', 'mgoals'); openDay(el.dataset.k); });
 A.planAhead = () => goalModal({ date: ymd(addDays(today(), 1)) });
 
@@ -450,7 +440,7 @@ function dayRings() {
   const hd = S.habits.filter(h => S.habitLog[k]?.[h.id]).length, wd = S.tickets.filter(t => t.status === 'done' && t.doneAt && ymd(new Date(t.doneAt)) === k).length;
   const open = S.tickets.filter(t => t.status === 'doing' || t.status === 'todo' || t.status === 'test').length, wt0 = wd + open;   // done today out of everything still on your plate (blocked ones wait on others)
   return [
-    { k: 'goals', v: gs.length ? gd / gs.length : 0, a: Math.round(gd), b: gs.length, n: L('Goals', 'Metas') },
+    { k: 'goals', v: gs.length ? gd / gs.length : 0, a: Math.round(gd), b: gs.length, n: L('Tasks', 'Tareas') },
     { k: 'habits', v: S.habits.length ? hd / S.habits.length : 0, a: hd, b: S.habits.length, n: L('Habits', 'Hábitos') },
     { k: 'work', v: wt0 ? wd / wt0 : 0, a: wd, b: wt0, n: L('Tickets done today', 'Tickets hechos hoy') },
   ];
@@ -469,5 +459,5 @@ P.rings = () => {
 const toWidget = (id, fallback) => { const c = $(`[data-w="${id}"]`); if (c) { c.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); pop(c); } else fallback?.(); };
 const weekDone = () => S.tickets.filter(t => t.status === 'done' && t.doneAt >= weekStartOf(today()).getTime()).length;
 A.ringWork = () => go('work');
-A.ringGoals = () => toWidget('goals', () => go('planner'));
+A.ringGoals = () => toWidget('plan', () => go('planner'));
 A.ringHabits = () => toWidget('habits', () => A.habitsEdit());

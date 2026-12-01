@@ -71,7 +71,7 @@ const KEY = 'dp.planner.v1';
 const DEF = () => ({
   v: 1, sample: false,
   profile: { name: '', city: 'Madrid', region: L('Community of Madrid, Spain', 'Comunidad de Madrid, España'), lat: 40.4168, lon: -3.7038, unit: 'C', currency: 'EUR', weekStart: 1, accent: 'green', bg: 'mountains' },
-  goals: {}, rec: [], recDone: {}, monthGoals: {}, yearGoals: {}, notes: {},
+  goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {},
   habits: (LANG === 'es' ? ['Meditar', 'Ejercicio', 'Lectura', 'Sin móvil antes de las 9', 'Madrugar', 'Beber 2 L de agua'] : ['Meditation', 'Exercise', 'Reading', 'No phone before 9', 'Wake up early', 'Drink 2 L of water']).map(n => ({ id: uid(), n })), habitLog: {},
   home: null,
   tickets: [], seq: { ticket: 1190, req: 2052, bug: 322, task: 77 },
@@ -105,6 +105,7 @@ function migrate(o) {
     out.rem.filter(r => !r.done).forEach(r => out.pnotes.push({ id: r.id, t: r.t, b: '', c: '', pin: false, at: Date.now(), created: Date.now(), rem: { at: r.at, rep: r.rep || 'none', fired: r.fired || null } }));
     out.rem = [];
   }
+  migrateTasks(out);
   if (out.work.lab !== 'all' && out.work.lab !== 'none' && !out.work.labels.some(l => l.id === out.work.lab)) out.work.lab = 'all';
   return out;
 }
@@ -125,48 +126,80 @@ let undoSnap = null;
 function snapshot() { undoSnap = JSON.stringify(S); }
 function undo() { if (!undoSnap) return; S = migrate(JSON.parse(undoSnap)); undoSnap = null; save(); applyTheme(); render(false); }
 
-/* ================= goals ================= */
-function recOn(r, d) {
-  const k = ymd(d);
-  if (k < r.from || (r.until && k > r.until) || (r.skip || []).includes(k)) return false;
-  const w = d.getDay();
-  if (r.rule === 'daily') return true;
-  if (r.rule === 'weekdays') return w >= 1 && w <= 5;
-  if (r.rule[0] === 'w') return w === +r.rule.slice(1);
+/* ================= tasks: things you do (optionally at a time, repeating, with an alert) =================
+   S.tasks = [{ id, t, d: 'YYYY-MM-DD', s: 'HH:MM' | '', rep: none|daily|weekdays|weekly|monthly, al: minutes before | null,
+                done, doneAt, doneOn: { date: count } (repeating), target, count, skip: [dates], until, note: noteId, fired }]
+   Long-term goals live apart, in monthGoals / yearGoals. */
+function repOn(base, rep, key, skip, until) {
+  if (!base || key < base || skip?.includes(key) || (until && key > until)) return false;
+  if (!rep || rep === 'none') return key === base;
+  const d = pd(key), b = pd(base), w = d.getDay();
+  if (rep === 'daily') return true;
+  if (rep === 'weekdays') return w >= 1 && w <= 5;
+  if (rep === 'weekly') return w === b.getDay();
+  if (rep === 'monthly') { const n = dim(d.getFullYear(), d.getMonth()); return d.getDate() === Math.min(b.getDate(), n); }
   return false;
 }
-function goalsFor(key) {
-  const d = pd(key), out = [];
-  for (const r of S.rec) if (recOn(r, d)) { const t = r.target || 1, c = S.recDone[key]?.[r.id] || 0; out.push({ id: r.id, rec: r.rule, text: r.text, target: t, count: c, done: c >= t }); }
-  for (const g of S.goals[key] || []) { const t = g.target || 1, c = t > 1 ? (g.count || 0) : (g.done ? 1 : 0); out.push({ id: g.id, text: g.text, target: t, count: c, done: c >= t }); }
-  return out;
+const isRep = t => t.rep && t.rep !== 'none';
+const taskOn = (t, key) => repOn(t.d, t.rep, key, t.skip, t.until);
+/* a task as it stands on one day */
+function taskAt(t, key) {
+  const tg = t.target || 1, c = isRep(t) ? (t.doneOn?.[key] || 0) : (tg > 1 ? (t.count || 0) : (t.done ? 1 : 0));
+  return { id: t.id, text: t.t, s: t.s || '', rec: isRep(t) ? t.rep : null, al: t.al, note: t.note, target: tg, count: c, done: c >= tg, task: t };
 }
-const oneOffs = key => S.goals[key] || [];
-function addGoal(key, text, { rule = 'once', target = 1 } = {}) {
-  text = text.trim(); if (!text) return;
-  target = clamp(parseInt(target) || 1, 1, 999);
-  if (rule === 'once') (S.goals[key] ||= []).push({ id: uid(), text, done: false, target, count: 0 });
-  else S.rec.push({ id: uid(), text, rule, target, from: key });
+const tasksOn = key => S.tasks.filter(t => taskOn(t, key)).map(t => taskAt(t, key)).sort((a, b) => (a.s || '').localeCompare(b.s || ''));
+const overdueTasks = () => { const T = tkey(); return S.tasks.filter(t => !isRep(t) && t.d < T && !(((t.target || 1) > 1 ? (t.count || 0) >= t.target : t.done))).sort((a, b) => a.d.localeCompare(b.d)); };
+function addTask(o) {
+  const t = { id: uid(), t: (o.t || '').trim(), d: o.d || tkey(), s: o.s || '', rep: o.rep || 'none', al: o.s && o.al != null && o.al !== '' ? +o.al : null, done: false, target: clamp(parseInt(o.target) || 1, 1, 999), count: 0, created: Date.now(), ...(o.note ? { note: o.note } : {}) };
+  if (!t.t) return null;
+  if (t.rep === 'weekly' && o.wd != null) { let d = pd(t.d); while (d.getDay() !== +o.wd) d = addDays(d, 1); t.d = ymd(d); }
+  S.tasks.push(t); save(); return t;
+}
+function setTaskCount(key, id, v) {
+  const t = S.tasks.find(x => x.id === id); if (!t) return;
+  const tg = t.target || 1; v = clamp(v, 0, tg);
+  if (isRep(t)) { t.doneOn ||= {}; if (v) t.doneOn[key] = v; else delete t.doneOn[key]; }
+  else { if (tg > 1) t.count = v; t.done = v >= tg; t.doneAt = t.done ? Date.now() : null; }
   save();
 }
-function setGoalCount(key, id, v) {
-  const r = S.rec.find(x => x.id === id);
-  if (r) { (S.recDone[key] ||= {})[id] = clamp(v, 0, r.target || 1); save(); return; }
-  const g = oneOffs(key).find(x => x.id === id); if (!g) return;
-  if ((g.target || 1) > 1) { g.count = clamp(v, 0, g.target); g.done = g.count >= g.target; } else g.done = v >= 1;
+/* delete one day of a repeating task (or the rest of the series), or the whole one-off task */
+function delTask(key, id, all) {
+  const t = S.tasks.find(x => x.id === id); if (!t) return;
+  if (isRep(t) && !all) (t.skip ||= []).push(key);
+  else if (isRep(t) && key > t.d && all !== 'every') t.until = ymd(addDays(pd(key), -1));
+  else S.tasks = S.tasks.filter(x => x !== t);
   save();
 }
-function delGoal(key, id) {
-  const r = S.rec.find(x => x.id === id);
-  if (r) { if (r.from >= key) S.rec = S.rec.filter(x => x !== r); else r.until = ymd(addDays(pd(key), -1)); }
-  else { S.goals[key] = oneOffs(key).filter(x => x.id !== id); if (!S.goals[key].length) delete S.goals[key]; }
-  save();
-}
+/* goals of a day = its tasks (kept for the shared day lists and the year view) */
+const goalsFor = tasksOn;
+const oneOffs = key => S.tasks.filter(t => !isRep(t) && t.d === key);
+const addGoal = (key, text, { rule = 'once', target = 1 } = {}) => addTask({ t: text, d: key, rep: rule === 'once' ? 'none' : rule[0] === 'w' && rule !== 'weekdays' ? 'weekly' : rule, wd: rule[0] === 'w' && rule !== 'weekdays' ? +rule.slice(1) : null, target });
+const setGoalCount = setTaskCount;
+const delGoal = (key, id) => delTask(key, id);
 function moveUnfinished(fromKey, toKey) {
-  const left = oneOffs(fromKey).filter(g => !(g.target > 1 ? g.count >= g.target : g.done));
-  if (!left.length) return 0;
-  S.goals[fromKey] = oneOffs(fromKey).filter(g => !left.includes(g)); if (!S.goals[fromKey].length) delete S.goals[fromKey];
-  (S.goals[toKey] ||= []).push(...left); save(); return left.length;
+  const left = oneOffs(fromKey).filter(t => !taskAt(t, fromKey).done);
+  left.forEach(t => { t.d = toKey; t.fired = null; }); if (left.length) save(); return left.length;
+}
+/* older saves: daily goals, repeating goals and notes with a reminder all become tasks */
+function migrateTasks(out) {
+  if (!Array.isArray(out.tasks)) out.tasks = [];
+  const has = new Set(out.tasks.map(t => t.id));
+  for (const [k, list] of Object.entries(out.goals || {})) for (const g of list || []) if (!has.has(g.id)) {
+    const tg = g.target || 1; out.tasks.push({ id: g.id, t: g.text, d: k, s: '', rep: 'none', al: null, done: tg > 1 ? (g.count || 0) >= tg : !!g.done, target: tg, count: g.count || 0 });
+  }
+  out.goals = {};
+  for (const r of out.rec || []) if (!has.has(r.id)) {
+    const rep = r.rule === 'daily' ? 'daily' : r.rule === 'weekdays' ? 'weekdays' : 'weekly';
+    let d = pd(r.from || ymd(new Date())); if (rep === 'weekly') { const wd = +String(r.rule).slice(1); while (d.getDay() !== wd) d = addDays(d, 1); }
+    const doneOn = {}; for (const [k, m] of Object.entries(out.recDone || {})) if (m?.[r.id]) doneOn[k] = m[r.id];
+    out.tasks.push({ id: r.id, t: r.text, d: ymd(d), s: '', rep, al: null, done: false, doneOn, target: r.target || 1, count: 0, skip: r.skip || [], until: r.until || '' });
+  }
+  out.rec = []; out.recDone = {};
+  for (const n of out.pnotes || []) if (n.rem?.at) {
+    const title = n.t || (n.b || '').split('\n').find(l => l.trim())?.replace(/^\s*- \[[ xX]\] ?/, '') || 'Note';
+    out.tasks.push({ id: 'n' + n.id, t: title, d: n.rem.at.slice(0, 10), s: n.rem.at.slice(11, 16), rep: n.rem.rep || 'none', al: 0, done: false, target: 1, count: 0, note: n.id, fired: n.rem.fired ? n.rem.fired : null });
+    delete n.rem;
+  }
 }
 /* list goals for month / year buckets */
 function listGoals(bucket, k) { return (S[bucket][k] ||= []); }
@@ -258,17 +291,20 @@ function seed() {
   const pool = LANG === 'es'
     ? ['Revisar pull requests', 'Llamar a mamá', 'Planificar las comidas de la semana', 'Pedir cita en el dentista', 'Limpiar el piso', 'Escribir en el diario', 'Contestar correos pendientes', 'Poner lavadoras', 'Preparar la demo del sprint', 'Pagar la factura de la luz', 'Leer 20 páginas', '30 minutos de guitarra', 'Actualizar el CV', 'Pedir zapatillas nuevas de correr']
     : ['Review pull requests', 'Call mum', 'Plan meals for the week', 'Book the dentist', 'Clean the flat', 'Write in my journal', 'Reply to pending emails', 'Do the laundry', 'Prepare sprint demo', 'Pay the electricity bill', 'Read 20 pages', '30 minutes of Spanish guitar', 'Update my CV', 'Order new running shoes'];
-  for (let i = 40; i >= 1; i--) { const k = ymd(addDays(T, -i)); if (R() < .6) { const n = 1 + Math.floor(R() * 3); S.goals[k] = Array.from({ length: n }, () => g(pick(pool), { done: R() < .78 })); } }
-  S.goals[K] = [g(L('Plan my day', 'Planificar el día'), { done: true }), g(L('Deep work sessions', 'Bloques de trabajo profundo'), { target: 2, count: 1 }), g(L('Read 20 pages', 'Leer 20 páginas'), { target: 20, count: 8 }),
-    g(L(`Review ${fd(T, { month: 'long' })} budget`, `Revisar el presupuesto de ${fd(T, { month: 'long' })}`)), g(L('Call mum', 'Llamar a mamá'))];
-  S.goals[ymd(addDays(T, 1))] = [g(L('Send the weekly report to the team', 'Enviar el informe semanal al equipo')), g(L('Gym — push day', 'Gym: día de empuje'))];
-  S.goals[ymd(addDays(T, 3))] = [g(L('Dentist at 17:30', 'Dentista a las 17:30'))];
-  S.goals[ymd(addDays(T, 6))] = [g(L('Dinner with Laura & Pablo', 'Cena con Laura y Pablo'))];
-  S.goals[`${Y}-12-31`] = [g(L('Write my year in review', 'Escribir el resumen de mi año'))];
-  S.goals[`${Y + 1}-01-01`] = [g(L(`Set my ${Y + 1} goals and start the reading list`, `Fijar mis metas de ${Y + 1} y empezar la lista de lectura`))];
-  const from = ymd(addDays(T, -60));
-  S.rec = [{ id: uid(), text: L('Stretch for 10 minutes', 'Estirar 10 minutos'), rule: 'daily', target: 1, from }, { id: uid(), text: L('Inbox zero', 'Bandeja de entrada a cero'), rule: 'weekdays', target: 1, from }];
-  for (let i = 60; i >= 1; i--) { const k = ymd(addDays(T, -i)); S.recDone[k] = {}; S.rec.forEach(r => { if (R() < .72) S.recDone[k][r.id] = 1; }); }
+  const tsk = (t, d, o = {}) => ({ id: uid(), t, d: typeof d === 'number' ? ymd(addDays(T, d)) : d, s: '', rep: 'none', al: null, done: false, target: 1, count: 0, ...o });
+  S.tasks = [];
+  for (let i = 40; i >= 1; i--) if (R() < .6) for (let n = 1 + Math.floor(R() * 3); n > 0; n--) S.tasks.push(tsk(pick(pool), -i, { done: true }));
+  const nowH = new Date().getHours();
+  S.tasks.push(
+    tsk(L('Plan my day', 'Planificar el día'), 0, { done: true }), tsk(L('Deep work sessions', 'Bloques de trabajo profundo'), 0, { target: 2, count: 1 }), tsk(L('Read 20 pages', 'Leer 20 páginas'), 0, { target: 20, count: 8 }),
+    tsk(L(`Review ${fd(T, { month: 'long' })} budget`, `Revisar el presupuesto de ${fd(T, { month: 'long' })}`), 0), tsk(L('Call mum', 'Llamar a mamá'), 0, { s: '19:30', al: 0 }),
+    tsk(L('Send the weekly report to the team', 'Enviar el informe semanal al equipo'), 1, { s: '10:00', al: 0 }), tsk(L('Gym — push day', 'Gym: día de empuje'), 1),
+    tsk(L('Change the car oil', 'Cambiar el aceite del coche'), 3), tsk(L('Order new running shoes', 'Pedir zapatillas de correr nuevas'), -2),
+    tsk(L('Write my year in review', 'Escribir el resumen de mi año'), `${Y}-12-31`), tsk(L(`Start the ${Y + 1} reading list`, `Empezar la lista de lectura de ${Y + 1}`), `${Y + 1}-01-01`),
+  );
+  const from = ymd(addDays(T, -60)), daily = tsk(L('Stretch for 10 minutes', 'Estirar 10 minutos'), from, { rep: 'daily', doneOn: {} }), wkd = tsk(L('Inbox zero', 'Bandeja de entrada a cero'), from, { rep: 'weekdays', doneOn: {} });
+  for (let i = 60; i >= 1; i--) { const k = ymd(addDays(T, -i)); [daily, wkd].forEach(t => { if (taskOn(t, k) && R() < .72) t.doneOn[k] = 1; }); }
+  S.tasks.push(daily, wkd);
   S.monthGoals[ymk(T)] = [{ id: uid(), text: L(`${S.gym.target * 4} gym sessions`, `${S.gym.target * 4} sesiones de gym`), done: false }, { id: uid(), text: L('Spend under €1,800', 'Gastar menos de 1.800 €'), done: false }, { id: uid(), text: L('Finish two books', 'Terminar dos libros'), done: true }];
   S.monthGoals[ymk(addMonths(T, 1))] = [{ id: uid(), text: L('Book flights for the holidays', 'Reservar los vuelos de vacaciones'), done: false }];
   S.yearGoals[Y] = [{ id: uid(), text: L('Read 24 books', 'Leer 24 libros'), done: false }, { id: uid(), text: L('Save €10,000', 'Ahorrar 10.000 €'), done: false }, { id: uid(), text: L('Run a half marathon', 'Correr una media maratón'), done: true }, { id: uid(), text: L('Cook 10 new recipes', 'Cocinar 10 recetas nuevas'), done: true }];
@@ -319,13 +355,10 @@ function seed() {
     nt(L('Gift ideas', 'Ideas de regalos'), L('Mum: the blue scarf from the market\nPablo: climbing chalk bag\nLaura: concert tickets?', 'Mamá: la bufanda azul del mercado\nPablo: bolsa de magnesio para escalar\nLaura: ¿entradas para el concierto?'), '#BF5AF2', false, 72),
     nt('', L('The quiet hours before 9 are the best for deep work. Protect them.', 'Las horas tranquilas antes de las 9 son las mejores para concentrarse. Protégelas.'), '', false, 120),
   ];
-  const at = (d, h, m = 0) => { const x = addDays(T, d); x.setHours(h, m, 0, 0); return localISO(x); };
-  const rn = (t, b, c, when, rp) => ({ id: uid(), t, b, c, pin: false, at: now - 2 * H, created: now - 2 * H, rem: { at: when, rep: rp, fired: null } });
-  S.pnotes.push(
-    rn(L('Pay the electricity bill', 'Pagar la factura de la luz'), L('Account ending 4471 · due this week', 'Cuenta acabada en 4471 · vence esta semana'), '#FF9F0A', at(0, Math.min(23, new Date().getHours() + 2)), 'none'),
-    rn(L('Stand-up meeting', 'Reunión de equipo'), L('- [ ] Demo of the PDF export\n- [ ] Ask about the Safari bug', '- [ ] Demo de la exportación a PDF\n- [ ] Preguntar por el bug de Safari'), '#64D2FF', at(1, 9, 30), 'weekdays'),
-    rn(L('Renew the gym membership', 'Renovar la cuota del gym'), '', '', at(5, 10), 'monthly'),
-  );
+  const bill = { id: uid(), t: L('Pay the electricity bill', 'Pagar la factura de la luz'), b: L('Account ending 4471 · due this week', 'Cuenta acabada en 4471 · vence esta semana'), c: '#FF9F0A', pin: false, at: now - 2 * H, created: now - 2 * H };
+  const standup = { id: uid(), t: L('Stand-up notes', 'Notas de la daily'), b: L('- [ ] Demo of the PDF export\n- [ ] Ask about the Safari bug', '- [ ] Demo de la exportación a PDF\n- [ ] Preguntar por el bug de Safari'), c: '#64D2FF', pin: false, at: now - 3 * H, created: now - 3 * H };
+  S.pnotes.push(bill, standup);
+  S.tasks.push(tsk(bill.t, 0, { s: `${pad(Math.min(23, nowH + 2))}:00`, al: 0, note: bill.id }), tsk(L('Renew the gym membership', 'Renovar la cuota del gym'), 5, { s: '10:00', al: 0, rep: 'monthly' }));
   S.rem = [];
   // meetings and appointments for the day view
   const ev = (days, s, e, t, c, rep = 'none', n = '') => ({ id: uid(), t, d: ymd(addDays(T, days)), s, e, rep, c, n });
@@ -336,7 +369,9 @@ function seed() {
     ev(0, '16:30', '17:15', L('Call with finance', 'Llamada con Finanzas'), '#FF9F0A'),
     ev(1, '11:00', '11:45', L('Dentist', 'Dentista'), '#FF375F', 'none', L('Calle Mayor 12', 'Calle Mayor 12')),
     ev(thu || 7, '15:00', '15:30', L('1:1 with Marta', '1:1 con Marta'), '#30D158', 'weekly'),
+    ev(6, '21:00', '23:00', L('Dinner with Laura & Pablo', 'Cena con Laura y Pablo'), '#BF5AF2', 'none', L('Book a table for 4', 'Reservar mesa para 4')),
   ];
+  S.events.forEach(e => { e.al = 15; });
   // money
   const add = (d, type, cat, amt, note) => { if (ymd(d) <= K) S.tx.push({ id: uid(), date: ymd(d), type, cat, amt: Math.round(amt * 100) / 100, note }); };
   for (let m = -5; m <= 0; m++) {
@@ -358,6 +393,7 @@ function seed() {
     { id: uid(), n: L('Index fund', 'Fondo indexado'), target: 3000, deadline: `${Y}-12`, c: '#30D158', hist: hist(10, 175, 175) },
     { id: uid(), n: L('Trip to Japan', 'Viaje a Japón'), target: 3500, deadline: `${Y + 1}-10`, c: '#FF375F', hist: hist(8, 150) },
     { id: uid(), n: L('New laptop', 'Portátil nuevo'), target: 1800, deadline: `${Y + 1}-03`, c: '#7D7AFF', hist: hist(6, 130, 10) }];
+  { const ef = S.savings[0], id = uid(); S.tx.push({ id, date: tkey(), type: 'sav', cat: 'savings', amt: 200, note: ef.n, goal: ef.id }); ef.hist.push({ d: tkey(), a: 200, tx: id }); }   // one transfer, to show how it works
   // gym
   const X = (en, es) => L(en, es);
   const EX = {
@@ -377,7 +413,7 @@ function seed() {
 }
 function clearSample() {
   snapshot();
-  Object.assign(S, { goals: {}, rec: [], recDone: {}, monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, tickets: [], tx: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], sample: false });
+  Object.assign(S, { goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, tickets: [], tx: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], sample: false });
   S.work.labels = []; S.work.lab = 'all';
   S.focus.done = {}; save(); render(false);
   toast(L('Sample data cleared — it’s all yours now', 'Datos de ejemplo borrados: ahora es todo tuyo'), 'check', { undo: true });

@@ -1228,3 +1228,60 @@ body:has(#bg.cy) .ph h1,body:has(#bg.cy) .ph p,body:has(#bg.cy) .sec-h,body:has(
 .tle.short{flex-direction:row;align-items:center;gap:8px;padding:2px 8px}
 .tle.short small{order:-1;flex:none}
 .tle.short b{min-width:0}
+/* ---------- v7: one agenda — tasks + appointments ---------- */
+.plan .ch{margin-bottom:10px}
+.phero{display:grid;gap:2px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--c) 12%,rgba(255,255,255,.02));box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 26%,transparent)}
+.phero span{font-size:12.5px;font-weight:600;color:color-mix(in srgb,var(--c) 55%,var(--ink2));text-transform:uppercase;letter-spacing:.05em}
+.phero b{font-size:21px;font-weight:650;letter-spacing:-.02em;line-height:1.2}
+.phero small{font-size:13.5px;color:var(--ink2)}
+.phero.now{box-shadow:inset 3px 0 0 #ff453a,inset 0 0 0 1px rgba(255,69,58,.35);background:rgba(255,69,58,.08)}
+.phero.now span{color:#ff8a80}
+.phero.calm{--c:var(--ink4)}
+.pq{position:relative;display:flex;gap:6px;margin:12px 0 4px}
+.pq input{flex:1;min-width:0;height:38px;border-radius:12px;padding:0 12px;border:0;outline:none;background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px var(--stroke);font-size:14.5px;transition:box-shadow .2s}
+.pq input:focus{box-shadow:inset 0 0 0 1.5px rgba(var(--acc-rgb),.7)}
+.pq .btn{height:38px;width:38px}
+.pqp{position:absolute;left:4px;right:0;top:100%;margin-top:4px;font-size:12.5px;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translateY(-3px);transition:opacity .2s,transform .2s;pointer-events:none}
+.pqp.on{opacity:1;transform:none}
+form:has(.pqp.on){margin-bottom:22px}
+.plist{display:grid;gap:0;margin-top:6px}
+.psec{display:flex;align-items:baseline;gap:8px;margin:14px 0 4px;font-size:12.5px;font-weight:650;color:var(--ink2);text-transform:uppercase;letter-spacing:.05em}
+.psec small{font-weight:500;text-transform:none;letter-spacing:0;color:var(--ink3)}
+.psec.od{color:#ff8a80}.psec.od .btn{margin-left:auto;text-transform:none;letter-spacing:0}
+.pr{display:flex;align-items:center;gap:10px;min-height:38px;padding:3px 6px;border-radius:10px;font-size:14.5px;transition:background .2s}
+.pr:hover{background:rgba(255,255,255,.04)}
+.pr .tm{font-variant-numeric:tabular-nums;font-weight:650;color:var(--ink2);min-width:42px;font-size:13.5px}
+.pr .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.pr .mt{display:flex;align-items:center;gap:5px;color:var(--ink3);font-size:12.5px;font-variant-numeric:tabular-nums}
+.pr .ck{width:20px;height:20px;flex:none}
+.pr.ev{cursor:pointer}
+.pr.ev .bar{width:3px;height:20px;border-radius:2px;background:var(--c);flex:none;box-shadow:0 0 8px color-mix(in srgb,var(--c) 60%,transparent)}
+.pr.ev .tt{font-weight:550}
+.pr.past{opacity:.45}
+.pr.dn .tt{color:var(--ink3);text-decoration:line-through}
+.pnow{display:flex;align-items:center;gap:8px;margin:2px 0;pointer-events:none}
+.pnow b{font-size:11px;font-weight:700;color:#fff;background:#ff453a;padding:1px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
+.pnow i{flex:1;height:0;border-top:2px solid #ff453a;box-shadow:0 0 8px rgba(255,69,58,.5)}
+.pempty{font-size:13.5px;color:var(--ink3);padding:6px}
+.mc .gi.tim .tm{color:var(--acc)}
+.dvg .tm,.gl .tm{font-variant-numeric:tabular-nums;font-weight:650;color:var(--ink2);font-size:13px}
+.dvg .tx{cursor:pointer}
+.gl .tx{cursor:pointer}
+.tle.task{background:rgba(var(--acc-rgb),.14);box-shadow:inset 3px 0 0 var(--acc),inset 0 0 0 1px rgba(var(--acc-rgb),.35)}
+.tle.task b{color:color-mix(in srgb,var(--acc) 40%,#fff)}
+.tle.task.dn b{text-decoration:line-through;opacity:.6}
+.itf .mini{display:grid;gap:5px;font-size:12px;font-weight:600;color:var(--ink3);flex:1;min-width:0}
+.itf .mini .in{width:100%}
+.itf .evr{align-items:flex-end}
+.itf .evr .mini:has(input[type=time]){flex:0 0 116px}
+.banner .btn.sure{color:#fff;background:#ff453a}
+.pdi{cursor:pointer}
+@media (max-width:760px){.itf .evr .mini:has(input[type=time]){flex:1 1 100px}.phero b{font-size:19px}}
+/* ---------- v8: moving money into savings ---------- */
+.svav{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:rgba(100,210,255,.08);box-shadow:inset 0 0 0 1px rgba(100,210,255,.25)}
+.svav span{font-size:13px;color:var(--ink2)}
+.svav b{font-size:22px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tx.sav .nm small{color:var(--ink3)}
+.am.sav{font-weight:650}
+.kpi .sub b.sav{color:#64D2FF}
+#svLeft b{color:var(--ink)}#svLeft b.down{color:#ff7a72}

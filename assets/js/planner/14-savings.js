@@ -5,11 +5,11 @@ const avgMonthly = g => { const from = ymd(addMonths(today(), -3)); return sum(g
 P.shead = () => {
   const tot = sum(S.savings, saved), mk = ymk(today()), added = sum(S.savings.flatMap(g => g.hist).filter(h => h.d.startsWith(mk)), h => h.a), n = S.savings.length;
   return `<div class="ph" data-part="shead"><div><h1 data-reveal>${L('Finance', 'Finanzas')}</h1><p>${L(`<b>${money(tot)}</b> saved across ${n} goal${n === 1 ? '' : 's'} · ${money(added)} added this month`, `<b>${money(tot)}</b> ahorrados en ${n} meta${n === 1 ? '' : 's'} · ${money(added)} añadidos este mes`)}</p></div>
-    <div class="acts"><button class="btn pri" data-a="svNew">${ic('plus', 17, '', 2.2)}${L('New goal', 'Nueva meta')}</button></div></div>`;
+    <div class="acts"><button class="btn" data-a="svNew">${ic('plus', 17, '', 2.2)}${L('New goal', 'Nueva meta')}</button><button class="btn pri" data-a="svMove">${ic('coins', 17)}${L('Save money', 'Ahorrar')}</button></div></div>`;
 };
 P.skpi = () => {
-  const tot = sum(S.savings, saved), tgt = sum(S.savings, g => g.target), mk = ymk(today());
-  const added = sum(S.savings.flatMap(g => g.hist).filter(h => h.d.startsWith(mk)), h => h.a), avg = sum(S.savings, avgMonthly), done = S.savings.filter(g => saved(g) >= g.target).length;
+  const tot = sum(S.savings, saved), tgt = sum(S.savings, g => g.target || 0), mk = ymk(today());
+  const added = sum(S.savings.flatMap(g => g.hist).filter(h => h.d.startsWith(mk)), h => h.a), avg = sum(S.savings, avgMonthly), done = S.savings.filter(g => g.target && saved(g) >= g.target).length;
   const mo = Math.ceil(Math.max(0, tgt - tot) / avg);
   const k = [
     ['coins', L('Total saved', 'Total ahorrado'), tot, 'money', tgt ? L(`<b>${Math.round(tot / tgt * 100)}%</b> of all targets`, `<b>${Math.round(tot / tgt * 100)}%</b> de todos los objetivos`) : ''],
@@ -24,17 +24,18 @@ function sgridInner() {
 }
 P.sgrid = () => `<div data-part="sgrid" class="g" style="margin-top:16px">${sgridInner()}</div>`;
 function svCard(g) {
-  const s = saved(g), p = g.target ? Math.min(1, s / g.target) : 0, C = 2 * Math.PI * 42, ml = monthsTo(g.deadline), avg = avgMonthly(g), left = Math.max(0, g.target - s);
+  const s = saved(g), p = g.target ? Math.min(1, s / g.target) : 0, C = 2 * Math.PI * 42, ml = monthsTo(g.deadline), avg = avgMonthly(g), left = Math.max(0, (g.target || 0) - s);
   const by = g.deadline ? fd(g.deadline + '-01', { month: 'short', year: 'numeric' }) : '';
-  const need = s >= g.target ? `<span class="up">${L('Goal reached — well done', 'Meta cumplida: ¡bien hecho!')}</span>`
+  const need = !g.target ? (avg ? L(`No target · ${money(avg)} a month lately`, `Sin objetivo · ${money(avg)} al mes últimamente`) : L('No target — saving freely', 'Sin objetivo: ahorro libre'))
+    : s >= g.target ? `<span class="up">${L('Goal reached — well done', 'Meta cumplida: ¡bien hecho!')}</span>`
     : ml != null ? (ml > 0 ? L(`≈ <b style="color:var(--ink)">${money(left / ml)}</b> a month to reach it by ${by}`, `≈ <b style="color:var(--ink)">${money(left / ml)}</b> al mes para lograrlo en ${by}`) : `<span class="down">${L(`Deadline passed · ${money(left)} to go`, `Plazo vencido · faltan ${money(left)}`)}</span>`)
       : avg ? L(`${money(avg)} a month lately · about ${Math.ceil(left / avg)} months to go`, `${money(avg)} al mes últimamente · faltan unos ${Math.ceil(left / avg)} meses`) : L(`${money(left)} to go`, `Faltan ${money(left)}`);
   let acc = 0; const pts = [...g.hist].sort((a, b) => a.d.localeCompare(b.d)).map(h => acc += h.a);
-  const mx = Math.max(g.target, ...pts, 1), n = pts.length;
+  const mx = Math.max(g.target || 0, ...pts, 1), n = pts.length;
   const sp = n > 1 ? pts.map((v, i) => `${i ? 'L' : 'M'}${(i / (n - 1) * 300).toFixed(1)},${(42 - v / mx * 38).toFixed(1)}`).join('') : '';
   return `<div class="card s6 sv" data-flip="${g.id}">
     <div class="top"><div class="sring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="${g.c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p)}" data-ring="${C * (1 - p)}" style="filter:drop-shadow(0 0 6px ${g.c}88)"/></svg><div class="ctr">${Math.round(p * 100)}%</div></div>
-      <div style="flex:1"><h4>${esc(g.n)}</h4><div class="amt"><b>${money(s)}</b> ${L('of', 'de')} ${money(g.target)}</div><div class="need">${need}</div></div>
+      <div style="flex:1"><h4>${esc(g.n)}</h4><div class="amt"><b>${money(s)}</b>${g.target ? ` ${L('of', 'de')} ${money(g.target)}` : ''}</div><div class="need">${need}</div></div>
       <button class="btn sm ic ghost" data-a="svMenu" data-id="${g.id}" aria-label="${L('Goal options', 'Opciones de la meta')}" style="align-self:flex-start">${ic('more', 18)}</button></div>
     ${sp ? `<svg class="spark" viewBox="0 0 300 44" preserveAspectRatio="none"><path d="${sp}L300,44L0,44Z" fill="${g.c}" opacity=".10"/><path d="${sp}" fill="none" stroke="${g.c}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>` : ''}
     <form class="qa" data-f="svAdd" data-id="${g.id}">${[25, 50, 100].map(v => `<button type="button" class="btn sm" data-a="svQuick" data-id="${g.id}" data-v="${v}">+${money(v)}</button>`).join('')}
@@ -42,21 +43,58 @@ function svCard(g) {
   </div>`;
 }
 const svParts = () => ['shead', 'skpi', 'sgrid', 'shist', 'savesnap'];
-function contribute(id, amt) {
+/* ---------- moving money between what you have and your savings ----------
+   A transfer is a transaction { type: 'sav', cat: 'savings', amt (+ into savings, − back out), goal } plus a matching entry
+   in that goal's history ({ d, a, tx }). It lowers “Available” but isn't spending: budget, categories and pace ignore it. */
+const savP = p => sum(txP(p).filter(t => t.type === 'sav'), t => t.amt);
+const availNow = () => { const p = perOf(); return carryP(p) + incomeP(p) - spentP(p) - savP(p); };
+function moveToSavings(goalId, amt, date = tkey()) {
+  const g = S.savings.find(x => x.id === goalId); if (!g || !amt) return null;
+  const id = uid(), a = Math.round(amt * 100) / 100;
+  S.tx.push({ id, date, type: 'sav', cat: 'savings', amt: a, note: g.n, goal: g.id });
+  g.hist.push({ d: date, a, tx: id }); save(); return g;
+}
+const moneyParts = () => [...svParts(), ...financeParts(), 'fhead', 'fkpi'];
+function contribute(id, amt, snap = true) {
   const g = S.savings.find(x => x.id === id); if (!g || !amt) return;
-  const was = saved(g) >= g.target;
-  g.hist.push({ d: tkey(), a: Math.round(amt * 100) / 100 }); save();
-  flip(document.body, () => refresh(...svParts()));
+  const was = g.target && saved(g) >= g.target;
+  if (snap) snapshot(); moveToSavings(id, amt);
+  flip(document.body, () => refresh(...moneyParts()));
   const c = $(`[data-flip="${id}"] .sring`); pop(c);
   const m = money(Math.abs(amt), 2);
-  if (!was && saved(g) >= g.target) confetti(c), toast(L(`${g.n}: goal reached!`, `${g.n}: ¡meta cumplida!`), 'trophy');
-  else toast(amt > 0 ? L(`Added ${m} to ${g.n}`, `${m} añadidos a ${g.n}`) : L(`Withdrew ${m} from ${g.n}`, `${m} retirados de ${g.n}`), 'coins');
+  if (!was && g.target && saved(g) >= g.target) confetti(c), toast(L(`${g.n}: goal reached!`, `${g.n}: ¡meta cumplida!`), 'trophy');
+  else toast(amt > 0 ? L(`${m} moved to ${g.n} · ${money(availNow())} left available`, `${m} pasados a ${g.n} · te quedan ${money(availNow())} disponibles`) : L(`${m} back from ${g.n} to available`, `${m} de ${g.n} vuelven a disponible`), 'coins', { undo: true });
 }
+/* the "Save money" window: how much, into which goal, and what you'll have left */
+function moveModal(goalId) {
+  const av = availNow(), gs = S.savings, sel = goalId || gs[0]?.id || '__new';
+  const chips = [[money(50), 50], [money(100), 100], [money(200), 200], ...(av > 0 ? [['10 %', Math.round(av * .1)], [L('Everything left', 'Todo lo que sobra'), Math.round(av * 100) / 100]] : [])];
+  modal(L('Save money', 'Pasar a ahorro'), `
+    <div class="svav"><span>${L('Available now', 'Disponible ahora')}</span><b class="${av < 0 ? 'down' : ''}">${money(av, 2)}</b></div>
+    <label class="f">${L('How much', 'Cuánto')} (${esc(S.profile.currency)})<input class="in" name="amt" inputmode="decimal" placeholder="100" required data-inp="svAmt" autocomplete="off"></label>
+    <div class="rqp">${chips.map(([t, v]) => `<button type="button" class="chip" data-a="svChip" data-v="${v}">${t}</button>`).join('')}</div>
+    <label class="f">${L('Into', 'A la meta')}<select class="in" name="goal" data-ch="svGoal">${gs.map(g => `<option value="${g.id}"${g.id === sel ? ' selected' : ''}>${esc(g.n)} · ${money(saved(g))}${g.target ? ' / ' + money(g.target) : ''}</option>`).join('')}<option value="__new"${sel === '__new' ? ' selected' : ''}>+ ${L('New goal…', 'Nueva meta…')}</option></select></label>
+    <label class="f${sel === '__new' ? '' : ' hide'}" id="svNewN">${L('Name of the new goal', 'Nombre de la nueva meta')}<input class="in" name="nn" maxlength="60" placeholder="${L('Savings', 'Ahorro')}"></label>
+    <div class="faint" id="svLeft" style="font-size:13px">${L('It comes out of what you have available and goes into the goal. It doesn’t count as spending.', 'Sale de lo que tienes disponible y entra en la meta. No cuenta como gasto.')}</div>`, {
+    submit: L('Save it', 'Pasar a ahorro'),
+    onSubmit: v => {
+      const a = parseFloat(String(v.amt).replace(',', '.')); if (!(a > 0)) return false;
+      snapshot(); let id = v.goal;
+      if (id === '__new' || !id) { const g = { id: uid(), n: (v.nn || '').trim() || L('Savings', 'Ahorro'), target: 0, deadline: '', c: SWATCH[S.savings.length % SWATCH.length], hist: [] }; S.savings.push(g); id = g.id; }
+      contribute(id, a, false);
+    }
+  });
+  setTimeout(() => $('#modal [name=amt]')?.focus(), 60);
+}
+A.svMove = el => moveModal(el?.dataset?.id);
+A.svChip = el => { const i = $('#modal [name=amt]'); if (!i) return; i.value = el.dataset.v; IN.svAmt(i); $$('#modal .rqp .chip').forEach(c => c.classList.toggle('acc', c === el)); pop(el); };
+IN.svAmt = el => { const a = parseFloat(String(el.value).replace(',', '.')) || 0, left = availNow() - a, t = $('#svLeft'); if (!t) return; t.innerHTML = a > 0 ? L(`You’ll have <b class="${left < 0 ? 'down' : ''}">${money(left, 2)}</b> available afterwards.`, `Te quedarán <b class="${left < 0 ? 'down' : ''}">${money(left, 2)}</b> disponibles.`) : L('It comes out of what you have available and goes into the goal. It doesn’t count as spending.', 'Sale de lo que tienes disponible y entra en la meta. No cuenta como gasto.'); };
+CH.svGoal = el => $('#svNewN')?.classList.toggle('hide', el.value !== '__new');
 A.svQuick = el => contribute(el.dataset.id, +el.dataset.v);
 F.svAdd = (f, d) => { const v = parseFloat(String(d.amt).replace(',', '.')); if (!(v > 0)) { f.amt.focus(); return; } contribute(f.dataset.id, v); };
 A.svWithdraw = el => { const inp = $(`#svIn-${el.dataset.id}`), v = parseFloat(String(inp.value).replace(',', '.')); if (!(v > 0)) { inp.focus(); inp.placeholder = L('Amount first', 'Pon un importe'); return; } contribute(el.dataset.id, -v); };
 A.svNew = () => savingsModal();
-A.svMenu = el => { const g = S.savings.find(x => x.id === el.dataset.id); menu(el, [{ ic: 'edit', t: L('Edit goal', 'Editar meta'), fn: () => savingsModal(g) }, '-', { ic: 'trash', t: L('Delete goal', 'Borrar meta'), fn: () => { snapshot(); S.savings = S.savings.filter(x => x !== g); save(); flip(document.body, () => refresh(...svParts())); toast(L(`${g.n} deleted`, `${g.n} borrada`), 'trash', { undo: true }); } }]); };
+A.svMenu = el => { const g = S.savings.find(x => x.id === el.dataset.id); menu(el, [{ ic: 'coins', t: L('Save money into it', 'Ahorrar en esta meta'), fn: () => moveModal(g.id) }, { ic: 'edit', t: L('Edit goal', 'Editar meta'), fn: () => savingsModal(g) }, '-', { ic: 'trash', t: L('Delete goal', 'Borrar meta'), fn: () => { snapshot(); const back = sum(S.tx.filter(t => t.type === 'sav' && t.goal === g.id), t => t.amt); S.tx = S.tx.filter(t => !(t.type === 'sav' && t.goal === g.id)); S.savings = S.savings.filter(x => x !== g); save(); flip(document.body, () => refresh(...moneyParts())); toast(back ? L(`${g.n} deleted · ${money(back)} back to available`, `${g.n} borrada · ${money(back)} vuelven a disponible`) : L(`${g.n} deleted`, `${g.n} borrada`), 'trash', { undo: true }); } }]); };
 function savingsModal(g) {
   const c0 = g?.c || SWATCH[S.savings.length % SWATCH.length], dl = L('Deadline (optional)', 'Fecha límite (opcional)');
   modal(g ? L('Edit savings goal', 'Editar meta de ahorro') : L('New savings goal', 'Nueva meta de ahorro'), `

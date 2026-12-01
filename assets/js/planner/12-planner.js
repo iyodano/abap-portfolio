@@ -3,15 +3,15 @@ PAGES.planner = {
   t: 'Planner', es: 'Planificador', ic: 'cal',
   render() {
     const v = U.pv || 'month';
-    return `<div class="ph"><div><h1 data-reveal>${L('Planner', 'Planificador')}</h1><p>${L('Plan any day, month or year ahead — goals show up on Today when their day comes.', 'Planifica cualquier día, mes o año: las metas aparecen en Hoy cuando llega su día.')}</p></div>
+    return `<div class="ph"><div><h1 data-reveal>${L('Planner', 'Planificador')}</h1><p>${L('Tasks and appointments by day — tap a day to see it hour by hour. Goals are for the month and the year.', 'Tareas y citas por día: pulsa un día para verlo por horas. Las metas son para el mes y el año.')}</p></div>
       <div class="acts"><div class="seg" id="segPv"><button class="${v === 'month' ? 'on' : ''}" data-a="pView" data-v="month">${L('Month', 'Mes')}</button><button class="${v === 'year' ? 'on' : ''}" data-a="pView" data-v="year">${L('Year', 'Año')}</button></div>
-      <button class="btn pri" data-a="newGoal">${ic('plus', 17, '', 2.2)}${L('New goal', 'Nueva meta')}</button></div></div>
+      ${typeof notifChip === 'function' ? notifChip() : ''}<button class="btn pri" data-a="evAdd" title="${L('Opens as an appointment — switch to Task at the top if you need one', 'Se abre como cita; arriba puedes cambiar a Tarea')}">${ic('plus', 17, '', 2.2)}${L('New appointment', 'Nueva cita')}</button></div></div>
       <div id="pbody" class="g">${v === 'month'
         ? `${P.mgrid()}<div class="s4" style="display:grid;gap:16px;align-content:start">${P.pday()}${P.mgoals()}</div>`
         : `${P.year()}<div class="s4" style="display:grid;gap:16px;align-content:start">${P.ygoals()}${P.yglance()}</div>`}</div>`;
   },
 };
-A.newGoal = () => goalModal();
+A.newGoal = el => goalModal(el?.dataset?.scope ? { scope: el.dataset.scope } : {});
 A.pView = el => { U.pv = el.dataset.v; A.segPick(el); setTimeout(() => { render(false); enter($('#pbody')); }, 140); };
 
 P.mgrid = () => {
@@ -22,17 +22,18 @@ P.mgrid = () => {
       <span class="r"><button class="btn sm ic ghost" data-a="mNav" data-d="-1" aria-label="${L('Previous month', 'Mes anterior')}">${ic('cl', 16)}</button><button class="btn sm ghost" data-a="calToday">${L('Today', 'Hoy')}</button><button class="btn sm ic ghost" data-a="mNav" data-d="1" aria-label="${L('Next month', 'Mes siguiente')}">${ic('cr', 16)}</button></span></div>
     <div class="mgrid">${wdNames().map(w => `<div class="wd">${w}</div>`).join('')}
     ${cells.map(d => {
-      const k = ymd(d), gs = oneOffs(k), dues = S.tickets.filter(t => t.due === k && t.status !== 'done'), wo = woOn(k).length, rec = S.rec.filter(r => recOn(r, d)).length;
-      const timed = [...evOn(k).map(e => ({ s: e.s, h: `<div class="gi ev" style="--c:${e.c || EVCOLS[0]}"${e.rep && e.rep !== 'none' ? '' : ` data-drag="e|${k}|${e.id}"`} title="${esc(e.s + '–' + e.e + ' · ' + e.t)}"><span class="tm">${e.s}</span>${esc(e.t)}</div>` })),
-        ...remsOn(k).map(n => ({ s: n.rem.at.slice(11, 16), h: `<div class="gi rem"${n.rem.at.slice(0, 10) === k ? ` data-drag="n|${k}|${n.id}"` : ''} title="${esc(n.rem.at.slice(11, 16) + ' · ' + ntitle(n))}">${ic('bell', 11)}<span class="tm">${n.rem.at.slice(11, 16)}</span>${esc(ntitle(n))}</div>` }))].sort((a, b) => a.s.localeCompare(b.s)).map(x => x.h);
-      const gdone = g => g.target > 1 ? g.count >= g.target : g.done, gi = g => `<div class="gi${gdone(g) ? ' dn2' : ''}" data-drag="g|${k}|${g.id}">${esc(g.text)}</div>`;
-      const items = [...gs.filter(g => !gdone(g)).map(gi), ...timed, ...gs.filter(gdone).map(gi), ...dues.map(t => `<div class="gi due" data-drag="t|${k}|${t.id}">${esc(tcode(t))} · ${esc(t.title)}</div>`)];
+      const k = ymd(d), ts = tasksOn(k), dues = S.tickets.filter(t => t.due === k && t.status !== 'done'), wo = woOn(k).length;
+      const flood = t => t.rec === 'daily' || t.rec === 'weekdays', rec = ts.filter(flood).length, shown = ts.filter(t => !flood(t));
+      const gi = t => `<div class="gi${t.done ? ' dn2' : ''}${t.s ? ' tim' : ''}"${t.rec ? '' : ` data-drag="k|${k}|${t.id}"`} title="${esc((t.s ? t.s + ' · ' : '') + t.text)}">${t.s ? `<span class="tm">${t.s}</span>` : ''}${esc(t.text)}</div>`;
+      const timed = [...evOn(k).map(e => ({ s: e.s, h: `<div class="gi ev" style="--c:${e.c || EVCOLS[0]}"${isRep(e) ? '' : ` data-drag="e|${k}|${e.id}"`} title="${esc(e.s + '–' + e.e + ' · ' + e.t)}"><span class="tm">${e.s}</span>${esc(e.t)}</div>` })),
+        ...shown.filter(t => t.s && !t.done).map(t => ({ s: t.s, h: gi(t) }))].sort((a, b) => a.s.localeCompare(b.s)).map(x => x.h);
+      const items = [...shown.filter(t => !t.s && !t.done).map(gi), ...timed, ...shown.filter(t => t.done).map(gi), ...dues.map(t => `<div class="gi due" data-drag="t|${k}|${t.id}">${esc(tcode(t))} · ${esc(t.title)}</div>`)];
       return `<div class="mc${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" data-a="mcOpen" data-k="${k}" data-list="${k}" data-group="days" role="button" tabindex="0" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}">
         <div class="dn"><b>${d.getDate()}</b>${S.notes[k] ? ic('note', 13) : ''}</div>
         ${items.slice(0, 5).join('')}${items.length > 5 ? `<div class="more">+${items.length - 5} ${L('more', 'más')}</div>` : ''}
-        <div class="ics">${wo ? ic('gym', 14, 'gy', 2.2) : ''}${rec ? `<span title="${L(`${rec} repeating`, `${rec} repetida${rec === 1 ? '' : 's'}`)}">${ic('repeat', 14)}</span>` : ''}</div></div>`;
+        <div class="ics">${wo ? ic('gym', 14, 'gy', 2.2) : ''}${rec ? `<span title="${L(`${rec} repeating task${rec === 1 ? '' : 's'}`, `${rec} tarea${rec === 1 ? '' : 's'} que se repite${rec === 1 ? '' : 'n'}`)}">${ic('repeat', 14)}</span>` : ''}</div></div>`;
     }).join('')}</div>
-    <div class="faint mhint">${L('Tap a day to see it hour by hour · drag goals, events and reminders to another day', 'Pulsa un día para verlo por horas · arrastra metas, eventos y avisos a otro día')}</div></div>`;
+    <div class="faint mhint">${L('Tap a day to see it hour by hour · drag tasks and appointments to another day', 'Pulsa un día para verlo por horas · arrastra tareas y citas a otro día')}</div></div>`;
 };
 A.mcOpen = el => { A.pickDay(el); openDay(el.dataset.k); };
 A.mNav = el => { const d = pd((U.calM || ymk(today())) + '-01'); U.calM = ymk(addMonths(d, +el.dataset.d)); refresh('mgrid', 'mgoals'); slideIn($('.mgrid'), +el.dataset.d); };
@@ -40,7 +41,7 @@ P.pday = () => {
   const key = U.sel || tkey(), d = pd(key), hab = S.habits.filter(h => S.habitLog[key]?.[h.id]).length, wo = woOn(key), sp = sum(S.tx.filter(t => t.date === key && t.type === 'exp'), t => t.amt);
   return `<div class="card" data-part="pday">
     <div class="ch"><h3 style="font-size:17px;color:var(--ink);font-weight:650">${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><span class="r"><span class="chip ${key === tkey() ? 'acc' : ''}">${esc(relDay(key))}</span><button class="btn sm" data-a="dayOpen" data-k="${key}" title="${L('See this day hour by hour', 'Ver este día por horas')}">${ic('clock', 14)}${L('Hours', 'Horario')}</button></span></div>
-    ${(() => { const ev = evOn(key), rm = remsOn(key); return ev.length || rm.length ? `<div class="pdt">${[...ev.map(e => ({ s: e.s, h: `<div class="pdi" style="--c:${e.c || EVCOLS[0]}"><span class="tm">${e.s}</span><i></i>${esc(e.t)}</div>` })), ...rm.map(n => ({ s: n.rem.at.slice(11, 16), h: `<div class="pdi" style="--c:#FFD60A"><span class="tm">${n.rem.at.slice(11, 16)}</span>${ic('bell', 12)}${esc(ntitle(n))}</div>` }))].sort((a, b) => a.s.localeCompare(b.s)).map(x => x.h).join('')}</div>` : ''; })()}
+    ${(() => { const ev = evOn(key); return ev.length ? `<div class="pdt">${ev.map(e => `<div class="pdi" style="--c:${e.c || EVCOLS[0]}" data-a="openEvEl" data-id="${e.id}" data-k="${key}" role="button" tabindex="0"><span class="tm">${e.s}</span><i></i>${esc(e.t)}<span class="faint" style="margin-left:auto;font-size:12px">${durName(toMin(e.e) - toMin(e.s))}</span></div>`).join('')}</div>` : ''; })()}
     ${goalList(key)}${goalAdd(key, 'planner')}${goalProgress(key)}
     <div class="fld" style="margin-top:16px"><span>${L('Notes', 'Notas')}</span><textarea class="in" id="dayNote" rows="3" data-inp="note" data-k="${key}" placeholder="${L('Anything to remember about this day…', 'Algo que recordar de este día…')}">${esc(S.notes[key] || '')}</textarea></div>
     ${key <= tkey() ? `<div class="row wrap" style="margin-top:12px;gap:6px"><span class="chip">${ic('flame', 12)}${hab}/${S.habits.length} ${L('habits', 'hábitos')}</span>${wo.length ? `<span class="chip acc">${ic('gym', 12)}${esc(wt(wo[0].type))} · ${wo[0].min} min</span>` : ''}${sp ? `<span class="chip">${ic('wallet', 12)}${L(`${money(sp, 2)} spent`, `${money(sp, 2)} gastados`)}</span>` : ''}</div>` : ''}
@@ -90,11 +91,11 @@ P.year = () => {
       return `<div class="ym"><h4>${cap(fd(new Date(y, mi, 1), { month: 'long' }))}<span>${avg}</span></h4><div class="yg">
         ${Array.from({ length: off }, () => '<i class="yc blank"></i>').join('')}
         ${Array.from({ length: n }, (_, i) => {
-          const d = new Date(y, mi, i + 1), k = ymd(d), s = dayScore(k), pos = off + i, plan = k > T && oneOffs(k).length;
+          const d = new Date(y, mi, i + 1), k = ymd(d), s = dayScore(k), pos = off + i, plan = k > T && (oneOffs(k).length || evOn(k).some(e => !isRep(e)));
           return `<button class="yc${k === T ? ' today' : ''}${plan ? ' plan' : ''}" data-a="yPick" data-k="${k}" data-cell="${Math.floor(mi / 4) * 6 + Math.floor(pos / 7)},${(mi % 4) * 7 + pos % 7}" style="${s != null ? `background:rgba(var(--acc-rgb),${(.14 + s * .78).toFixed(2)})` : ''}" title="${cap(fd(d, { weekday: 'short', day: 'numeric', month: 'short' }))}${s != null ? ` · ${Math.round(s * 100)}%` : plan ? L(' · planned', ' · planificado') : ''}" aria-label="${fd(d, { day: 'numeric', month: 'long' })}"></button>`;
         }).join('')}</div></div>`;
     }).join('')}</div>
-    <div class="faint" style="font-size:13px;margin-top:16px">${L('Each square blends that day’s goals and habits. Dots mark days you’ve already planned. Tap a day to open it.', 'Cada cuadro mezcla las metas y los hábitos de ese día. Los puntos marcan los días que ya has planificado. Toca un día para abrirlo.')}</div>
+    <div class="faint" style="font-size:13px;margin-top:16px">${L('Each square blends that day’s tasks and habits. Dots mark days that already have something planned. Tap a day to open it.', 'Cada cuadro mezcla las tareas y los hábitos de ese día. Los puntos marcan los días que ya tienen algo planificado. Toca un día para abrirlo.')}</div>
   </div>`;
 };
 A.yNav = el => { const d = +el.dataset.d; U.year = d ? (U.year || today().getFullYear()) + d : today().getFullYear(); refresh('year', 'ygoals', 'yglance'); enter($('[data-part="year"]').parentElement); };
@@ -102,13 +103,13 @@ A.yPick = el => { U.sel = el.dataset.k; U.calM = el.dataset.k.slice(0, 7); U.pv 
 P.yglance = () => {
   const y = U.year || today().getFullYear(), ys = String(y), T = today();
   const left = y === T.getFullYear() ? diy(y) - doy(T) : y > T.getFullYear() ? diy(y) : 0;
-  const keys = Object.keys(S.goals).filter(k => k.startsWith(ys)), all = keys.flatMap(k => S.goals[k]);
-  const gd = all.filter(g => g.target > 1 ? g.count >= g.target : g.done).length;
+  const one = S.tasks.filter(t => !isRep(t) && t.d.startsWith(ys)), all = one.length + sum(S.tasks.filter(isRep), t => Object.keys(t.doneOn || {}).filter(k => k.startsWith(ys)).length);
+  const gd = one.filter(t => taskAt(t, t.d).done).length + sum(S.tasks.filter(isRep), t => Object.entries(t.doneOn || {}).filter(([k, c]) => k.startsWith(ys) && c >= (t.target || 1)).length);
   const wos = S.workouts.filter(w => w.date.startsWith(ys)).length;
   const sv = sum(S.savings.flatMap(g => g.hist).filter(h => h.d.startsWith(ys)), h => h.a);
   const sp = sum(S.tx.filter(t => t.date.startsWith(ys) && t.type === 'exp'), t => t.amt);
   const tk = S.tickets.filter(t => t.status === 'done' && t.doneAt && new Date(t.doneAt).getFullYear() === y).length;
-  const rows = [['clock', L('Days left', 'Días que quedan'), left, 'int'], ['target', L('Day goals done', 'Metas diarias hechas'), gd, 'int', L(`of ${all.length}`, `de ${all.length}`)], ['gym', L('Workouts', 'Entrenos'), wos, 'int'], ['coins', L('Saved', 'Ahorrado'), sv, 'money'], ['wallet', L('Spent', 'Gastado'), sp, 'money'], ['check', L('Tickets closed', 'Tickets cerrados'), tk, 'int']];
+  const rows = [['clock', L('Days left', 'Días que quedan'), left, 'int'], ['check', L('Tasks done', 'Tareas hechas'), gd, 'int', L(`of ${all}`, `de ${all}`)], ['gym', L('Workouts', 'Entrenos'), wos, 'int'], ['coins', L('Saved', 'Ahorrado'), sv, 'money'], ['wallet', L('Spent', 'Gastado'), sp, 'money'], ['check', L('Tickets closed', 'Tickets cerrados'), tk, 'int']];
   return `<div class="card" data-part="yglance"><div class="ch"><h3>${ic('spark', 17)}${L(`${y} at a glance`, `${y} de un vistazo`)}</h3></div>
     <div class="prs">${rows.map(([i, l, v, f, s]) => `<div><span class="row" style="gap:10px;color:var(--ink2)">${ic(i, 16)}${l}</span><span><b data-count="${v}" data-fmt="${f}">${FMT[f](v)}</b>${s ? `<small>${s}</small>` : ''}</span></div>`).join('')}</div></div>`;
 };

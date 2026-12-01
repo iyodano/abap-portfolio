@@ -254,7 +254,9 @@ function palDraw(q, keep) {
   const ql = q.trim().toLowerCase();
   const base = [
     ...[...NAV, 'settings'].map(k => ({ g: L('Go to', 'Ir a'), ic: PAGES[k].ic, t: pt(k), fn: () => go(k) })),
-    ...[['target', L('Add a goal', 'Añadir una meta'), () => goalModal()],
+    ...[['check', L('Add a task or appointment', 'Añadir una tarea o cita'), () => itemModal()],
+      ['cal', L('Open today hour by hour', 'Ver hoy por horas'), () => go('planner').then(() => openDay(tkey()))],
+      ['flag', L('New goal for the month or year', 'Nueva meta del mes o del año'), () => goalModal()],
       ['ticket', L('New ticket', 'Nuevo ticket'), () => { go('work').then(() => openTicket(null)); }],
       ['wallet', L('Log an expense', 'Apuntar un gasto'), () => txModal('exp')],
       ['trend', L('Log income', 'Apuntar un ingreso'), () => txModal('inc')],
@@ -274,7 +276,10 @@ function palDraw(q, keep) {
 }
 A.palette = palette;
 A.newMenu = el => menu(el, [
-  { ic: 'target', t: L('Goal', 'Meta'), fn: () => goalModal() },
+  { ic: 'check', t: L('Task', 'Tarea'), fn: () => itemModal({ k: 'task' }) },
+  { ic: 'cal', t: L('Appointment', 'Cita'), fn: () => itemModal(evDefaults()) },
+  { ic: 'flag', t: L('Goal (month or year)', 'Meta (del mes o del año)'), fn: () => goalModal() },
+  '-',
   { ic: 'ticket', t: L('Work ticket', 'Ticket de trabajo'), fn: () => go('work').then(() => openTicket(null)) },
   '-',
   { ic: 'wallet', t: L('Expense', 'Gasto'), fn: () => txModal('exp') },
@@ -282,7 +287,6 @@ A.newMenu = el => menu(el, [
   { ic: 'coins', t: L('Savings goal', 'Meta de ahorro'), fn: () => savingsModal() },
   '-',
   { ic: 'note', t: L('Note', 'Nota'), fn: () => A.pnNew() },
-  { ic: 'bell', t: L('Note with a reminder', 'Nota con aviso'), fn: () => A.pnNew(true) },
   '-',
   { ic: 'gym', t: L('Workout', 'Entreno'), fn: () => workoutModal() },
   { ic: 'scale', t: L('Bodyweight', 'Peso corporal'), fn: () => weightModal() },
