@@ -23,7 +23,7 @@ P.mgrid = () => {
     <div class="mgrid">${wdNames().map(w => `<div class="wd">${w}</div>`).join('')}
     ${cells.map(d => {
       const k = ymd(d), ts = tasksOn(k), dues = S.tickets.filter(t => t.due === k && t.status !== 'done'), gy = gymOn(k);
-      const gg = gy ? `<div class="gi gym${gy.done ? ' dn2' : ''}${gy.s ? ' tim' : ''}" style="--c:${gy.c}" title="${esc((gy.s ? gy.s + ' · ' : '') + gy.text)}">${gy.s ? `<span class="tm">${gy.s}</span>` : ''}${ic('gym', 11)}${esc(wt(gy.type))}</div>` : '';
+      const gg = gy ? `<div class="gi gym${gy.done ? ' dn2' : ''}${gy.s ? ' tim' : ''}" style="--c:${gy.c}"${!gy.done && k >= T ? ` data-drag="g|${k}|gym"` : ''} title="${esc((gy.s ? gy.s + ' · ' : '') + gy.text)}">${gy.s ? `<span class="tm">${gy.s}</span>` : ''}${ic('gym', 11)}${esc(wt(gy.type))}</div>` : '';
       const flood = t => t.rec === 'daily' || t.rec === 'weekdays', rec = ts.filter(flood).length, shown = ts.filter(t => !flood(t));
       const gi = t => `<div class="gi${t.done ? ' dn2' : ''}${t.s ? ' tim' : ''}"${t.rec ? '' : ` data-drag="k|${k}|${t.id}"`} title="${esc((t.s ? t.s + ' · ' : '') + t.text)}">${t.s ? `<span class="tm">${t.s}</span>` : ''}${esc(t.text)}</div>`;
       const timed = [...evOn(k).map(e => ({ s: e.s, h: `<div class="gi ev" style="--c:${e.c || EVCOLS[0]}"${isRep(e) ? '' : ` data-drag="e|${k}|${e.id}"`} title="${esc(e.s + '–' + e.e + ' · ' + e.t)}"><span class="tm">${e.s}</span>${esc(e.t)}</div>` })),
@@ -31,7 +31,7 @@ P.mgrid = () => {
       const items = [...(gy && !gy.s && !gy.done ? [gg] : []), ...shown.filter(t => !t.s && !t.done).map(gi), ...timed, ...(gy?.done ? [gg] : []), ...shown.filter(t => t.done).map(gi), ...dues.map(t => `<div class="gi due" data-drag="t|${k}|${t.id}">${esc(tcode(t))} · ${esc(t.title)}</div>`)];
       return `<div class="mc${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" data-a="mcOpen" data-k="${k}" data-list="${k}" data-group="days" role="button" tabindex="0" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}">
         <div class="dn"><b>${d.getDate()}</b>${S.notes[k] ? ic('note', 13) : ''}</div>
-        ${items.slice(0, 5).join('')}${items.length > 5 ? `<div class="more">+${items.length - 5} ${L('more', 'más')}</div>` : ''}
+        ${(gg && items.indexOf(gg) > 4 ? [...items.slice(0, 4), gg] : items.slice(0, 5)).join('')}${items.length > 5 ? `<div class="more">+${items.length - 5} ${L('more', 'más')}</div>` : ''}
         <div class="ics">${rec ? `<span title="${L(`${rec} repeating task${rec === 1 ? '' : 's'}`, `${rec} tarea${rec === 1 ? '' : 's'} que se repite${rec === 1 ? '' : 'n'}`)}">${ic('repeat', 14)}</span>` : ''}</div></div>`;
     }).join('')}</div>
     <div class="faint mhint">${L('Tap a day to see it hour by hour · drag tasks and appointments to another day', 'Pulsa un día para verlo por horas · arrastra tareas y citas a otro día')}</div></div>`;

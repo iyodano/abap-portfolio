@@ -79,7 +79,7 @@ const DEF = () => ({
   work: { view: 'queue', sort: 'priority', type: 'all', lab: 'all', labels: [], showAllDone: false, daily: 3 },
   tx: [], budget: 1800, fin: { mode: 'month', day: 27, carry: true, hint: true },
   savings: [],
-  workouts: [], gym: { target: 4, types: null, from: null, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' }, times: {}, at: {}, off: {}, al: 15, fired: '' }, weight: [],
+  workouts: [], gym: { target: 4, types: null, from: null, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' }, times: {}, at: {}, day: {}, al: 15, fired: '', agenda: true }, weight: [],
   quotes: { custom: [], fav: [] },
   water: {}, waterTarget: 8,
   focus: { done: {}, len: { pomodoro: 25, short: 5, long: 15 }, cur: null },
@@ -94,7 +94,8 @@ function migrate(o) {
   if (!Array.isArray(out.work.labels)) out.work.labels = [];
   if (!Array.isArray(out.gym.types) || !out.gym.types.length) out.gym.types = GYM_DEF();
   out.gym.plan = Object.assign(DEF().gym.plan, o.gym?.plan || {});    // older saves may have only some days planned
-  { const old = ymd(addDays(today(), -60)); for (const m of ['at', 'off']) { out.gym[m] = out.gym[m] || {}; for (const k of Object.keys(out.gym[m])) if (k < old) delete out.gym[m][k]; } out.gym.times = out.gym.times || {}; }
+  { const old = ymd(addDays(today(), -60)); out.gym.day = out.gym.day || {}; for (const k of Object.keys(out.gym.off || {})) out.gym.day[k] = 'Rest'; delete out.gym.off;
+    for (const m of ['at', 'day']) { out.gym[m] = out.gym[m] || {}; for (const k of Object.keys(out.gym[m])) if (k < old) delete out.gym[m][k]; } out.gym.times = out.gym.times || {}; }
   if (!Array.isArray(out.pnotes)) out.pnotes = [];
   if (!Array.isArray(out.events)) out.events = [];
   out.fin = Object.assign(DEF().fin, o.fin || {});
@@ -275,9 +276,11 @@ const saved = g => sum(g.hist, h => h.a);
 const woOn = key => S.workouts.filter(w => w.date === key);
 /* the gym as part of your days: a session on the training days of the weekly plan (from today on, unless you skip that day),
    at the weekly time or a time moved for that day only, and any day with a workout logged. It counts like a task. */
-function gymOn(k) {
-  const wd = pd(k).getDay(), w = woOn(k), ty = S.gym.plan?.[wd], plan = ty && ty !== 'Rest';
-  if (!w.length && (!plan || k < tkey() || S.gym.off?.[k])) return null;
+const gymTypeOn = k => S.gym.day?.[k] ?? S.gym.plan?.[pd(k).getDay()];       // what's planned that day: the weekly plan, or a change for that day only
+function gymOn(k, all) {
+  if (S.gym.agenda === false && !all) return null;                             // some people keep the gym out of their agenda
+  const wd = pd(k).getDay(), w = woOn(k), ty = gymTypeOn(k), plan = ty && ty !== 'Rest';
+  if (!w.length && (!plan || k < tkey())) return null;
   const type = w[0]?.type || ty, s = S.gym.at?.[k] ?? S.gym.times?.[wd] ?? '';
   const last = w.length ? null : S.workouts.reduce((a, x) => x.type === type && (!a || x.date > a.date) ? x : a, null);
   return { k, type, s, done: w.length > 0, w, dur: w[0]?.min || (last ? Math.max(15, Math.round(last.min / 15) * 15) : type === 'Cardio' ? 45 : 60), text: `Gym · ${wt(type)}`, c: wcol(type) };

@@ -2,12 +2,12 @@
 PAGES.gym = {
   t: 'Gym', es: 'Gym', ic: 'gym',
   render() {
-    return `${P.ghead()}<div class="g">${P.gkpi()}${P.heat()}${P.plan()}${P.wlist()}<div class="s5" style="display:grid;gap:16px;align-content:start">${P.bw()}${P.prs()}</div></div>`;
+    return `${P.ghead()}<div class="g">${P.gkpi()}${P.gweek()}${P.heat()}${P.plan()}${P.wlist()}<div class="s5" style="display:grid;gap:16px;align-content:start">${P.bw()}${P.prs()}</div></div>`;
   },
   mount() { heatToday(); },
 };
 P.ghead = () => {
-  const n = weekWorkouts().filter(Boolean).length, plan = S.gym.plan[today().getDay()], st = weekStreak(), g = gymOn(tkey()), at = g?.s && !g.done ? L(` at ${g.s}`, ` a las ${g.s}`) : '';
+  const n = weekWorkouts().filter(Boolean).length, plan = gymTypeOn(tkey()) || 'Rest', st = weekStreak(), g = gymOn(tkey(), true), at = g?.s && !g.done ? L(` at ${g.s}`, ` a las ${g.s}`) : '';
   return `<div class="ph" data-part="ghead"><div><h1 data-reveal>Gym</h1><p>${L(`<b>${n} of ${S.gym.target}</b> sessions this week · ${st}-week streak · today is ${esc(plan.toLowerCase())}${plan === 'Rest' ? '' : ' day'}${at}`, `<b>${n} de ${S.gym.target}</b> sesiones esta semana · racha de ${st} semana${st === 1 ? '' : 's'} · hoy toca ${esc(wt(plan).toLowerCase())}${at}`)}</p></div>
     <div class="acts"><button class="btn" data-a="bwAdd">${ic('scale', 17)}${L('Bodyweight', 'Peso')}</button><button class="btn pri" data-a="logWorkout">${ic('plus', 17, '', 2.2)}${L('Log workout', 'Apuntar entreno')}</button></div></div>`;
 };
@@ -35,7 +35,7 @@ function heatCols(first, s0, c0, c1, st) {
     for (let r = 0; r < 7; r++) {
       const d = wk[r], k = ymd(d), n = d.getDate();
       if (k < s0) { cells.push('<i class="b"></i>'); continue; }
-      const w = woOn(k), fut = k > T, plan = S.gym.plan[d.getDay()];
+      const w = woOn(k), fut = k > T, plan = gymTypeOn(k);
       const cls = [fut ? 'f' : 'p', k === T ? 't' : '', k === s0 ? 's' : '', n === 1 ? 'm1' : '', w.length ? 'w' : ''].filter(Boolean).join(' ');
       const bg = w.length ? (w.length > 1 ? `background:linear-gradient(135deg,${wcol(w[0].type)} 50%,${wcol(w[1].type)} 50%)` : `background:${wcol(w[0].type)}`) : '';
       const dot = fut && k <= soon && plan && plan !== 'Rest' ? `--pc:${wcol(plan)}` : '';
@@ -108,8 +108,64 @@ CH.gTime = el => {
 };
 /* ---------- the gym in your days: agenda, planner and the day view ---------- */
 function gymRefresh() { agendaRefresh(); if (cur === 'gym') refresh(...gymParts(), 'plan'); }
+/* ---------- changing one particular day: another type, a rest day, or moving the session to another day ---------- */
+function gymTidy(k) { const wd = pd(k).getDay(); if (S.gym.day[k] === S.gym.plan[wd]) delete S.gym.day[k]; if (S.gym.at[k] != null && S.gym.at[k] === (S.gym.times[wd] || '')) delete S.gym.at[k]; }
+function gymDaySet(k, type) {
+  snapshot(); const was = gymTypeOn(k); S.gym.day[k] = type; gymTidy(k); S.gym.fired = ''; save(); gymRefresh();
+  toast(type === 'Rest' ? L(`${cap(relDay(k))}: rest day`, `${cap(relDay(k))}: descanso`) : L(`${cap(relDay(k))}: ${wt(type).toLowerCase()} (this day only)`, `${cap(relDay(k))}: ${wt(type).toLowerCase()} (solo ese día)`), 'gym', { undo: was !== type });
+}
+function gymMove(from, to) {
+  if (!to || from === to) return false;
+  const g = gymOn(from, true);
+  if (!g || g.done) { toast(L('That workout is already logged', 'Ese entreno ya está apuntado'), 'info'); return false; }
+  if (to < tkey()) { toast(L('Move it to today or a day ahead', 'Muévelo a hoy o a un día que venga'), 'info'); return false; }
+  if (woOn(to).length) { toast(L('That day already has a workout logged', 'Ese día ya tiene un entreno apuntado'), 'info'); return false; }
+  snapshot();
+  const prev = gymOn(to, true);
+  S.gym.day[from] = 'Rest'; S.gym.day[to] = g.type; delete S.gym.at[from];
+  if (g.s) S.gym.at[to] = g.s; else S.gym.at[to] = '';
+  gymTidy(from); gymTidy(to); S.gym.fired = ''; save(); gymRefresh();
+  const td = relDay(to).toLowerCase();
+  toast(L(`${wt(g.type)} moved to ${td}${prev ? ` (instead of ${wt(prev.type).toLowerCase()})` : ''} · ${relDay(from).toLowerCase()} is a rest day`, `${wt(g.type)} pasa a ${/^\d/.test(td) ? 'el ' : ''}${td}${prev ? ` (en lugar de ${wt(prev.type).toLowerCase()})` : ''} · ${relDay(from).toLowerCase()} descansas`), 'gym', { undo: true });
+  return true;
+}
+function gymMoveModal(k) {
+  const g = gymOn(k, true); if (!g) return;
+  modal(L('Move the session', 'Mover la sesión'), `
+    <p class="muted" style="margin:0 0 12px">${L(`${esc(g.text)} on ${relDay(k).toLowerCase()} → which day? That day becomes a rest day; your weekly plan doesn't change.`, `${esc(g.text)} del ${relDay(k).toLowerCase()} → ¿a qué día? Ese día pasa a ser de descanso; tu plan semanal no cambia.`)}</p>
+    <label class="f">${L('New day', 'Nuevo día')}<input class="in" type="date" name="to" value="${ymd(addDays(pd(k), 1))}" min="${tkey()}" data-pk-dots></label>`, {
+    submit: L('Move', 'Mover'), onSubmit: v => { if (!v.to || v.to === k) return false; gymMove(k, v.to); }
+  });
+}
+DROP.gymdays = (id, to) => { const [, from] = id.split('|'); if (!gymMove(from, to)) refresh('gweek'); };
+/* ---------- the next two weeks, where each day can be changed or the session dragged to another day ---------- */
+P.gweek = () => {
+  const ws = weekStartOf(today()), T = tkey(), on = S.gym.agenda !== false;
+  const cells = Array.from({ length: 14 }, (_, i) => {
+    const d = addDays(ws, i), k = ymd(d), g = gymOn(k, true), fut = k >= T, ch = S.gym.day[k] != null || S.gym.at[k] != null;
+    const pill = g ? `<div class="gwp${g.done ? ' dn' : ''}" style="--c:${g.c}"${fut && !g.done ? ` data-drag="g|${k}|gym"` : ''} title="${esc(g.text + (g.s ? ' · ' + g.s : ''))}">${ic(g.done ? 'check' : 'gym', 12)}<b>${esc(wt(g.type))}</b>${g.s ? `<small>${g.s}</small>` : ''}</div>`
+      : `<div class="gwr">${k < T ? '' : `${ic('moon', 12)}<span>${L('Rest', 'Descanso')}</span>`}</div>`;
+    return `<div class="gwd${k === T ? ' t' : ''}${fut ? '' : ' past'}${ch ? ' ch' : ''}"${fut ? ` data-list="${k}" data-group="gymdays" data-a="gwDay" data-k="${k}" role="button" tabindex="0"` : ''} aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}">
+      <span class="gwh">${cap(fd(d, { weekday: 'short' }).replace('.', ''))} <em>${d.getDate()}</em>${ch ? `<i class="gwc" title="${L('Changed for this day only', 'Cambiado solo este día')}"></i>` : ''}</span>${pill}</div>`;
+  });
+  return `<div class="card s12" data-part="gweek"><div class="ch"><h3>${ic('cal', 17)}${L('This week and next', 'Esta semana y la siguiente')}</h3><span class="r">
+      <label class="row tgl" style="gap:8px;cursor:pointer;font-size:13px;color:var(--ink2)" title="${L('Show your training days as tasks in Your agenda and the Planner', 'Muestra tus días de entreno como tareas en Tu agenda y el Planificador')}"><input type="checkbox" data-ch="gAgenda"${on ? ' checked' : ''}>${L('In agenda and planner', 'En agenda y planificador')}</label></span></div>
+    <div class="gweek">${cells.join('')}</div>
+    <div class="faint mhint">${L('Drag a session to another day to move it just that week · tap a day to change it', 'Arrastra una sesión a otro día para moverla solo esa semana · toca un día para cambiarlo')}</div></div>`;
+};
+A.gwDay = el => {
+  if (DR.just) return;
+  const k = el.dataset.k, cur0 = gymTypeOn(k) || 'Rest', g = gymOn(k, true), ch = S.gym.day[k] != null || S.gym.at[k] != null, base = S.gym.plan[pd(k).getDay()] || 'Rest';
+  if (g?.done) return workoutModal(g.w[0]);
+  menu(el, [{ h: cap(fd(k, { weekday: 'long', day: 'numeric', month: 'long' })), s: L('Only this day — the weekly plan stays', 'Solo este día: el plan semanal no cambia') },
+    ...gymTypes().map(t => ({ c: t.c, t: wt(t.n), on: cur0 === t.n, fn: () => gymDaySet(k, t.n) })),
+    { ic: 'moon', t: L('Rest', 'Descanso'), on: cur0 === 'Rest', fn: () => gymDaySet(k, 'Rest') }, '-',
+    ...(g ? [{ ic: 'clock', t: g.s ? L(`Time: ${g.s}`, `Hora: ${g.s}`) : L('Set a time', 'Poner hora'), fn: () => gymTimeModal(k) }, { ic: 'right', t: L('Move to another day…', 'Mover a otro día…'), fn: () => gymMoveModal(k) }, { ic: 'check', t: L('Log the workout', 'Apuntar el entreno'), fn: () => workoutModal({ date: k, type: g.type }) }] : []),
+    ...(ch ? [{ ic: 'reset', t: L(`Back to the plan (${wt(base).toLowerCase()})`, `Volver al plan (${wt(base).toLowerCase()})`), fn: () => { snapshot(); delete S.gym.day[k]; delete S.gym.at[k]; save(); gymRefresh(); toast(L('Back to your weekly plan', 'Vuelve a tu plan semanal'), 'reset', { undo: true }); } }] : [])]);
+};
+CH.gAgenda = el => { S.gym.agenda = el.checked; save(); gymRefresh(); toast(el.checked ? L('Your training days show in the agenda and planner', 'Tus días de entreno salen en la agenda y el planificador') : L('The gym stays here, out of your agenda', 'El gym se queda aquí, fuera de tu agenda'), 'gym'); };
 A.gymTog = el => {
-  const k = el.dataset.k, g = gymOn(k); if (!g) return;
+  const k = el.dataset.k, g = gymOn(k, true); if (!g) return;
   if (g.done && g.w.some(w => w.ex.length || w.notes)) return workoutModal(g.w[0]);      // a detailed workout isn't undone by a tap
   snapshot();
   if (g.done) { S.workouts = S.workouts.filter(w => !g.w.includes(w)); save(); gymRefresh(); return toast(L('Workout removed', 'Entreno quitado'), 'gym', { undo: true }); }
@@ -119,15 +175,15 @@ A.gymTog = el => {
   else toast(L(`${wt(g.type)} logged · add the exercises in Gym if you like`, `${wt(g.type)} apuntado · si quieres, añade los ejercicios en Gym`), 'gym', { undo: true });
 };
 A.gymMenu = el => {
-  const k = el.dataset.k || DV?.key, g = gymOn(k); if (!g) return;
+  const k = el.dataset.k || DV?.key, g = gymOn(k, true); if (!g) return;
   menu(el, [{ h: g.text, s: `${relDay(k)}${g.s ? ' · ' + g.s : ''} · ${durName(g.dur)}` },
     g.done ? { ic: 'edit', t: L('Edit the workout', 'Editar el entreno'), fn: () => workoutModal(g.w[0]) } : { ic: 'check', t: L('Log it with exercises', 'Apuntarlo con ejercicios'), fn: () => workoutModal({ date: k, type: g.type }) },
     { ic: 'clock', t: g.s ? L('Change the time', 'Cambiar la hora') : L('Set a time', 'Poner hora'), fn: () => gymTimeModal(k) },
-    ...(g.done ? [] : [{ ic: 'ban', t: L('Not going this day', 'Este día no voy'), fn: () => { snapshot(); S.gym.off[k] = 1; save(); gymRefresh(); toast(L(`No gym ${relDay(k).toLowerCase()}`, `Sin gym ${relDay(k).toLowerCase()}`), 'gym', { undo: true }); } }]),
+    ...(g.done ? [] : [{ ic: 'right', t: L('Move to another day…', 'Mover a otro día…'), fn: () => gymMoveModal(k) }, { ic: 'ban', t: L('Rest this day', 'Este día descanso'), fn: () => gymDaySet(k, 'Rest') }]),
     '-', { ic: 'gym', t: L('Open Gym', 'Ir a Gym'), fn: () => { closeSheet(); go('gym'); } }]);
 };
 function gymTimeModal(k) {
-  const d = pd(k).getDay(), g = gymOn(k), one = S.gym.at?.[k] != null;
+  const d = pd(k).getDay(), g = gymOn(k, true), one = S.gym.at?.[k] != null;
   modal(L('Gym time', 'Hora del gym'), `
     <label class="f">${L('Time', 'Hora')}<input class="in" type="time" name="s" value="${g?.s || '18:00'}" data-pk-clear></label>
     <div class="fld"><span>${L('For', 'Para')}</span><div class="seg" id="segGymT"><button type="button" class="${one ? '' : 'on'}" data-a="segPick" data-v="all">${L(`Every ${dayName(d)}`, `Todos los ${dayNames(d)}`)}</button><button type="button" class="${one ? 'on' : ''}" data-a="segPick" data-v="one">${L(`Only ${relDay(k).toLowerCase()}`, `Solo ${/^\d/.test(relDay(k)) ? 'el ' : ''}${relDay(k).toLowerCase()}`)}</button><input type="hidden" name="for" value="${one ? 'one' : 'all'}"></div></div>
@@ -157,7 +213,7 @@ P.wlist = () => {
 };
 A.woOpen = el => { U.wOpen = U.wOpen === el.dataset.id ? null : el.dataset.id; flip(document.body, () => refresh('wlist')); };
 A.wAll = () => { U.wAll = !U.wAll; refresh('wlist'); };
-const gymParts = () => ['ghead', 'gkpi', 'heat', 'wlist', 'prs', 'gymweek'];
+const gymParts = () => ['ghead', 'gkpi', 'gweek', 'heat', 'wlist', 'prs', 'gymweek'];
 A.woDel = el => { snapshot(); S.workouts = S.workouts.filter(w => w.id !== el.dataset.id); save(); flip(document.body, () => refresh(...gymParts())); toast(L('Workout deleted', 'Entreno borrado'), 'trash', { undo: true }); };
 A.woEdit = el => workoutModal(S.workouts.find(w => w.id === el.dataset.id));
 A.woCopy = el => { const w = S.workouts.find(x => x.id === el.dataset.id); workoutModal({ ...JSON.parse(JSON.stringify(w)), id: null, date: tkey() }); };
@@ -192,7 +248,7 @@ function weightModal() {
 const exNames = () => [...new Set(S.workouts.flatMap(w => w.ex.map(e => e.n)))].sort();
 const exRow = (e = {}) => `<div class="exr"><input class="in sm" name="n" list="exList" value="${esc(e.n || '')}" placeholder="${L('Exercise', 'Ejercicio')}" aria-label="${L('Exercise', 'Ejercicio')}"><input class="in sm" name="sets" type="number" min="0" value="${e.sets ?? 3}" aria-label="${L('Sets', 'Series')}"><input class="in sm" name="reps" type="number" min="0" value="${e.reps ?? 10}" aria-label="${L('Reps', 'Repeticiones')}"><input class="in sm" name="kg" inputmode="decimal" value="${e.kg || ''}" placeholder="kg" aria-label="${L('Kilos', 'Kilos')}"><button type="button" class="btn sm ic ghost" data-a="exDel" aria-label="${L('Remove', 'Quitar')}">${ic('x', 14)}</button></div>`;
 function workoutModal(w) {
-  const date = w?.date || tkey(), type = w?.type || (S.gym.plan[pd(date).getDay()] !== 'Rest' ? S.gym.plan[pd(date).getDay()] : gymTypes()[0]?.n || 'Full body');
+  const date = w?.date || tkey(), type = w?.type || (gymTypeOn(date) && gymTypeOn(date) !== 'Rest' ? gymTypeOn(date) : gymTypes()[0]?.n || 'Full body');
   const editing = !!w?.id;
   const last = !w?.id ? [...S.workouts].filter(x => x.type === type).sort((a, b) => b.date.localeCompare(a.date))[0] : null;
   const ex = w?.ex || last?.ex || [{}, {}, {}];

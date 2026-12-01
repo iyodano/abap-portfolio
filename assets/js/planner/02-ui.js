@@ -110,7 +110,7 @@ function render(animate) {
   v.style.setProperty('--tone', PTONE[cur]); v.style.setProperty('--tink', toneInk(PTONE[cur]));
   v.innerHTML = PAGES[cur].render(); decoratePh(v);
   PAGES[cur].mount?.(v);
-  initSegs(v, segs, animate); mountDraws(v, animate);
+  initSegs(v, segs, animate); mountDraws(v, animate); masonry();
   if (animate) enter(v); else scrollTo({ top: scroll });
   if (fid) { const f = document.getElementById(fid); if (f && f !== document.body) f.focus({ preventScroll: true }); }
   updateCrumb(); tick();
@@ -124,13 +124,13 @@ function refresh(...names) {
       const t = document.createElement('template'); t.innerHTML = P[n]().trim();
       const oldRings = $$('[data-ring]', el).map(c => c.getAttribute('stroke-dashoffset'));
       const sx = $$('.hscroll', el).map(e => e.scrollLeft);
-      const nu = t.content.firstElementChild; if (el.dataset.w) decorateWidget(nu, el.dataset.w); el.replaceWith(nu); $$('.hscroll', nu).forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; }); if (nu.classList.contains('ph')) decoratePh(nu.parentElement); initSegs(nu, segs, false); mountDraws(nu, false);
+      const nu = t.content.firstElementChild; if (el.dataset.w) { decorateWidget(nu, el.dataset.w); nu.style.gridRowEnd = el.style.gridRowEnd; } el.replaceWith(nu); $$('.hscroll', nu).forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; }); if (nu.classList.contains('ph')) decoratePh(nu.parentElement); initSegs(nu, segs, false); mountDraws(nu, false);
       // progress rings glide from their old value to the new one
       if (!reduced()) $$('[data-ring]', nu).forEach((c, i) => { const o = oldRings[i], v = c.getAttribute('stroke-dashoffset'); if (o != null && o !== v) c.animate([{ strokeDashoffset: o }, { strokeDashoffset: v }], { duration: 750, easing: CB }); });
     }
   }
   if (fid) { const f = document.getElementById(fid); if (f) f.focus({ preventScroll: true }); }
-  tick(); return hit;
+  masonry(); tick(); return hit;
 }
 /* charts drawn at their real pixel size, redrawn on resize */
 const ROS = new Set();
@@ -293,6 +293,17 @@ A.newMenu = el => menu(el, [
 ]);
 
 /* ================= drag & drop (pointer based, with lift + FLIP) ================= */
+/* ---------- home widgets as masonry: each one is as tall as its content, and the short ones fill the space beside the tall ones.
+   The grid has 2px rows; every widget spans as many as its height plus the gap. Re-measured after each render and refresh,
+   and whenever a widget changes size (weather arriving, a longer agenda, a narrower window). ---------- */
+const MROW = 2;
+const masonryRO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { for (const e of es) mFit(e.target); }) : null;
+function mFit(el) {
+  const g = el.parentElement; if (!g?.classList.contains('hgrid') || el.classList.contains('dragghost')) return;
+  const gap = parseFloat(getComputedStyle(g).columnGap) || 16, n = `span ${Math.max(1, Math.ceil((el.offsetHeight + gap) / MROW))}`;
+  if (el.style.gridRowEnd !== n) el.style.gridRowEnd = n;
+}
+function masonry() { $$('.hgrid > *').forEach(el => { mFit(el); if (masonryRO && !el._mro) { el._mro = 1; masonryRO.observe(el); } }); }
 const DR = { st: null, just: false };
 function layoutRect(it) { const L = it.parentElement.getBoundingClientRect(); return { left: L.left + it.offsetLeft, top: L.top + it.offsetTop, width: it.offsetWidth, height: it.offsetHeight }; }
 function initDrag() {
@@ -340,8 +351,17 @@ function dragMove(st, ev) {
   if (!over) return;
   const items = $$(':scope > [data-drag]', over).filter(i => i !== st.card);
   let before = null; const lw = over.clientWidth;
+  if (over.classList.contains('hgrid')) {                  // masonry: reading order isn't top-to-bottom, so go by the widget under the pointer
+    const hit = items.find(it => { const r = layoutRect(it); return ev.clientX >= r.left && ev.clientX <= r.left + r.width && ev.clientY >= r.top && ev.clientY <= r.top + r.height; });
+    if (!hit) { if (!items.length || ev.clientY > Math.max(...items.map(i => { const r = layoutRect(i); return r.top + r.height; }))) before = null; else return; }
+    else { const r = layoutRect(hit), first = r.width > lw * .7 ? ev.clientY < r.top + r.height / 2 : ev.clientX < r.left + r.width / 2; before = first ? hit : hit.nextElementSibling === st.card ? st.card.nextElementSibling : hit.nextElementSibling; }
+    return moveTo(st, over, before);
+  }
   // side by side items: left half goes before; an item that fills the row (phones, wide widgets): top half goes before
   for (const it of items) { const r = layoutRect(it); if (ev.clientY < r.top) { before = it; break; } if (ev.clientY <= r.top + r.height && (r.width > lw * .7 ? ev.clientY < r.top + r.height / 2 : ev.clientX < r.left + r.width / 2)) { before = it; break; } }
+  moveTo(st, over, before);
+}
+function moveTo(st, over, before) {
   const same = st.card.parentElement === over && (before ? st.card.nextElementSibling === before : !$$(':scope > [data-drag]', over).some(i => i !== st.card && (st.card.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING)));
   if (same) return;
   const now = performance.now(); if (now - st.lastMove < 70) return; st.lastMove = now;
