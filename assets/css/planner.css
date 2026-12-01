@@ -1406,3 +1406,4 @@ button.pk-tt:hover{background:var(--fill)}
 }
 @media (max-width:760px){ .ch{flex-wrap:wrap;row-gap:8px} .ch>.r{margin-left:auto;max-width:100%} }
 .seg.wrap3{display:flex;flex-wrap:wrap;width:100%}.seg.wrap3 button{flex:1 1 auto;justify-content:center}
+.pr.late .tm{color:#ff8a80}

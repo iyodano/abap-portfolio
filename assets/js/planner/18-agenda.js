@@ -198,7 +198,8 @@ function nextUp(days) {
 }
 function planRow(k, x, ev, past) {
   if (ev) { const dur = toMin(x.e) - toMin(x.s); return `<div class="pr ev${past ? ' past' : ''}" style="--c:${x.c || EVCOLS[0]}" data-a="openEvEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0"><span class="tm">${x.s}</span><i class="bar"></i><span class="tt">${esc(x.t)}</span><span class="mt">${durName(dur)}${x.al != null ? ic('bell', 12) : ''}${isRep(x) ? ic('repeat', 12) : ''}</span></div>`; }
-  return `<div class="pr task${x.done ? ' dn' : ''}"><button class="ck${x.done ? ' on' : ''}" data-a="tkTog" data-id="${x.id}" data-k="${k}" aria-label="${x.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 12, '', 3)}</button>${x.s ? `<span class="tm">${x.s}</span>` : ''}<span class="tt" data-a="openTaskEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0">${esc(x.text)}</span><span class="mt">${x.target > 1 ? `${x.count}/${x.target}` : ''}${x.note ? ic('note', 12) : ''}${x.al != null && x.s ? ic('bell', 12) : ''}${x.rec ? ic('repeat', 12) : ''}</span></div>`;
+  const late = !ev && !x.done && x.s && k === tkey() && toMin(x.s) < nowMin();                // its time has passed and it isn't done yet
+  return `<div class="pr task${x.done ? ' dn' : ''}${late ? ' late' : ''}"${late ? ` title="${L('Its time has passed', 'Ya ha pasado su hora')}"` : ''}><button class="ck${x.done ? ' on' : ''}" data-a="tkTog" data-id="${x.id}" data-k="${k}" aria-label="${x.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 12, '', 3)}</button>${x.s ? `<span class="tm">${x.s}</span>` : ''}<span class="tt" data-a="openTaskEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0">${esc(x.text)}</span><span class="mt">${x.target > 1 ? `${x.count}/${x.target}` : ''}${x.note ? ic('note', 12) : ''}${x.al != null && x.s ? ic('bell', 12) : ''}${x.rec ? ic('repeat', 12) : ''}</span></div>`;
 }
 function gymRow(k, g) {
   return `<div class="pr task gym${g.done ? ' dn' : ''}" style="--c:${g.c}"><button class="ck${g.done ? ' on' : ''}" data-a="gymTog" data-k="${k}" aria-label="${g.done ? L('Undo the workout', 'Quitar el entreno') : L('Log the workout', 'Apuntar el entreno')}">${ic('check', 12, '', 3)}</button>${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tt" data-a="gymMenu" data-k="${k}" role="button" tabindex="0">${ic('gym', 13)}${esc(g.text)}</span><span class="mt">${durName(g.dur)}${g.s && S.gym.al != null && !g.done ? ic('bell', 12) : ''}</span></div>`;
@@ -216,13 +217,19 @@ P.agenda = () => {
     const gu = gym && !gym.s ? gym : null, nAll = tasks.length + (gym ? 1 : 0), nDone = tasks.filter(t => t.done).length + (gym?.done ? 1 : 0);
     if (!isT && !untimed.length && !timed.length && !gu) continue;
     if (!isT && count >= MAX) break;
-    const pend = untimed.filter(t => !t.done), done = untimed.filter(t => t.done);
-    let body = (gu && !gu.done ? gymRow(k, gu) : '') + pend.map(t => planRow(k, t, false)).join('');
-    // today reads top to bottom: to do (no time) · what already happened · what you've ticked off · NOW · what's still coming
-    let nowDone = !isT;
-    const doneH = isT ? done.map(t => planRow(k, t, false)).join('') + (gu?.done ? gymRow(k, gu) : '') : '', line = `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>`;
-    for (const x of timed) { if (!nowDone && x.m > nm0) { body += doneH + line; nowDone = true; } body += x.h(); }
-    if (!nowDone && (tasks.length || evs.length || gym)) body += doneH + line;
+    const pend = untimed.filter(t => !t.done);
+    let body;
+    if (isT) {
+      /* Today is split by the red NOW line: above it, what's done or already over (tasks ticked off, appointments that ended,
+         the gym if logged), in the order it happened; below it, everything still to do (tasks without a time first, then by
+         time; a task whose time has passed but isn't done stays below, it's still pending; an appointment in progress too). */
+      const past = [], next = [], at = t => { if (t.s) return toMin(t.s); const da = t.task?.doneAt; if (da && ymd(new Date(da)) === k) return (da - pd(k).getTime()) / 6e4; return -1; };   // exact, so two ticks in the same minute keep their order
+      for (const t of tasks) (t.done ? past : next).push({ m: t.done ? at(t) : t.s ? toMin(t.s) : -1, h: () => planRow(k, t, false) });
+      for (const e of evs) { const over = toMin(e.e) <= nm0; (over ? past : next).push({ m: toMin(e.s), h: () => planRow(k, e, true, over) }); }
+      if (gym) (gym.done ? past : next).push({ m: gym.s ? toMin(gym.s) : -1, h: () => gymRow(k, gym) });
+      const by = (x, y) => x.m - y.m;
+      body = past.length || next.length ? past.sort(by).map(x => x.h()).join('') + `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>` + next.sort(by).map(x => x.h()).join('') : '';
+    } else body = (gu && !gu.done ? gymRow(k, gu) : '') + pend.map(t => planRow(k, t, false)).join('') + timed.map(x => x.h()).join('');
     count += pend.length + timed.length + (gu ? 1 : 0);
     rows += `<div class="psec"><span>${isT ? L('Today', 'Hoy') : cap(relDay(k))}</span>${isT ? `<small>${nDone}/${nAll} ${L('done', 'hechas')}</small>` : `<small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small>`}</div>${body || `<div class="pempty">${L('Nothing for today yet.', 'Nada para hoy todavía.')}</div>`}`;
   }
