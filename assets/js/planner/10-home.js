@@ -386,12 +386,12 @@ A.openTk = el => go('work').then(() => openTicket(el.dataset.id));
 
 /* ---------- money + savings + gym snapshots ---------- */
 P.money = () => {
-  const mk = ymk(today()), sp = spentIn(mk), b = S.budget || 0, pct = b ? Math.min(100, sp / b * 100) : 0, over = sp > b;
-  const daysLeft = dim(today().getFullYear(), today().getMonth()) - today().getDate() + 1;
-  const cats = Object.entries(txIn(mk).filter(t => t.type === 'exp').reduce((a, t) => (a[t.cat] = (a[t.cat] || 0) + t.amt, a), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const month = fd(today(), { month: 'long' });
+  const p = perOf(), sp = spentP(p), b = S.budget || 0, pct = b ? Math.min(100, sp / b * 100) : 0, over = sp > b;
+  const daysLeft = Math.max(1, daysBetween(today(), pd(p.e)));
+  const cats = Object.entries(txP(p).filter(t => t.type === 'exp').reduce((a, t) => (a[t.cat] = (a[t.cat] || 0) + t.amt, a), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const month = p.pay ? L(`since ${fd(p.s, { day: 'numeric', month: 'short' }).replace('.', '')}`, `desde el ${fd(p.s, { day: 'numeric', month: 'short' }).replace('.', '')}`) : fd(today(), { month: 'long' });
   return `<div class="card s4 money" data-part="money">
-    <div class="ch"><h3>${ic('wallet', 17)}${L(`${cap(month)} spending`, `Gasto de ${month}`)}</h3><button class="btn sm" data-a="addExp">${ic('plus', 14, '', 2.2)}${L('Expense', 'Gasto')}</button></div>
+    <div class="ch"><h3>${ic('wallet', 17)}${p.pay ? L(`Spending ${month}`, `Gasto ${month}`) : L(`${cap(month)} spending`, `Gasto de ${month}`)}</h3><button class="btn sm" data-a="addExp">${ic('plus', 14, '', 2.2)}${L('Expense', 'Gasto')}</button></div>
     <div><span class="big" data-count="${sp}" data-fmt="money">${money(sp)}</span><span class="of">${L('of', 'de')} ${money(b)}</span></div>
     <div class="bar" style="margin-top:12px"><i style="width:${pct}%;${over ? 'background:var(--red);box-shadow:0 0 12px rgba(255,69,58,.5)' : ''}"></i></div>
     <div class="faint" style="font-size:13px;margin-top:8px">${over ? `<span class="down">${L(`${money(sp - b)} over budget`, `${money(sp - b)} por encima del presupuesto`)}</span>` : L(`${money(b - sp)} left · ${money((b - sp) / daysLeft)} a day for ${daysLeft} day${daysLeft > 1 ? 's' : ''}`, `Quedan ${money(b - sp)} · ${money((b - sp) / daysLeft)} al día durante ${daysLeft} día${daysLeft > 1 ? 's' : ''}`)}</div>
@@ -425,13 +425,15 @@ P.upcoming = () => {
   const T = tkey(), items = [];
   Object.keys(S.goals).filter(k => k > T).sort().forEach(k => S.goals[k].forEach(g => items.push({ k, t: g.text, kind: L('Goal', 'Meta'), cls: 'acc' })));
   S.tickets.filter(t => t.due && t.due >= T && t.status !== 'done').forEach(t => items.push({ k: t.due, t: `${tcode(t)} · ${t.title}`, kind: L('Due', 'Vence'), cls: 'blue', id: t.id }));
+  S.events.forEach(e => { for (let i = 0; i < 31; i++) { const k = ymd(addDays(today(), i)); if (repOn(e.d, e.rep, k, e.skip) && (i || toMin(e.e) > new Date().getHours() * 60 + new Date().getMinutes())) { items.push({ k, t: `${e.s} · ${e.t}`, kind: L('Event', 'Evento'), cls: 'indigo', ev: k }); break; } } });
   S.pnotes.filter(n => n.rem && n.rem.at.slice(0, 10) >= T).forEach(n => items.push({ k: n.rem.at.slice(0, 10), t: `${fTime(new Date(n.rem.at))} · ${n.t || n.b.split('\n')[0]}`, kind: L('Reminder', 'Aviso'), cls: 'orange', rem: n.id }));
-  items.sort((a, b) => a.k.localeCompare(b.k));
+  items.sort((a, b) => a.k.localeCompare(b.k) || (a.t < b.t ? -1 : 1));
   return `<div class="card s8 h-up" data-part="upcoming">
     <div class="ch"><h3>${ic('flag', 17)}${L('Coming up', 'Próximamente')}</h3><button class="btn sm" data-a="planAhead">${ic('cal', 14)}${L('Plan ahead', 'Planificar')}</button></div>
-    ${items.length ? `<div class="up-list">${items.slice(0, 7).map(i => `<div class="up-it"${i.id ? ` data-a="openTk" data-id="${i.id}" style="cursor:pointer"` : i.rem ? ` data-a="pnOpen" data-id="${i.rem}" style="cursor:pointer"` : ''}><span class="when">${esc(relDay(i.k))}</span><span class="what">${esc(i.t)}</span><span class="chip ${i.cls}">${i.kind}</span></div>`).join('')}</div>` : `<div class="empty">${L('Nothing scheduled yet. Plan a goal for any future date — even next January.', 'Aún no hay nada programado. Planifica una meta para cualquier fecha futura, incluso el próximo enero.')}</div>`}
+    ${items.length ? `<div class="up-list">${items.slice(0, 7).map(i => `<div class="up-it"${i.id ? ` data-a="openTk" data-id="${i.id}" style="cursor:pointer"` : i.rem ? ` data-a="pnOpen" data-id="${i.rem}" style="cursor:pointer"` : i.ev ? ` data-a="upDay" data-k="${i.ev}" style="cursor:pointer"` : ''}><span class="when">${esc(relDay(i.k))}</span><span class="what">${esc(i.t)}</span><span class="chip ${i.cls}">${i.kind}</span></div>`).join('')}</div>` : `<div class="empty">${L('Nothing scheduled yet. Plan a goal for any future date — even next January.', 'Aún no hay nada programado. Planifica una meta para cualquier fecha futura, incluso el próximo enero.')}</div>`}
   </div>`;
 };
+A.upDay = el => go('planner').then(() => { U.sel = el.dataset.k; U.calM = el.dataset.k.slice(0, 7); refresh('mgrid', 'pday', 'mgoals'); openDay(el.dataset.k); });
 A.planAhead = () => goalModal({ date: ymd(addDays(today(), 1)) });
 
 /* ---------- today's note (extra widget) ---------- */
@@ -445,11 +447,12 @@ P.hnote = () => {
 const RING_COL = { goals: 'var(--acc)', habits: '#FF9F0A', work: '#0A84FF' };
 function dayRings() {
   const k = tkey(), gs = goalsFor(k), gd = sum(gs, g => Math.min(1, g.count / g.target));
-  const hd = S.habits.filter(h => S.habitLog[k]?.[h.id]).length, wd = S.tickets.filter(t => t.status === 'done' && t.doneAt && ymd(new Date(t.doneAt)) === k).length, wt0 = Math.max(1, S.work.daily || 3);
+  const hd = S.habits.filter(h => S.habitLog[k]?.[h.id]).length, wd = S.tickets.filter(t => t.status === 'done' && t.doneAt && ymd(new Date(t.doneAt)) === k).length;
+  const open = S.tickets.filter(t => t.status === 'doing' || t.status === 'todo' || t.status === 'test').length, wt0 = wd + open;   // done today out of everything still on your plate (blocked ones wait on others)
   return [
     { k: 'goals', v: gs.length ? gd / gs.length : 0, a: Math.round(gd), b: gs.length, n: L('Goals', 'Metas') },
     { k: 'habits', v: S.habits.length ? hd / S.habits.length : 0, a: hd, b: S.habits.length, n: L('Habits', 'Hábitos') },
-    { k: 'work', v: Math.min(1, wd / wt0), a: wd, b: wt0, n: L('Tickets done today', 'Tickets hechos hoy') },
+    { k: 'work', v: wt0 ? wd / wt0 : 0, a: wd, b: wt0, n: L('Tickets done today', 'Tickets hechos hoy') },
   ];
 }
 P.rings = () => {

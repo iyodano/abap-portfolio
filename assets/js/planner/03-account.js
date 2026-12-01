@@ -4,8 +4,8 @@
    kept in sync with Firestore in five parts, so one change only uploads its own part.
    cloud.js (ES module) does the Firebase work and talks to this file through window events. */
 const PARTS = {
-  core: ['v', 'sample', 'profile', 'work', 'gym', 'quotes', 'focus', 'seq', 'waterTarget', 'budget', 'habits', 'home'],
-  days: ['goals', 'rec', 'recDone', 'monthGoals', 'yearGoals', 'notes', 'habitLog', 'water', 'pnotes', 'rem'],
+  core: ['v', 'sample', 'profile', 'work', 'gym', 'quotes', 'focus', 'seq', 'waterTarget', 'budget', 'fin', 'habits', 'home'],
+  days: ['goals', 'rec', 'recDone', 'monthGoals', 'yearGoals', 'notes', 'habitLog', 'water', 'pnotes', 'rem', 'events'],
   tickets: ['tickets'],
   money: ['tx', 'savings'],
   gym: ['workouts', 'weight'],

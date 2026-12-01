@@ -1,8 +1,8 @@
 /* ================= BACKGROUNDS — night mountains, pure black and five "coding" scenes ================= */
-const BG_ORDER = ['mountains', 'black', 'term', 'git', 'city', 'hud', 'editor', 'grid', 'rain', 'synth', 'circuit'];
+const BG_ORDER = ['mountains', 'black', 'term', 'git', 'city', 'hud', 'factory', 'editor', 'grid', 'rain', 'synth', 'circuit'];
 const BG_NAME = {
   mountains: ['Night mountains', 'Montañas de noche'], black: ['Pure black', 'Negro puro'], editor: ['Code editor', 'Editor de código'],
-  grid: ['Glow grid', 'Rejilla de luz'], term: ['Neon terminal', 'Terminal neón'], git: ['Git graph', 'Git graph'], city: ['Neon city', 'Ciudad neón'], hud: ['Cyber HUD', 'HUD'], rain: ['Code rain', 'Lluvia de código'], synth: ['Synthwave', 'Synthwave'], circuit: ['Circuit board', 'Circuito'],
+  grid: ['Glow grid', 'Rejilla de luz'], term: ['Neon terminal', 'Terminal neón'], git: ['Git graph', 'Git graph'], city: ['Neon city', 'Ciudad neón'], hud: ['Cyber HUD', 'HUD'], factory: ['Neon factory', 'Fábrica neón'], rain: ['Code rain', 'Lluvia de código'], synth: ['Synthwave', 'Synthwave'], circuit: ['Circuit board', 'Circuito'],
 };
 let BGCUR = null, BGSTOP = () => { };
 const bgRand = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -336,6 +336,113 @@ BGS.hud = {
     };
     tickHud(); const iv = reduced() ? 0 : setInterval(tickHud, 1000);
     return () => clearInterval(iv);
+  }
+};
+
+/* ---------- neon factory: a top-down automated plant — belts, inserters, assemblers, furnaces, pipes, drones ---------- */
+BGS.factory = {
+  cls: 'bg-factory', mount(bg) {
+    bg.innerHTML = '<canvas></canvas><div class="vig"></div>';
+    const c = $('canvas', bg), x = c.getContext('2d'), mob = innerWidth < 760, T = mob ? 22 : 28;
+    const TIER = [{ c: '#ffd400', v: 26 }, { c: '#ff2b6a', v: 42 }, { c: '#00f0ff', v: 60 }];        // three belt speeds, px/s
+    const ITEM = ['#ffb340', '#00f0ff', '#ff2bd6', '#39ff88', '#a78bfa'];
+    const LAB = ['CPU', 'ABAP', 'CHIP', 'RFC', 'IDOC', 'BAPI', 'CDS', 'ALV', 'GPU', 'SQL'];
+    let W, H, st, belts, mach, ins, pipes, bots, sprites, R;
+    const sprite = col => { const k = document.createElement('canvas'), z = 18; k.width = k.height = z * 2; const g = k.getContext('2d'); g.scale(2, 2); g.shadowColor = col; g.shadowBlur = 6; g.fillStyle = col; g.beginPath(); g.roundRect ? g.roundRect(5, 5, 8, 8, 2) : g.rect(5, 5, 8, 8); g.fill(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(6.5, 6.5, 3, 2); return k; };
+    const build = () => {
+      R = bgRand(61); const d = bgDpr(); W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0);
+      const Wt = Math.ceil(W / T) + 1, Ht = Math.ceil(H / T) + 1; belts = []; mach = []; ins = []; pipes = []; bots = [];
+      sprites = ITEM.map(sprite);
+      const rows = []; for (let r = Math.ceil(300 / T); r < Ht + 4; r += 11) rows.push(r);           // first main belt sits below the page header
+      const bx = mob ? 2 : 5;
+      rows.forEach((r, i) => {
+        const tier = TIER[i % 3], dir = i % 2 ? -1 : 1;
+        belts.push({ x0: 0, y0: r * T + T / 2, x1: W + T, y1: r * T + T / 2, tier, dir, len: W + T });
+        for (let gx = bx; gx < Wt - 2; gx += 8) {
+          const up = (gx / 8 + i) % 2 === 0, kind = R() < .22 ? 'furnace' : R() < .1 ? null : 'asm';
+          if (kind) {
+            const sz = kind === 'asm' ? 3 : 2, my = up ? r - 1 - sz : r + 2, mx = gx + (kind === 'asm' ? 0 : .5);
+            mach.push({ kind, x: mx * T, y: my * T, s: sz * T, p: 2.4 + R() * 3, ph: R() * 5, col: ITEM[Math.floor(R() * ITEM.length)], lab: LAB[Math.floor(R() * LAB.length)], fan: .6 + R() * 1.6 });
+            ins.push({ x: (gx + 1) * T + T / 2, y: (up ? r - 1 : r + 1) * T + T / 2, up, p: 1.1 + R() * .7, ph: R() * 3, col: ITEM[Math.floor(R() * ITEM.length)] });
+          }
+          if (i < rows.length - 1 && R() < .55) {                                        // links between this bus and the next one
+            const vx = (gx + 5) * T + T / 2, ya = r * T + T / 2, yb = rows[i + 1] * T + T / 2;
+            if (R() < .55) belts.push({ x0: vx, y0: ya, x1: vx, y1: yb, tier: TIER[Math.floor(R() * 3)], dir: R() < .5 ? 1 : -1, len: yb - ya, v: true });
+            else pipes.push({ pts: [[vx, ya + T], [vx, (ya + yb) / 2], [vx + T * 1.5, (ya + yb) / 2], [vx + T * 1.5, yb - T]], col: R() < .5 ? '#00f0ff' : '#39ff88', ph: R() });
+          }
+        }
+        if (i < rows.length - 1) { const py = (r + 5.5) * T; pipes.push({ pts: [[-T, py], [W * .38, py], [W * .38 + T, py + T], [W + T, py + T]], col: '#ff2bd6', ph: R() }); }
+      });
+      belts.forEach(b => { b.items = [0, 1].map(() => { const a = []; for (let o = R() * 20; o < b.len; o += 16 + R() * 40) a.push({ o, k: Math.floor(R() * ITEM.length) }); return a; }); });
+      const ports = mach.filter(m => m.kind === 'asm'); for (let i = 0; i < (mob ? 4 : 9) && ports.length > 1; i++) { const a = ports[Math.floor(R() * ports.length)]; bots.push({ a, b: ports[Math.floor(R() * ports.length)], t0: -R() * 6, d: 3 + R() * 4, col: R() < .5 ? '#ffb340' : '#00f0ff' }); }
+      st = document.createElement('canvas'); st.width = c.width; st.height = c.height; const g = st.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+      /* the floor: concrete tiles with a faint grid and a few hazard stripes */
+      g.fillStyle = '#07070d'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = 'rgba(120,140,255,.05)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= Wt; i++) { g.moveTo(i * T + .5, 0); g.lineTo(i * T + .5, H); } for (let j = 0; j <= Ht; j++) { g.moveTo(0, j * T + .5); g.lineTo(W, j * T + .5); } g.stroke();
+      for (let i = 0; i < Wt * Ht * .04; i++) { g.fillStyle = `rgba(255,255,255,${(.01 + R() * .02).toFixed(3)})`; g.fillRect(Math.floor(R() * Wt) * T, Math.floor(R() * Ht) * T, T, T); }
+      /* pipes */
+      pipes.forEach(p => { g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#151827'; g.lineWidth = 9; g.beginPath(); p.pts.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.stroke(); g.strokeStyle = p.col + '40'; g.lineWidth = 1.5; g.stroke(); p.pts.forEach(([a, b]) => { g.fillStyle = '#1d2133'; g.beginPath(); g.arc(a, b, 6, 0, 7); g.fill(); g.strokeStyle = p.col + '55'; g.stroke(); }); });
+      /* belt beds */
+      belts.forEach(b => { const w = T * .78; g.fillStyle = '#10111b'; b.v ? g.fillRect(b.x0 - w / 2, b.y0 - T / 2, w, b.len + T) : g.fillRect(b.x0, b.y0 - w / 2, b.len, w); g.strokeStyle = b.tier.c + '55'; g.lineWidth = 1.5; g.beginPath(); if (b.v) { g.moveTo(b.x0 - w / 2, b.y0 - T / 2); g.lineTo(b.x0 - w / 2, b.y1 + T / 2); g.moveTo(b.x0 + w / 2, b.y0 - T / 2); g.lineTo(b.x0 + w / 2, b.y1 + T / 2); } else { g.moveTo(0, b.y0 - w / 2); g.lineTo(W, b.y0 - w / 2); g.moveTo(0, b.y0 + w / 2); g.lineTo(W, b.y0 + w / 2); } g.stroke(); });
+      /* machine bodies */
+      mach.forEach(m => {
+        const p = 3; g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(m.x + p + 4, m.y + p + 5, m.s - p * 2, m.s - p * 2);
+        g.fillStyle = m.kind === 'asm' ? '#141726' : '#1a1210'; g.strokeStyle = m.kind === 'asm' ? m.col + '88' : '#ff8a3d88'; g.lineWidth = 1.5; g.beginPath(); g.roundRect ? g.roundRect(m.x + p, m.y + p, m.s - p * 2, m.s - p * 2, 6) : g.rect(m.x + p, m.y + p, m.s - p * 2, m.s - p * 2); g.fill(); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.06)'; g.strokeRect(m.x + p + 4, m.y + p + 4, m.s - p * 2 - 8, m.s - p * 2 - 8);
+        if (m.kind === 'asm') { g.font = `700 ${mob ? 8 : 9}px "SF Mono",ui-monospace,Consolas,monospace`; g.fillStyle = m.col + 'aa'; g.textAlign = 'left'; g.fillText(m.lab, m.x + p + 6, m.y + p + 13); }
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { g.fillStyle = '#2a2f45'; g.fillRect(m.x + p + 3 + a * (m.s - p * 2 - 9), m.y + p + 3 + b * (m.s - p * 2 - 9), 3, 3); }
+      });
+      ins.forEach(n => { g.fillStyle = '#1d2133'; g.strokeStyle = 'rgba(255,212,0,.5)'; g.lineWidth = 1; g.beginPath(); g.arc(n.x, n.y, T * .22, 0, 7); g.fill(); g.stroke(); });
+    };
+    const along = (b, o, lane) => { const off = (lane ? 1 : -1) * T * .17; return b.v ? [b.x0 + off, b.dir > 0 ? b.y0 + o : b.y1 - o] : [b.dir > 0 ? b.x0 + o : b.x1 - o - T, b.y0 + off]; };
+    let last = 0;
+    const draw = t => {
+      const dt = last ? Math.min(.1, (t - last) / 1000) : 0, s = t / 1000; last = t;
+      x.drawImage(st, 0, 0, W, H);
+      /* belts: moving chevrons and the items riding on them */
+      belts.forEach(b => {
+        const sh = (s * b.tier.v) % 14; x.strokeStyle = b.tier.c + '66'; x.lineWidth = 1.6; x.beginPath();
+        for (let o = -14 + sh; o < b.len + T; o += 14) { if (b.v) { const y = b.dir > 0 ? b.y0 + o : b.y1 - o, k = b.dir * 3.5; x.moveTo(b.x0 - 5, y - k); x.lineTo(b.x0, y); x.lineTo(b.x0 + 5, y - k); } else { const xx = b.dir > 0 ? b.x0 + o : b.x1 - o - T, k = b.dir * 3.5; x.moveTo(xx - k, b.y0 - 5); x.lineTo(xx, b.y0); x.lineTo(xx - k, b.y0 + 5); } }
+        x.stroke();
+        b.items.forEach((lane, li) => lane.forEach(it => { it.o += b.tier.v * dt; if (it.o > b.len) it.o -= b.len; const [px, py] = along(b, it.o, li); x.drawImage(sprites[it.k], px - 9, py - 9, 18, 18); }));
+      });
+      /* pipes: pulses of fluid */
+      pipes.forEach(p => { let tot = 0; const seg = p.pts.slice(1).map((q, i) => { const a = p.pts[i], l = Math.hypot(q[0] - a[0], q[1] - a[1]); tot += l; return [a, q, l]; }); for (let k = 0; k < 3; k++) { let u = ((s * .12 + p.ph + k / 3) % 1) * tot; for (const [a, q, l] of seg) { if (u <= l) { const px = a[0] + (q[0] - a[0]) * u / l, py = a[1] + (q[1] - a[1]) * u / l; x.fillStyle = p.col; x.shadowColor = p.col; x.shadowBlur = 8; x.beginPath(); x.arc(px, py, 2.4, 0, 7); x.fill(); x.shadowBlur = 0; break; } u -= l; } } });
+      /* machines: progress, spinning fans, furnace fire */
+      mach.forEach(m => {
+        const cx = m.x + m.s / 2, cy = m.y + m.s / 2;
+        if (m.kind === 'asm') {
+          const pr = ((s + m.ph) % m.p) / m.p, flash = pr < .08 ? 1 - pr / .08 : 0;
+          x.save(); x.translate(cx, cy + 2); x.rotate(s * m.fan * Math.PI); x.strokeStyle = m.col + 'cc'; x.lineWidth = 2.2; x.beginPath(); for (let k = 0; k < 3; k++) { const a = k * 2.094; x.moveTo(0, 0); x.lineTo(Math.cos(a) * T * .42, Math.sin(a) * T * .42); } x.stroke(); x.restore();
+          x.fillStyle = '#0b0c14'; x.beginPath(); x.arc(cx, cy + 2, 3.5, 0, 7); x.fill();
+          const bw = m.s - 18; x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(m.x + 9, m.y + m.s - 11, bw, 3); x.fillStyle = m.col; x.fillRect(m.x + 9, m.y + m.s - 11, bw * pr, 3);
+          if (flash) { x.strokeStyle = m.col; x.globalAlpha = flash; x.shadowColor = m.col; x.shadowBlur = 16; x.lineWidth = 2; x.strokeRect(m.x + 3, m.y + 3, m.s - 6, m.s - 6); x.shadowBlur = 0; x.globalAlpha = 1; }
+        } else {
+          const f = .55 + .25 * Math.sin(s * 7 + m.ph * 3) + .2 * Math.sin(s * 13.7 + m.ph);
+          const gr = x.createRadialGradient(cx, cy, 1, cx, cy, m.s * .42); gr.addColorStop(0, `rgba(255,220,140,${(.9 * f).toFixed(2)})`); gr.addColorStop(.45, `rgba(255,110,40,${(.6 * f).toFixed(2)})`); gr.addColorStop(1, 'rgba(255,60,20,0)');
+          x.fillStyle = gr; x.fillRect(m.x + 6, m.y + 6, m.s - 12, m.s - 12);
+        }
+      });
+      /* inserters: swing from the belt to the machine, carrying an item on the way in */
+      ins.forEach(n => {
+        const ph = ((s + n.ph) % n.p) / n.p, sw = ph < .5 ? ph * 2 : 2 - ph * 2, e = sw * sw * (3 - 2 * sw), base = n.up ? Math.PI / 2 : -Math.PI / 2, a = base + e * Math.PI * (n.up ? -1 : 1) * -1;
+        const L1 = T * .78, ex = n.x + Math.cos(a) * L1, ey = n.y + Math.sin(a) * L1;
+        x.strokeStyle = '#ffd400'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(n.x, n.y); x.lineTo(ex, ey); x.stroke();
+        x.fillStyle = '#2a2f45'; x.beginPath(); x.arc(n.x, n.y, 3, 0, 7); x.fill();
+        if (ph < .5) x.drawImage(sprites[ITEM.indexOf(n.col)], ex - 7, ey - 7, 14, 14);
+      });
+      /* drones flying between assemblers */
+      bots.forEach(b => {
+        const u = (((s - b.t0) % (b.d * 2)) + b.d * 2) % (b.d * 2) / b.d, k = u < 1 ? u : 2 - u, e = k * k * (3 - 2 * k);
+        const ax = b.a.x + b.a.s / 2, ay = b.a.y + b.a.s / 2, bx2 = b.b.x + b.b.s / 2, by2 = b.b.y + b.b.s / 2, px = ax + (bx2 - ax) * e, py = ay + (by2 - ay) * e - Math.sin(e * Math.PI) * 30;
+        x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(px + 10, py + 16, 6, 3, 0, 0, 7); x.fill();
+        x.fillStyle = '#c9d1ff'; x.beginPath(); x.arc(px, py, 3.8, 0, 7); x.fill();
+        x.fillStyle = b.col; x.shadowColor = b.col; x.shadowBlur = 10; x.beginPath(); x.arc(px, py, 1.8, 0, 7); x.fill(); x.shadowBlur = 0;
+      });
+    };
+    build(); const rs = () => { build(); draw(performance.now()); }; addEventListener('resize', rs);
+    const stop = bgLoop(draw, mob ? 24 : 30);
+    return () => { stop(); removeEventListener('resize', rs); };
   }
 };
 

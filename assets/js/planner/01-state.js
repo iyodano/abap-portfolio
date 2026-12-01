@@ -75,11 +75,11 @@ const DEF = () => ({
   habits: (LANG === 'es' ? ['Meditar', 'Ejercicio', 'Lectura', 'Sin móvil antes de las 9', 'Madrugar', 'Beber 2 L de agua'] : ['Meditation', 'Exercise', 'Reading', 'No phone before 9', 'Wake up early', 'Drink 2 L of water']).map(n => ({ id: uid(), n })), habitLog: {},
   home: null,
   tickets: [], seq: { ticket: 1190, req: 2052, bug: 322, task: 77 },
-  pnotes: [], rem: [],
+  pnotes: [], rem: [], events: [],
   work: { view: 'queue', sort: 'priority', type: 'all', lab: 'all', labels: [], showAllDone: false, daily: 3 },
-  tx: [], budget: 1800,
+  tx: [], budget: 1800, fin: { mode: 'month', day: 27, carry: true, hint: true },
   savings: [],
-  workouts: [], gym: { target: 4, types: null, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' } }, weight: [],
+  workouts: [], gym: { target: 4, types: null, from: null, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' } }, weight: [],
   quotes: { custom: [], fav: [] },
   water: {}, waterTarget: 8,
   focus: { done: {}, len: { pomodoro: 25, short: 5, long: 15 }, cur: null },
@@ -93,7 +93,10 @@ function migrate(o) {
   if (out.home && !Array.isArray(out.home.w)) out.home = null;
   if (!Array.isArray(out.work.labels)) out.work.labels = [];
   if (!Array.isArray(out.gym.types) || !out.gym.types.length) out.gym.types = GYM_DEF();
+  out.gym.plan = Object.assign(DEF().gym.plan, o.gym?.plan || {});    // older saves may have only some days planned
   if (!Array.isArray(out.pnotes)) out.pnotes = [];
+  if (!Array.isArray(out.events)) out.events = [];
+  out.fin = Object.assign(DEF().fin, o.fin || {});
   if (!out.profile.since) {                          // the day this planner started: the earliest thing in it, or today
     const T = ymd(new Date()), ds = [...(out.workouts || []).map(w => w.date), ...(out.weight || []).map(w => w.d), ...(out.tickets || []).map(t => t.createdAt && ymd(new Date(t.createdAt))), ...(out.pnotes || []).map(n => n.created && ymd(new Date(n.created)))].filter(x => x && x <= T).sort();
     out.profile.since = ds[0] || T;
@@ -200,6 +203,38 @@ function trackedOn(key) {
 
 /* ================= money / gym helpers ================= */
 const txIn = k => S.tx.filter(t => t.date.startsWith(k));
+/* ---------- money periods: a calendar month, or pay day to pay day ----------
+   With S.fin.mode = 'pay', a period starts on the pay day (S.fin.day). If a salary is logged up to 6 days before
+   or after that day, the period starts on the day it actually arrived. Periods are [s, e): e is the next start. */
+function payAnchor(y, m) {
+  const n = dim(y, m), nom = new Date(y, m, Math.min(S.fin.day || 1, n)), lo = ymd(addDays(nom, -6)), hi = ymd(addDays(nom, 6));
+  const sal = S.tx.filter(t => t.type === 'inc' && t.cat === 'salary' && t.date >= lo && t.date <= hi).map(t => t.date).sort()[0];
+  return sal || ymd(nom);
+}
+function perOf(key) {
+  key = key || tkey();
+  if (S.fin?.mode !== 'pay') { const s = key.slice(0, 8) + '01'; return { s, e: ymd(addMonths(pd(s), 1)), pay: false }; }
+  const d = pd(key), A = o => { const x = new Date(d.getFullYear(), d.getMonth() + o, 1); return payAnchor(x.getFullYear(), x.getMonth()); };
+  const as = [-2, -1, 0, 1, 2].map(A), s = as.filter(a => a <= key).pop() || as[0], e = as.find(a => a > s) || ymd(addMonths(pd(s), 1));
+  return { s, e, pay: true };
+}
+const perPrev = p => perOf(ymd(addDays(pd(p.s), -1)));
+const perNext = p => perOf(p.e);
+const perDays = p => daysBetween(pd(p.s), pd(p.e));
+const txP = p => S.tx.filter(t => t.date >= p.s && t.date < p.e);
+const spentP = p => sum(txP(p).filter(t => t.type === 'exp'), t => t.amt);
+const incomeP = p => sum(txP(p).filter(t => t.type === 'inc'), t => t.amt);
+/* what was left over before this period: everything in and out since the first income you logged */
+function carryP(p) {
+  if (!S.fin?.carry) return 0;
+  const first = S.tx.filter(t => t.type === 'inc').map(t => t.date).sort()[0]; if (!first || first >= p.s) return 0;
+  return sum(S.tx.filter(t => t.date >= first && t.date < p.s), t => t.type === 'inc' ? t.amt : -t.amt);
+}
+function perLabel(p, long) {
+  if (!p.pay) return cap(fd(p.s, { month: 'long', ...(long || p.s.slice(0, 4) != today().getFullYear() ? { year: 'numeric' } : {}) }));
+  const last = ymd(addDays(pd(p.e), -1)), o = { day: 'numeric', month: 'short' };
+  return `${fd(p.s, o).replace('.', '')} – ${fd(last, { ...o, ...(last.slice(0, 4) != today().getFullYear() ? { year: 'numeric' } : {}) }).replace('.', '')}`;
+}
 const spentIn = k => sum(txIn(k).filter(t => t.type === 'exp'), t => t.amt);
 const incomeIn = k => sum(txIn(k).filter(t => t.type === 'inc'), t => t.amt);
 const saved = g => sum(g.hist, h => h.a);
@@ -292,6 +327,16 @@ function seed() {
     rn(L('Renew the gym membership', 'Renovar la cuota del gym'), '', '', at(5, 10), 'monthly'),
   );
   S.rem = [];
+  // meetings and appointments for the day view
+  const ev = (days, s, e, t, c, rep = 'none', n = '') => ({ id: uid(), t, d: ymd(addDays(T, days)), s, e, rep, c, n });
+  const thu = (4 - T.getDay() + 7) % 7;
+  S.events = [
+    ev(0, '09:30', '09:45', L('Daily stand-up', 'Daily'), '#64D2FF', 'weekdays'),
+    ev(0, '12:00', '13:00', L('Sprint review', 'Revisión del sprint'), '#7D7AFF', 'none', L('Show the PDF export', 'Enseñar la exportación a PDF')),
+    ev(0, '16:30', '17:15', L('Call with finance', 'Llamada con Finanzas'), '#FF9F0A'),
+    ev(1, '11:00', '11:45', L('Dentist', 'Dentista'), '#FF375F', 'none', L('Calle Mayor 12', 'Calle Mayor 12')),
+    ev(thu || 7, '15:00', '15:30', L('1:1 with Marta', '1:1 con Marta'), '#30D158', 'weekly'),
+  ];
   // money
   const add = (d, type, cat, amt, note) => { if (ymd(d) <= K) S.tx.push({ id: uid(), date: ymd(d), type, cat, amt: Math.round(amt * 100) / 100, note }); };
   for (let m = -5; m <= 0; m++) {
@@ -332,7 +377,7 @@ function seed() {
 }
 function clearSample() {
   snapshot();
-  Object.assign(S, { goals: {}, rec: [], recDone: {}, monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, tickets: [], tx: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], sample: false });
+  Object.assign(S, { goals: {}, rec: [], recDone: {}, monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, tickets: [], tx: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], sample: false });
   S.work.labels = []; S.work.lab = 'all';
   S.focus.done = {}; save(); render(false);
   toast(L('Sample data cleared — it’s all yours now', 'Datos de ejemplo borrados: ahora es todo tuyo'), 'check', { undo: true });

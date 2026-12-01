@@ -22,16 +22,16 @@ P.gkpi = () => {
     ['scale', L('Bodyweight', 'Peso corporal'), last?.kg || 0, 'kg', dl != null ? `<b class="${dl <= 0 ? 'up' : 'down'}">${dl > 0 ? '+' : ''}${num(dl, 1)} kg</b> ${L('in 4 weeks', 'en 4 semanas')}` : L('log your first weigh-in', 'apunta tu primer pesaje')]];
   return `<div class="s12 g" data-part="gkpi" style="gap:16px">${k.map(([i, l, v, f, s]) => `<div class="card kpi s3"><div class="lb">${ic(i, 16)}${l}</div><div class="v" data-count="${v}" data-fmt="${f}">${v ? FMT[f](v) : '—'}</div><div class="sub">${s}</div></div>`).join('')}</div>`;
 };
-/* training calendar: starts the week you started (account creation or first workout), runs a year ahead */
+/* training calendar: starts on the day you choose (or, automatically, the day you started) and never ends —
+   more weeks are added as you scroll towards the future */
 const gymSince = () => [S.profile.since, ...S.workouts.map(w => w.date)].filter(Boolean).sort()[0] || tkey();
+const gymFrom = () => { const T = tkey(), f = S.gym.from || gymSince(); return f > T ? T : f; };
 const HC = 26;                                   // column pitch: 22px cell + 4px gap
-P.heat = () => {
-  const T = tkey(), s0 = gymSince() > T ? T : gymSince(), first = weekStartOf(pd(s0)), tw = weekStartOf(today());
-  const weeks = Math.max(53, Math.round((tw - first) / 6048e5) + 14), soon = ymd(addDays(today(), 14));
-  const cells = [], months = []; let lastLab = -9;
-  for (let c = 0; c < weeks; c++) {
+function heatCols(first, s0, c0, c1, st) {
+  const T = tkey(), soon = ymd(addDays(today(), 14)), cells = [], months = [];
+  for (let c = c0; c < c1; c++) {
     const wk = Array.from({ length: 7 }, (_, r) => addDays(first, c * 7 + r)), m = wk.find(d => d.getDate() === 1) || (c === 0 ? wk.find(d => ymd(d) >= s0) : null);
-    if (m && c - lastLab > 2) { const y = c === 0 || m.getMonth() === 0; months.push(`<span style="left:${c * HC}px"${y ? ' class="y"' : ''}>${cap(fd(m, { month: 'short' }).replace('.', ''))}${y ? ` <em>${m.getFullYear()}</em>` : ''}</span>`); lastLab = c; }
+    if (m && c - st.last > 2) { const y = c === 0 || m.getMonth() === 0; months.push(`<span style="left:${c * HC}px"${y ? ' class="y"' : ''}>${cap(fd(m, { month: 'short' }).replace('.', ''))}${y ? ` <em>${m.getFullYear()}</em>` : ''}</span>`); st.last = c; }
     for (let r = 0; r < 7; r++) {
       const d = wk[r], k = ymd(d), n = d.getDate();
       if (k < s0) { cells.push('<i class="b"></i>'); continue; }
@@ -39,20 +39,60 @@ P.heat = () => {
       const cls = [fut ? 'f' : 'p', k === T ? 't' : '', k === s0 ? 's' : '', n === 1 ? 'm1' : '', w.length ? 'w' : ''].filter(Boolean).join(' ');
       const bg = w.length ? (w.length > 1 ? `background:linear-gradient(135deg,${wcol(w[0].type)} 50%,${wcol(w[1].type)} 50%)` : `background:${wcol(w[0].type)}`) : '';
       const dot = fut && k <= soon && plan && plan !== 'Rest' ? `--pc:${wcol(plan)}` : '';
-      const tip = `${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${k === s0 ? ' · ' + L('your first day', 'tu primer día') : ''}${w.length ? ' · ' + w.map(x => `${wt(x.type)} ${x.min} min`).join(', ') : fut ? (dot ? ' · ' + L('plan', 'plan') + ': ' + wt(plan) : '') : ' · ' + L('tap to log a workout', 'pulsa para apuntar un entreno')}`;
+      const tip = `${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${k === s0 ? ' · ' + L('calendar starts', 'empieza el calendario') : ''}${w.length ? ' · ' + w.map(x => `${wt(x.type)} ${x.min} min`).join(', ') : fut ? (dot ? ' · ' + L('plan', 'plan') + ': ' + wt(plan) : '') : ' · ' + L('tap to log a workout', 'pulsa para apuntar un entreno')}`;
       cells.push(`<i class="${cls}${dot ? ' pl' : ''}" style="${bg}${bg && dot ? ';' : ''}${dot}" title="${esc(tip)}"${fut ? '' : ` data-a="heatDay" data-k="${k}" role="button" tabindex="-1"`}>${n}</i>`);
     }
   }
-  const ws = S.profile.weekStart ?? 1, used = [...new Set(S.workouts.map(w => w.type))];
-  return `<div class="card s8" data-part="heat"><div class="ch"><h3>${ic('cal', 17)}${L('Training calendar', 'Calendario de entrenos')}</h3><span class="r"><span class="faint hide-m hsince">${ic('flag', 13)}${L('since', 'desde el')} ${fd(pd(s0), { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+  return { cells, months };
+}
+P.heat = () => {
+  const s0 = gymFrom(), first = weekStartOf(pd(s0)), tw = weekStartOf(today()), toToday = Math.round((tw - first) / 6048e5);
+  const weeks = Math.max(53, toToday + 27, U.heatFirst === s0 ? U.heatW || 0 : 0), st = { last: -9 };
+  U.heatW = weeks; U.heatFirst = s0;
+  const { cells, months } = heatCols(first, s0, 0, weeks, st);
+  const ws = S.profile.weekStart ?? 1, used = [...new Set(S.workouts.map(w => w.type))], since = fd(pd(s0), { day: 'numeric', month: 'short', year: 'numeric' });
+  return `<div class="card s8" data-part="heat"><div class="ch"><h3>${ic('cal', 17)}${L('Training calendar', 'Calendario de entrenos')}</h3><span class="r"><button class="btn sm ghost hsince" data-a="heatFrom" title="${L('Choose where the calendar starts', 'Elige desde cuándo empieza el calendario')}" aria-label="${L(`Starts ${since}. Change`, `Empieza el ${since}. Cambiar`)}">${ic('flag', 14)}<span class="hide-m">${L('since', 'desde el')} ${since}</span></button>
     <span class="seg sm hnav"><button data-a="heatNav" data-d="-1" aria-label="${L('Earlier', 'Antes')}">${ic('cl', 15)}</button><button data-a="heatNav" data-d="0">${L('Today', 'Hoy')}</button><button data-a="heatNav" data-d="1" aria-label="${L('Later', 'Después')}">${ic('cr', 15)}</button></span></span></div>
     <div class="gcal"><div class="gdays"><span></span>${Array.from({ length: 7 }, (_, r) => `<span>${cap(dayName((ws + r) % 7, 'short').replace('.', ''))}</span>`).join('')}</div>
-      <div class="hscroll" id="gHeat" data-today="${Math.round((tw - first) / 6048e5)}"><div style="width:${weeks * HC - 4}px"><div class="hmonths">${months.join('')}</div><div class="gheat" style="grid-template-columns:repeat(${weeks},22px)">${cells.join('')}</div></div></div></div>
-    ${used.length ? `<div class="tbreak">${used.map(t => { const Lw = S.workouts.filter(w => w.type === t); return `<div><span><i style="background:${wcol(t)}"></i>${esc(wt(t))}</span><b data-count="${Lw.length}">${Lw.length}</b><span>${L('avg', 'media')} ${Math.round(sum(Lw, w => w.min) / Lw.length)} min</span></div>`; }).join('')}</div>` : `<p class="faint" style="margin:14px 0 0;font-size:13px">${L('Tap any day up to today to log a workout on it.', 'Pulsa cualquier día hasta hoy para apuntar un entreno en él.')}</p>`}</div>`;
+      <div class="hscroll" id="gHeat" data-today="${toToday}" data-s0="${s0}" data-lab="${st.last}"><div style="width:${weeks * HC - 4}px"><div class="hmonths">${months.join('')}</div><div class="gheat" style="grid-template-columns:repeat(${weeks},22px)">${cells.join('')}</div></div></div></div>
+    ${used.length ? `<div class="tbreak">${used.map(t => { const Lw = S.workouts.filter(w => w.type === t && w.date >= s0); return Lw.length ? `<div><span><i style="background:${wcol(t)}"></i>${esc(wt(t))}</span><b data-count="${Lw.length}">${Lw.length}</b><span>${L('avg', 'media')} ${Math.round(sum(Lw, w => w.min) / Lw.length)} min</span></div>` : ''; }).join('')}</div>` : `<p class="faint" style="margin:14px 0 0;font-size:13px">${L('Tap any day up to today to log a workout on it. The flag sets where the calendar starts.', 'Pulsa cualquier día hasta hoy para apuntar un entreno en él. Con la bandera eliges desde cuándo empieza el calendario.')}</p>`}</div>`;
 };
-const heatEdges = e => { e.classList.toggle('sl', e.scrollLeft > 4); e.classList.toggle('se', e.scrollLeft + e.clientWidth >= e.scrollWidth - 4); };
+/* half a year more, appended in place when you get near the end */
+function heatMore(e) {
+  const s0 = e.dataset.s0, first = weekStartOf(pd(s0)), c0 = U.heatW, c1 = c0 + 26, st = { last: +e.dataset.lab };
+  const { cells, months } = heatCols(first, s0, c0, c1, st), g = $('.gheat', e);
+  g.insertAdjacentHTML('beforeend', cells.join('')); $('.hmonths', e).insertAdjacentHTML('beforeend', months.join(''));
+  g.style.gridTemplateColumns = `repeat(${c1},22px)`; g.parentElement.style.width = `${c1 * HC - 4}px`;
+  e.dataset.lab = st.last; U.heatW = c1;
+}
+const heatEdges = e => {
+  if (e.scrollLeft + e.clientWidth > e.scrollWidth - e.clientWidth * 1.5) heatMore(e);
+  e.classList.toggle('sl', e.scrollLeft > 4); e.classList.toggle('se', e.scrollLeft + e.clientWidth >= e.scrollWidth - 4);
+};
 function heatToday(smooth) { const e = $('#gHeat'); if (!e) return; const x = Math.max(0, (+e.dataset.today) * HC - e.clientWidth * .35); smooth && !reduced() ? e.scrollTo({ left: x, behavior: 'smooth' }) : (e.scrollLeft = x); heatEdges(e); }
 document.addEventListener('scroll', e => { if (e.target.id === 'gHeat') heatEdges(e.target); }, true);
+A.heatFrom = () => {
+  const cur = gymFrom(), auto = gymSince(), T = today(), y = T.getFullYear(), fdl = d => fd(pd(d), { day: 'numeric', month: 'short', year: 'numeric' });
+  const pre = [[L('This month', 'Este mes'), ymd(new Date(y, T.getMonth(), 1))], [L(`1 Jan ${y}`, `1 ene ${y}`), `${y}-01-01`], [L('6 months ago', 'Hace 6 meses'), ymd(addMonths(T, -6))], [L('1 year ago', 'Hace 1 año'), ymd(addMonths(T, -12))], [L('2 years ago', 'Hace 2 años'), ymd(addMonths(T, -24))]];
+  if (S.workouts.length) pre.push([L('First workout', 'Primer entreno'), [...S.workouts].map(w => w.date).sort()[0]]);
+  modal(L('Where does the calendar start?', '¿Desde cuándo empieza el calendario?'), `
+    <p class="muted" style="margin:0 0 12px">${L('Pick an earlier day to log older workouts. Forwards, the calendar keeps going for as long as you scroll.', 'Elige un día anterior para apuntar entrenos más antiguos. Hacia delante, el calendario no se acaba: sigue mientras te desplaces.')}</p>
+    <div class="rqp" style="margin-bottom:12px">${pre.map(([t, v]) => `<button type="button" class="chip${v === cur ? ' acc' : ''}" data-a="heatFromPre" data-v="${v}">${t}</button>`).join('')}</div>
+    <label class="f">${L('Start date', 'Fecha de inicio')}<input class="in" type="date" name="from" value="${cur}" max="${tkey()}" required></label>
+    <p class="faint" style="margin:10px 0 0;font-size:13px">${L(`Automatic: ${fdl(auto)} (when you started).`, `Automático: ${fdl(auto)} (cuando empezaste).`)}</p>`, {
+    submit: L('Save', 'Guardar'),
+    extra: S.gym.from ? `<button type="button" class="btn ghost" data-a="heatFromAuto">${L('Back to automatic', 'Volver a automático')}</button>` : '',
+    onSubmit: v => {
+      if (!v.from) return false;
+      S.gym.from = v.from > tkey() ? tkey() : v.from; save(); heatReset();
+      const hid = S.workouts.filter(w => w.date < S.gym.from).length;
+      toast(hid ? L(`Starts ${fdl(S.gym.from)} · ${hid} older workout${hid === 1 ? '' : 's'} stay saved, just not shown here`, `Empieza el ${fdl(S.gym.from)} · ${hid} entreno${hid === 1 ? '' : 's'} anterior${hid === 1 ? '' : 'es'} sigue${hid === 1 ? '' : 'n'} guardado${hid === 1 ? '' : 's'}, solo no se ve${hid === 1 ? '' : 'n'} aquí`) : L(`Calendar starts ${fdl(S.gym.from)}`, `El calendario empieza el ${fdl(S.gym.from)}`), 'flag');
+    }
+  });
+};
+A.heatFromPre = el => { const i = $('#modal [name=from]'); if (i) i.value = el.dataset.v; $$('#modal .rqp .chip').forEach(c => c.classList.toggle('acc', c === el)); pop(el); };
+A.heatFromAuto = () => { S.gym.from = null; save(); closeModal(); heatReset(); toast(L('The calendar starts when you started again', 'El calendario vuelve a empezar cuando empezaste'), 'flag'); };
+function heatReset() { U.heatW = 0; refresh('heat'); const e = $('#gHeat'); if (e) { e.scrollLeft = 0; heatEdges(e); } }
 A.heatNav = el => { const d = +el.dataset.d, e = $('#gHeat'); if (!e) return; if (!d) return heatToday(true); e.scrollBy({ left: d * e.clientWidth * .8, behavior: reduced() ? 'auto' : 'smooth' }); };
 A.heatDay = el => { const w = woOn(el.dataset.k); workoutModal(w.length ? w[0] : { date: el.dataset.k }); };
 P.plan = () => {
