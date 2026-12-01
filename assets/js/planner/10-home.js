@@ -2,7 +2,7 @@
 PAGES.home = {
   t: 'Today', es: 'Hoy', ic: 'home',
   render() {
-    const T = today(), k = tkey(), gl = goalsFor(k), left = gl.filter(g => !g.done).length, list = homeW();
+    const T = today(), k = tkey(), gy = gymOn(k), gl = [...goalsFor(k), ...(gy ? [gy] : [])], left = gl.filter(g => !g.done).length, list = homeW();
     const evn = evOn(k).filter(e => toMin(e.e) > nowMin()).length;
     const sub = (left ? L(`<b>${left} task${left > 1 ? 's' : ''}</b> left today`, `<b>${left} tarea${left > 1 ? 's' : ''}</b> pendiente${left > 1 ? 's' : ''} hoy`)
       : gl.length ? L('<b>All tasks done</b> today', '<b>Todas las tareas hechas</b> hoy') : L('a clean slate today', 'hoy empiezas de cero'))
@@ -46,7 +46,7 @@ const WIDGETS = {
   clock: { p: 'clock', tone: '#5E5CE6', ic: 'clock', n: ['Clock & progress', 'Reloj y progreso'], d: ['Time, date and how much of the day, week, month and year has gone', 'Hora, fecha y cuánto llevas de día, semana, mes y año'], size: 's', sizes: ['s', 'm', 'l'] },
   weather: { p: 'wx', tone: '#64D2FF', ic: 'sun', n: ['Weather', 'El tiempo'], d: ['Now and the next four days', 'Ahora y los próximos cuatro días'], size: 's', sizes: ['s', 'm', 'l'] },
   quote: { p: 'quote', tone: '#AC8E68', ic: 'quote', n: ['Quote of the day', 'Frase del día'], d: ['Spanish writers, a new line every day', 'Escritores españoles, una frase nueva cada día'], size: 'l', sizes: ['m', 'l', 'xl', 'f'] },
-  calendar: { p: 'cal', tone: '#FF453A', ic: 'cal', n: ['Calendar', 'Calendario'], d: ['The month, with your planned tasks', 'El mes, con tus tareas planificadas'], size: 'm', sizes: ['m', 'l'] },
+  calendar: { p: 'cal', tone: '#FF453A', ic: 'cal', n: ['Calendar', 'Calendario'], d: ['The month, with a dot on busy days. Tap one to see it hour by hour', 'El mes, con un punto en los días con algo. Toca uno para verlo por horas'], size: 'm', sizes: ['m', 'l'] },
   focus: { p: 'focus', tone: '#BF5AF2', ic: 'bolt', n: ['Focus timer', 'Temporizador de foco'], d: ['Pomodoro with short and long breaks', 'Pomodoro con descansos cortos y largos'], size: 'm', sizes: ['s', 'm'] },
   habits: { p: 'habits', tone: '#FF9F0A', ic: 'flame', n: ['Habit tracker', 'Hábitos'], d: ['This week’s habits and your streaks', 'Los hábitos de la semana y tus rachas'], size: 'xl', sizes: ['l', 'xl', 'f'] },
   work: { p: 'worknow', tone: '#0A84FF', ic: 'work', n: ['Work', 'Trabajo'], d: ['What’s in progress and what’s next', 'Lo que está en curso y lo siguiente'], size: 'm', sizes: ['m', 'l'] },
@@ -208,27 +208,25 @@ function monthCells(y, m) {
 P.cal = () => {
   const sel = U.sel || tkey(), [y, m] = (U.calM || ymk(today())).split('-').map(Number), T = tkey();
   const cells = monthCells(y, m - 1), mk = `${y}-${pad(m)}`;
-  const planned = S.tasks.filter(t => !isRep(t) && t.d.startsWith(mk)).length;
+  const marks = cells.filter(d => d.getMonth() === m - 1).flatMap(d => dayMarks(ymd(d))), nE = marks.filter(x => x.k === 'ev').length, nT = marks.filter(x => x.k === 'task' || x.k === 'done').length, nG = marks.filter(x => x.k === 'gym').length;
+  const sumUp = !nE && !nT && !nG ? L('Nothing planned this month', 'Nada planificado este mes') : [nE ? L(`${nE} appointment${nE === 1 ? '' : 's'}`, `${nE} cita${nE === 1 ? '' : 's'}`) : '', nT ? L(`${nT} task${nT === 1 ? '' : 's'}`, `${nT} tarea${nT === 1 ? '' : 's'}`) : '', nG ? L(`${nG} gym session${nG === 1 ? '' : 's'}`, `${nG} ${nG === 1 ? 'sesión' : 'sesiones'} de gym`) : ''].filter(Boolean).join(' · ');
   return `<div class="card s4 col-flex" data-part="cal">
     <div class="ch"><h3>${ic('cal', 17)}${cap(fd(new Date(y, m - 1, 1), { month: 'long', year: 'numeric' }))}</h3>
       <span class="r"><button class="btn sm ic ghost" data-a="calNav" data-d="-1" aria-label="${L('Previous month', 'Mes anterior')}">${ic('cl', 16)}</button><button class="btn sm ghost" data-a="calToday">${L('Today', 'Hoy')}</button><button class="btn sm ic ghost" data-a="calNav" data-d="1" aria-label="${L('Next month', 'Mes siguiente')}">${ic('cr', 16)}</button></span></div>
     <div class="cal"><div class="hd">${wdNames().map(w => `<span>${w.slice(0, 2)}</span>`).join('')}</div>
     <div class="gd">${cells.map(d => {
-      const k = ymd(d), gs = oneOffs(k);
-      const dots = gs.slice(0, 3).map(g => `<i class="${(g.target > 1 ? g.count >= g.target : g.done) ? '' : 'a'}"></i>`).join('');
-      return `<button class="dd${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" data-a="pickDay" data-k="${k}" aria-label="${fd(d, { day: 'numeric', month: 'long' })}"><span class="n">${d.getDate()}</span>${dots ? `<span class="dots">${dots}</span>` : ''}</button>`;
+      const k = ymd(d), mk = dayMarks(k), ne = mk.filter(x => x.k === 'ev').length, nt = mk.length - ne;
+      const dots = mk.slice(0, 3).map(x => `<i style="background:${x.c}"></i>`).join('');
+      const what = [ne ? L(`${ne} appointment${ne === 1 ? '' : 's'}`, `${ne} cita${ne === 1 ? '' : 's'}`) : '', nt ? L(`${nt} more`, `${nt} más`) : ''].filter(Boolean).join(', ');
+      return `<button class="dd${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${mk.length ? ' has' : ''}" data-a="pickDay" data-k="${k}" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}${what ? ' · ' + what : ''} · ${L('see it hour by hour', 'verlo por horas')}"><span class="n">${d.getDate()}</span>${dots ? `<span class="dots">${dots}</span>` : ''}</button>`;
     }).join('')}</div></div>
-    <div class="row sb push" style="padding-top:12px"><span class="faint" style="font-size:13px">${L(`${planned} task${planned === 1 ? '' : 's'} planned this month`, `${planned} tarea${planned === 1 ? '' : 's'} planificada${planned === 1 ? '' : 's'} este mes`)}</span><a class="lnk" href="#planner" data-go="planner">${L('Open the planner', 'Abrir el planificador')} ${ic('right', 14)}</a></div>
+    <div class="row sb push" style="padding-top:12px"><span class="faint" style="font-size:13px">${sumUp}</span><a class="lnk" href="#planner" data-go="planner">${L('Open the planner', 'Abrir el planificador')} ${ic('right', 14)}</a></div>
   </div>`;
 };
 A.calNav = el => { const d = pd((U.calM || ymk(today())) + '-01'); U.calM = ymk(addMonths(d, +el.dataset.d)); refresh('cal', 'mgoals'); slideIn($('[data-part="cal"] .gd'), +el.dataset.d); };
 A.calToday = () => { U.calM = ymk(today()); U.sel = tkey(); refresh('cal', 'goals', 'mgoals'); };
-A.pickDay = el => {
-  U.sel = el.dataset.k; const m = el.dataset.k.slice(0, 7), moved = m !== (U.calM || ymk(today())); if (moved) U.calM = m;
-  refresh('cal', 'goals', 'pday', ...(moved ? ['mgrid', 'mgoals'] : []));
-  if (!moved) $$('.mc').forEach(c => c.classList.toggle('sel', c.dataset.k === U.sel));
-  pop($(`[data-part="cal"] [data-k="${U.sel}"] .n`)); const pd0 = $('[data-part="pday"]'); if (pd0 && !reduced()) pd0.animate([{ opacity: .4, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 380, easing: CB });
-};
+/* a day in the home calendar opens the Planner on that day, hour by hour */
+A.pickDay = el => { const k = el.dataset.k; U.sel = k; U.calM = k.slice(0, 7); U.pv = 'month'; pop($('.n', el)); setTimeout(() => go('planner').then(() => openDay(k)), reduced() ? 0 : 140); };
 function slideIn(el, dir) { if (el && !reduced()) el.animate([{ opacity: 0, transform: `translateX(${dir * 24}px)`, filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 460, easing: CB }); }
 
 /* ---------- goals (shared by Today + Planner) ---------- */
@@ -251,7 +249,7 @@ function goalAdd(key, ctx) {
   const d = pd(key);
   return `<form data-f="addGoal" data-ctx="${ctx}">
     <div class="addg"><input type="text" id="gIn-${ctx}" name="text" placeholder="${L('Add a task or appointment…', 'Añade una tarea o cita…')}" autocomplete="off" maxlength="160" aria-label="${L('New task', 'Nueva tarea')}" data-inp="gQ" data-ctx="${ctx}">
-      <label class="datebtn" title="${L('Plan it for another day', 'Planifícala para otro día')}">${ic('cal', 14)}<span>${shortDay(key)}</span><input type="date" name="date" value="${key}" data-ch="gDate" aria-label="${L('Date', 'Fecha')}"></label>
+      <label class="datebtn" title="${L('Plan it for another day', 'Planifícala para otro día')}">${ic('cal', 14)}<span>${shortDay(key)}</span><input type="date" name="date" value="${key}" data-ch="gDate" data-pk-dots aria-label="${L('Date', 'Fecha')}"></label>
       <button type="button" class="btn sm ic ghost" data-a="gOpts" aria-label="${L('All the options', 'Todas las opciones')}">${ic('more', 16)}</button>
       <button class="btn sm ic pri" aria-label="${L('Add', 'Añadir')}">${ic('plus', 16, '', 2.4)}</button></div>
     <div class="pqp" id="gQP-${ctx}"></div>
@@ -436,7 +434,7 @@ P.hnote = () => {
 /* ---------- your day: three rings to close (goals, habits, work done) ---------- */
 const RING_COL = { goals: 'var(--acc)', habits: '#FF9F0A', work: '#0A84FF' };
 function dayRings() {
-  const k = tkey(), gs = goalsFor(k), gd = sum(gs, g => Math.min(1, g.count / g.target));
+  const k = tkey(), gy = gymOn(k), gs = [...goalsFor(k), ...(gy ? [{ count: gy.done ? 1 : 0, target: 1 }] : [])], gd = sum(gs, g => Math.min(1, g.count / g.target));   // the gym counts as one more task
   const hd = S.habits.filter(h => S.habitLog[k]?.[h.id]).length, wd = S.tickets.filter(t => t.status === 'done' && t.doneAt && ymd(new Date(t.doneAt)) === k).length;
   const open = S.tickets.filter(t => t.status === 'doing' || t.status === 'todo' || t.status === 'test').length, wt0 = wd + open;   // done today out of everything still on your plate (blocked ones wait on others)
   return [

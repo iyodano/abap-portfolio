@@ -79,7 +79,7 @@ const DEF = () => ({
   work: { view: 'queue', sort: 'priority', type: 'all', lab: 'all', labels: [], showAllDone: false, daily: 3 },
   tx: [], budget: 1800, fin: { mode: 'month', day: 27, carry: true, hint: true },
   savings: [],
-  workouts: [], gym: { target: 4, types: null, from: null, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' } }, weight: [],
+  workouts: [], gym: { target: 4, types: null, from: null, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' }, times: {}, at: {}, off: {}, al: 15, fired: '' }, weight: [],
   quotes: { custom: [], fav: [] },
   water: {}, waterTarget: 8,
   focus: { done: {}, len: { pomodoro: 25, short: 5, long: 15 }, cur: null },
@@ -94,6 +94,7 @@ function migrate(o) {
   if (!Array.isArray(out.work.labels)) out.work.labels = [];
   if (!Array.isArray(out.gym.types) || !out.gym.types.length) out.gym.types = GYM_DEF();
   out.gym.plan = Object.assign(DEF().gym.plan, o.gym?.plan || {});    // older saves may have only some days planned
+  { const old = ymd(addDays(today(), -60)); for (const m of ['at', 'off']) { out.gym[m] = out.gym[m] || {}; for (const k of Object.keys(out.gym[m])) if (k < old) delete out.gym[m][k]; } out.gym.times = out.gym.times || {}; }
   if (!Array.isArray(out.pnotes)) out.pnotes = [];
   if (!Array.isArray(out.events)) out.events = [];
   out.fin = Object.assign(DEF().fin, o.fin || {});
@@ -272,6 +273,15 @@ const spentIn = k => sum(txIn(k).filter(t => t.type === 'exp'), t => t.amt);
 const incomeIn = k => sum(txIn(k).filter(t => t.type === 'inc'), t => t.amt);
 const saved = g => sum(g.hist, h => h.a);
 const woOn = key => S.workouts.filter(w => w.date === key);
+/* the gym as part of your days: a session on the training days of the weekly plan (from today on, unless you skip that day),
+   at the weekly time or a time moved for that day only, and any day with a workout logged. It counts like a task. */
+function gymOn(k) {
+  const wd = pd(k).getDay(), w = woOn(k), ty = S.gym.plan?.[wd], plan = ty && ty !== 'Rest';
+  if (!w.length && (!plan || k < tkey() || S.gym.off?.[k])) return null;
+  const type = w[0]?.type || ty, s = S.gym.at?.[k] ?? S.gym.times?.[wd] ?? '';
+  const last = w.length ? null : S.workouts.reduce((a, x) => x.type === type && (!a || x.date > a.date) ? x : a, null);
+  return { k, type, s, done: w.length > 0, w, dur: w[0]?.min || (last ? Math.max(15, Math.round(last.min / 15) * 15) : type === 'Cardio' ? 45 : 60), text: `Gym · ${wt(type)}`, c: wcol(type) };
+}
 function weekWorkouts(d = today()) { const s = weekStartOf(d); return Array.from({ length: 7 }, (_, i) => woOn(ymd(addDays(s, i))).length > 0); }
 function weekStreak() {
   let n = 0; let s = weekStartOf(today());
@@ -298,7 +308,7 @@ function seed() {
   S.tasks.push(
     tsk(L('Plan my day', 'Planificar el día'), 0, { done: true }), tsk(L('Deep work sessions', 'Bloques de trabajo profundo'), 0, { target: 2, count: 1 }), tsk(L('Read 20 pages', 'Leer 20 páginas'), 0, { target: 20, count: 8 }),
     tsk(L(`Review ${fd(T, { month: 'long' })} budget`, `Revisar el presupuesto de ${fd(T, { month: 'long' })}`), 0), tsk(L('Call mum', 'Llamar a mamá'), 0, { s: '19:30', al: 0 }),
-    tsk(L('Send the weekly report to the team', 'Enviar el informe semanal al equipo'), 1, { s: '10:00', al: 0 }), tsk(L('Gym — push day', 'Gym: día de empuje'), 1),
+    tsk(L('Send the weekly report to the team', 'Enviar el informe semanal al equipo'), 1, { s: '10:00', al: 0 }),
     tsk(L('Change the car oil', 'Cambiar el aceite del coche'), 3), tsk(L('Order new running shoes', 'Pedir zapatillas de correr nuevas'), -2),
     tsk(L('Write my year in review', 'Escribir el resumen de mi año'), `${Y}-12-31`), tsk(L(`Start the ${Y + 1} reading list`, `Empezar la lista de lectura de ${Y + 1}`), `${Y + 1}-01-01`),
   );
@@ -409,6 +419,7 @@ function seed() {
     const step = Math.floor((84 - i) / 21) * 2.5;
     S.workouts.push({ id: uid(), date: ymd(d), type: ty, min: ty === 'Cardio' ? 35 + Math.floor(R() * 15) : 50 + Math.floor(R() * 25), notes: '', ex: EX[ty].map(([n, s, r, kg]) => ({ n, sets: s, reps: r, kg: kg ? kg + (kg >= 40 ? step : 0) : 0 })) });
   }
+  S.gym.times = { 1: '18:30', 2: '18:30', 3: '07:30', 4: '18:30', 5: '18:00' };
   for (let i = 12; i >= 0; i--) S.weight.push({ d: ymd(addDays(T, -i * 7 - 1)), kg: Math.round((78.6 - (12 - i) * .15 + (R() - .5) * .5) * 10) / 10 });
 }
 function clearSample() {

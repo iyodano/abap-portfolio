@@ -100,8 +100,8 @@ function savingsModal(g) {
   modal(g ? L('Edit savings goal', 'Editar meta de ahorro') : L('New savings goal', 'Nueva meta de ahorro'), `
     <label class="f">${L('Name', 'Nombre')}<input class="in" name="n" value="${esc(g?.n || '')}" placeholder="${L('e.g. Emergency fund, Trip to Japan', 'p. ej. Fondo de emergencia, Viaje a Japón')}" required maxlength="60"></label>
     <div class="grid2"><label class="f">${L('Target', 'Objetivo')} (${esc(S.profile.currency)})<input class="in" name="target" inputmode="decimal" value="${g?.target || ''}" placeholder="5000" required></label>
-    ${g ? `<label class="f">${dl}<input class="in" type="month" name="deadline" value="${g.deadline || ''}"></label>` : `<label class="f">${L('Already saved', 'Ya ahorrado')}<input class="in" name="start" inputmode="decimal" placeholder="0"></label>`}</div>
-    ${g ? '' : `<label class="f">${dl}<input class="in" type="month" name="deadline"></label>`}
+    ${g ? `<label class="f">${dl}<input class="in" type="month" name="deadline" value="${g.deadline || ''}" data-pk-clear></label>` : `<label class="f">${L('Already saved', 'Ya ahorrado')}<input class="in" name="start" inputmode="decimal" placeholder="0"></label>`}</div>
+    ${g ? '' : `<label class="f">${dl}<input class="in" type="month" name="deadline" data-pk-clear></label>`}
     <div class="fld"><span>${L('Colour', 'Color')}</span><div class="sw">${SWATCH.map(c => `<button type="button" class="${c === c0 ? 'on' : ''}" style="background:${c}" data-a="swPick" data-c="${c}" aria-label="${L('Colour', 'Color')} ${c}"></button>`).join('')}<input type="hidden" name="c" value="${c0}"></div></div>`,
     {
       submit: g ? L('Save', 'Guardar') : L('Create goal', 'Crear meta'), onSubmit: v => {

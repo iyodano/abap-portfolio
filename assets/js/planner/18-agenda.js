@@ -5,10 +5,18 @@ const EVCOLS = ['#0A84FF', '#64D2FF', '#30D158', '#FFD60A', '#FF9F0A', '#FF375F'
 const toMin = s => { const [h, m] = String(s || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 const toHM = m => `${pad(Math.floor(clamp(m, 0, 1439) / 60))}:${pad(Math.round(clamp(m, 0, 1439) % 60))}`;
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+/* small coloured marks for a day (home calendar, date pickers): appointments in their colour, pending tasks in the accent,
+   ticket due dates in blue, finished tasks grey. Things that happen every day or every weekday are left out. */
+function dayMarks(k) {
+  const flood = r => r === 'daily' || r === 'weekdays', ts = tasksOn(k).filter(t => !flood(t.rec));
+  const g = gymOn(k);
+  return [...evOn(k).filter(e => !flood(e.rep)).map(e => ({ c: e.c || EVCOLS[0], k: 'ev' })), ...(g ? [{ c: g.done ? 'var(--ink4)' : g.c, k: 'gym' }] : []), ...ts.filter(t => !t.done).map(() => ({ c: 'var(--acc)', k: 'task' })),
+    ...S.tickets.filter(t => t.due === k && t.status !== 'done').map(() => ({ c: '#0A84FF', k: 'due' })), ...ts.filter(t => t.done).map(() => ({ c: 'var(--ink4)', k: 'done' }))];
+}
 const evOn = key => S.events.filter(e => repOn(e.d, e.rep, key, e.skip, e.until)).sort((a, b) => a.s.localeCompare(b.s));
 const ALS = () => [['', L('No alert', 'Sin aviso')], ['0', L('At the time', 'A la hora')], ['5', L('5 min before', '5 min antes')], ['10', L('10 min before', '10 min antes')], ['15', L('15 min before', '15 min antes')], ['30', L('30 min before', '30 min antes')], ['60', L('1 h before', '1 h antes')], ['1440', L('The day before', 'El día antes')]];
 const alName = a => a == null ? '' : (ALS().find(x => x[0] === String(a)) || ['', ''])[1].toLowerCase();
-const durName = m => m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m / 60} h`;
+const durName = m => m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${pad(m % 60)}` : `${m / 60} h`;
 const evParts = () => ['mgrid', 'pday', 'agenda', 'cal', 'rings', 'pnotes', 'pnw', 'goals'];
 const agendaRefresh = () => { refresh(...evParts()); remBadge(); if (DV) dvRender(true); };
 
@@ -119,9 +127,9 @@ function itemFields(f) {
   const ev = f.k === 'ev', rep = isRep(f);
   return `<div class="seg sm" id="segItK"><button type="button" class="${ev ? '' : 'on'}" data-a="itKind" data-v="task">${ic('check', 14)}${L('Task', 'Tarea')}</button><button type="button" class="${ev ? 'on' : ''}" data-a="itKind" data-v="ev">${ic('cal', 14)}${L('Appointment', 'Cita')}</button></div><input type="hidden" name="k" value="${ev ? 'ev' : 'task'}">
     <input class="in" name="t" value="${esc(f.t || '')}" placeholder="${ev ? L('Meeting, dentist, mechanic…', 'Reunión, dentista, mecánico…') : L('What do you need to do?', '¿Qué tienes que hacer?')}" maxlength="160" autocomplete="off" required aria-label="${L('Title', 'Título')}">
-    <div class="evr"><label class="mini">${rep ? L('From', 'Desde') : L('Day', 'Día')}<input class="in" type="date" name="d" value="${f.d || tkey()}"></label>
-      <label class="mini">${ev ? L('Starts', 'Empieza') : L('Time (optional)', 'Hora (opcional)')}<input class="in" type="time" name="s" value="${f.s || ''}" step="300"${ev ? ' required' : ''}></label>
-      ${ev ? `<label class="mini">${L('Ends', 'Termina')}<input class="in" type="time" name="e" value="${f.e || ''}" step="300"></label>` : ''}</div>
+    <div class="evr"><label class="mini">${rep ? L('From', 'Desde') : L('Day', 'Día')}<input class="in" type="date" name="d" value="${f.d || tkey()}" data-pk-dots></label>
+      <label class="mini">${ev ? L('Starts', 'Empieza') : L('Time (optional)', 'Hora (opcional)')}<input class="in" type="time" name="s" value="${f.s || ''}" step="300"${ev ? ' required' : ' data-pk-clear'}></label>
+      ${ev ? `<label class="mini">${L('Ends', 'Termina')}<input class="in" type="time" name="e" value="${f.e || ''}" step="300" data-pk-clear></label>` : ''}</div>
     <div class="evr"><label class="mini">${L('Repeat', 'Repetir')}<select class="in" name="rep">${REPS().map(([v, n]) => `<option value="${v}"${(f.rep || 'none') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="mini">${L('Alert', 'Aviso')}<select class="in" name="al">${ALS().map(([v, n]) => `<option value="${v}"${String(f.al ?? '') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       ${ev ? '' : `<label class="mini" style="flex:0 0 86px">${L('Times', 'Veces')}<input class="in" type="number" name="target" min="1" max="999" value="${f.target || 1}"></label>`}</div>
@@ -167,13 +175,14 @@ A.tkToday = () => { const n = overdueTasks(); n.forEach(t => { t.d = tkey(); t.f
 
 /* ---------- "Your agenda" on Today: what's next, then today, tomorrow and the next days ---------- */
 function agendaDays(n = 8) {
-  return Array.from({ length: n }, (_, i) => { const k = ymd(addDays(today(), i)); return { k, tasks: tasksOn(k), evs: evOn(k) }; });
+  return Array.from({ length: n }, (_, i) => { const k = ymd(addDays(today(), i)); return { k, tasks: tasksOn(k), evs: evOn(k), gym: gymOn(k) }; });
 }
 function untilTxt(ms) { const m = Math.max(1, Math.round(ms / 6e4)); return m < 60 ? L(`in ${m} min`, `en ${m} min`) : m < 1440 ? L(`in ${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`, `en ${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`) : L(`in ${Math.round(m / 1440)} days`, `en ${Math.round(m / 1440)} días`); }
 const atTime = (k, s) => { const d = pd(k); d.setHours(...s.split(':').map(Number), 0, 0); return d.getTime(); };
 function nextUp(days) {
   const now = Date.now(); let cur = null, nx = null;
-  for (const { k, tasks, evs } of days) {
+  for (const { k, tasks, evs, gym } of days) {
+    if (gym?.s && !gym.done) { const a = atTime(k, gym.s), b = a + gym.dur * 6e4, it = { t: gym.text, s: gym.s, e: toHM(toMin(gym.s) + gym.dur), c: gym.c }; if (a <= now && b > now) cur ||= { k, it, ev: true, a, b }; else if (a > now && (!nx || a < nx.a)) nx = { k, it, ev: true, a }; }
     for (const e of evs) { const a = atTime(k, e.s), b = atTime(k, e.e); if (a <= now && b > now) cur ||= { k, it: e, ev: true, a, b }; else if (a > now && (!nx || a < nx.a)) nx = { k, it: e, ev: true, a }; }
     for (const t of tasks) if (t.s && !t.done) { const a = atTime(k, t.s); if (a > now && (!nx || a < nx.a)) nx = { k, it: t, ev: false, a }; }
     if (nx && k > tkey()) break;
@@ -184,6 +193,9 @@ function planRow(k, x, ev, past) {
   if (ev) { const dur = toMin(x.e) - toMin(x.s); return `<div class="pr ev${past ? ' past' : ''}" style="--c:${x.c || EVCOLS[0]}" data-a="openEvEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0"><span class="tm">${x.s}</span><i class="bar"></i><span class="tt">${esc(x.t)}</span><span class="mt">${durName(dur)}${x.al != null ? ic('bell', 12) : ''}${isRep(x) ? ic('repeat', 12) : ''}</span></div>`; }
   return `<div class="pr task${x.done ? ' dn' : ''}"><button class="ck${x.done ? ' on' : ''}" data-a="tkTog" data-id="${x.id}" data-k="${k}" aria-label="${x.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 12, '', 3)}</button>${x.s ? `<span class="tm">${x.s}</span>` : ''}<span class="tt" data-a="openTaskEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0">${esc(x.text)}</span><span class="mt">${x.target > 1 ? `${x.count}/${x.target}` : ''}${x.note ? ic('note', 12) : ''}${x.al != null && x.s ? ic('bell', 12) : ''}${x.rec ? ic('repeat', 12) : ''}</span></div>`;
 }
+function gymRow(k, g) {
+  return `<div class="pr task gym${g.done ? ' dn' : ''}" style="--c:${g.c}"><button class="ck${g.done ? ' on' : ''}" data-a="gymTog" data-k="${k}" aria-label="${g.done ? L('Undo the workout', 'Quitar el entreno') : L('Log the workout', 'Apuntar el entreno')}">${ic('check', 12, '', 3)}</button>${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tt" data-a="gymMenu" data-k="${k}" role="button" tabindex="0">${ic('gym', 13)}${esc(g.text)}</span><span class="mt">${durName(g.dur)}${g.s && S.gym.al != null && !g.done ? ic('bell', 12) : ''}</span></div>`;
+}
 P.agenda = () => {
   const days = agendaDays(), T = tkey(), nm0 = nowMin(), od = overdueTasks(), { cur, nx } = nextUp(days);
   const hero = cur ? `<div class="phero now" style="--c:${cur.it.c || EVCOLS[0]}"><span>${L('Now', 'Ahora')} · ${L('until', 'hasta las')} ${cur.it.e}</span><b>${esc(cur.it.t)}</b></div>`
@@ -191,18 +203,20 @@ P.agenda = () => {
       : `<div class="phero calm"><span>${L('Nothing with a time in the next days', 'Nada con hora en los próximos días')}</span><b>${L('Clear schedule', 'Agenda despejada')}</b></div>`;
   let rows = '', count = 0; const MAX = 14;
   if (od.length) rows += `<div class="psec od"><span>${L('Overdue', 'Atrasadas')} · ${od.length}</span><button class="btn sm ghost" data-a="tkToday">${L('Move to today', 'Pasar a hoy')}</button></div>${od.slice(0, 3).map(t => planRow(t.d, taskAt(t, t.d), false)).join('')}`;
-  for (const { k, tasks, evs } of days) {
-    const isT = k === T, untimed = tasks.filter(t => !t.s), timed = [...tasks.filter(t => t.s).map(t => ({ m: toMin(t.s), h: x => planRow(k, t, false) })), ...evs.map(e => ({ m: toMin(e.s), e: toMin(e.e), h: x => planRow(k, e, true, isT && toMin(e.e) <= nm0) }))].sort((a, b) => a.m - b.m);
-    if (!isT && !untimed.length && !timed.length) continue;
+  for (const { k, tasks, evs, gym } of days) {
+    const isT = k === T, untimed = tasks.filter(t => !t.s), timed = [...tasks.filter(t => t.s).map(t => ({ m: toMin(t.s), h: x => planRow(k, t, false) })), ...evs.map(e => ({ m: toMin(e.s), e: toMin(e.e), h: x => planRow(k, e, true, isT && toMin(e.e) <= nm0) })), ...(gym?.s ? [{ m: toMin(gym.s), h: x => gymRow(k, gym) }] : [])].sort((a, b) => a.m - b.m);
+    const gu = gym && !gym.s ? gym : null, nAll = tasks.length + (gym ? 1 : 0), nDone = tasks.filter(t => t.done).length + (gym?.done ? 1 : 0);
+    if (!isT && !untimed.length && !timed.length && !gu) continue;
     if (!isT && count >= MAX) break;
     const pend = untimed.filter(t => !t.done), done = untimed.filter(t => t.done);
-    let body = pend.map(t => planRow(k, t, false)).join('');
+    let body = (gu && !gu.done ? gymRow(k, gu) : '') + pend.map(t => planRow(k, t, false)).join('');
     let nowDone = !isT;
     for (const x of timed) { if (!nowDone && x.m > nm0) { body += `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>`; nowDone = true; } body += x.h(); }
-    if (!nowDone && (tasks.length || evs.length)) body += `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>`;
+    if (!nowDone && (tasks.length || evs.length || gym)) body += `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>`;
     if (isT && done.length) body += done.map(t => planRow(k, t, false)).join('');
-    count += pend.length + timed.length;
-    rows += `<div class="psec"><span>${isT ? L('Today', 'Hoy') : cap(relDay(k))}</span>${isT ? `<small>${tasks.filter(t => t.done).length}/${tasks.length} ${L('done', 'hechas')}</small>` : `<small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small>`}</div>${body || `<div class="pempty">${L('Nothing for today yet.', 'Nada para hoy todavía.')}</div>`}`;
+    if (isT && gu?.done) body += gymRow(k, gu);
+    count += pend.length + timed.length + (gu ? 1 : 0);
+    rows += `<div class="psec"><span>${isT ? L('Today', 'Hoy') : cap(relDay(k))}</span>${isT ? `<small>${nDone}/${nAll} ${L('done', 'hechas')}</small>` : `<small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small>`}</div>${body || `<div class="pempty">${L('Nothing for today yet.', 'Nada para hoy todavía.')}</div>`}`;
   }
   return `<div class="card col-flex plan" data-part="agenda"><div class="ch"><h3>${ic('cal', 17)}${L('Your agenda', 'Tu agenda')}</h3><span class="r"><button class="btn sm ghost" data-a="qAdd" title="${L('Add with all the options', 'Añadir con todas las opciones')}">${ic('more', 15)}</button><a class="lnk" href="#planner" data-go="planner">${L('Planner', 'Planificador')} ${ic('right', 14)}</a></span></div>
     ${hero}
@@ -231,7 +245,7 @@ function dvRender(keepScroll) {
 }
 function dvScroll(first) {
   const b = $('#sheet .sh-b'), tl = $('#dvTl'); if (!b || !tl) return;
-  const its = evOn(DV.key).map(e => toMin(e.s)).concat(tasksOn(DV.key).filter(t => t.s).map(t => toMin(t.s)));
+  const g = gymOn(DV.key), its = evOn(DV.key).map(e => toMin(e.s)).concat(tasksOn(DV.key).filter(t => t.s).map(t => toMin(t.s)), g?.s ? [toMin(g.s)] : []);
   const at = DV.key === tkey() ? nowMin() : its.length ? Math.min(...its) : 8 * 60, y = tl.offsetTop + at / 60 * HPX();
   const top = y < b.clientHeight * .72 ? 0 : y - b.clientHeight * .32;
   b.scrollTo({ top: Math.max(0, top), behavior: first || reduced() ? 'auto' : 'smooth' });
@@ -255,10 +269,11 @@ function tlLayout(items) {
 }
 function dayHTML() {
   const key = DV.key, d = pd(key), T = tkey(), isT = key === T, hp = HPX();
-  const ts = tasksOn(key), dues = S.tickets.filter(t => t.due === key && t.status !== 'done'), wo = woOn(key), plan = S.gym.plan[d.getDay()];
+  const ts = tasksOn(key), dues = S.tickets.filter(t => t.due === key && t.status !== 'done'), gy = gymOn(key);
   const items = tlLayout([
     ...evOn(key).map(e => ({ kind: 'ev', id: e.id, t: e.t, s: toMin(e.s), e: Math.max(toMin(e.s) + 15, toMin(e.e) || toMin(e.s) + 60), c: e.c || EVCOLS[0], rep: e.rep, n: e.n, al: e.al })),
     ...ts.filter(t => t.s).map(t => { const s = toMin(t.s); return { kind: 'task', id: t.id, t: t.text, s, e: s + 30, c: 'var(--acc)', rep: t.rec, done: t.done, al: t.al }; }),
+    ...(gy?.s ? [{ kind: 'gym', id: 'gym', t: gy.text, s: toMin(gy.s), e: Math.min(1440, toMin(gy.s) + gy.dur), c: gy.c, done: gy.done, al: gy.done ? null : S.gym.al }] : []),
   ]);
   const nm0 = nowMin(), f = DV.form;
   return `<div class="sh-h dvh"><div class="dvt"><b>${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span class="chip${isT ? ' acc' : ''}">${esc(relDay(key))}</span></div><span style="flex:1"></span>
@@ -270,15 +285,16 @@ function dayHTML() {
         <div class="row" style="gap:8px">${f.id ? (isRep(f) ? `<button type="button" class="btn sm ghost danger" data-a="dvDel" data-all="0">${L('Delete this day', 'Borrar este día')}</button><button type="button" class="btn sm ghost danger" data-a="dvDel" data-all="1">${L('Delete all', 'Borrar todos')}</button>` : `<button type="button" class="btn sm ghost danger" data-a="dvDel" data-all="1">${L('Delete', 'Borrar')}</button>`) : ''}
         <span style="flex:1"></span><button type="button" class="btn sm ghost" data-a="dvCancel">${L('Cancel', 'Cancelar')}</button><button class="btn sm pri">${f.id ? L('Save', 'Guardar') : L('Add', 'Añadir')}</button></div></form>` : ''}
       <div class="dvall">
-        <div class="dvsec">${ic('check', 14)}${L('Tasks', 'Tareas')}<span>${ts.filter(g => g.done).length}/${ts.length}</span></div>
+        <div class="dvsec">${ic('check', 14)}${L('Tasks', 'Tareas')}<span>${ts.filter(g => g.done).length + (gy?.done ? 1 : 0)}/${ts.length + (gy ? 1 : 0)}</span></div>
+        ${gy ? `<div class="dvg gym${gy.done ? ' done' : ''}" style="--c:${gy.c}"><button class="ck${gy.done ? ' on' : ''}" data-a="gymTog" data-k="${key}" aria-label="${gy.done ? L('Undo the workout', 'Quitar el entreno') : L('Log the workout', 'Apuntar el entreno')}">${ic('check', 13, '', 3)}</button>${gy.s ? `<span class="tm">${gy.s}</span>` : ''}<span class="tx" data-a="gymMenu" data-k="${key}" role="button" tabindex="0">${ic('gym', 13)}${esc(gy.text)}</span><span class="faint" style="font-size:12px;margin-left:auto">${gy.done ? `${gy.w[0].min} min` : durName(gy.dur)}</span></div>` : ''}
         ${ts.length ? ts.map(g => `<div class="dvg${g.done ? ' done' : ''}"><button class="ck${g.done ? ' on' : ''}" data-a="tkTog" data-id="${g.id}" data-k="${key}" aria-label="${g.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 13, '', 3)}</button>${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tx" data-a="dvOpen" data-kind="task" data-id="${g.id}" role="button" tabindex="0">${esc(g.text)}</span>${g.rec ? ic('repeat', 13) : ''}${g.al != null && g.s ? ic('bell', 13) : ''}${g.target > 1 ? `<small>${g.count}/${g.target}</small>` : ''}</div>`).join('') : `<div class="faint" style="font-size:13px">${L('No tasks for this day.', 'No hay tareas para este día.')}</div>`}
-        ${dues.length || wo.length || (plan && plan !== 'Rest') ? `<div class="row wrap" style="gap:6px;margin-top:4px">${dues.map(t => `<button class="chip blue" data-a="openTk" data-id="${t.id}">${ic('ticket', 12)}${esc(tcode(t))} · ${esc(t.title)}</button>`).join('')}${wo.length ? wo.map(w => `<span class="chip acc">${ic('gym', 12)}${esc(wt(w.type))} · ${w.min} min</span>`).join('') : plan && plan !== 'Rest' && key >= T ? `<span class="chip">${ic('gym', 12)}${L('Plan', 'Plan')}: ${esc(wt(plan))}</span>` : ''}</div>` : ''}
+        ${dues.length ? `<div class="row wrap" style="gap:6px;margin-top:4px">${dues.map(t => `<button class="chip blue" data-a="openTk" data-id="${t.id}">${ic('ticket', 12)}${esc(tcode(t))} · ${esc(t.title)}</button>`).join('')}</div>` : ''}
       </div>
       <div class="tl" id="dvTl" style="height:${24 * hp}px">
         ${Array.from({ length: 24 }, (_, h) => `<div class="tlh" style="top:${h * hp}px"><span>${h ? pad(h) + ':00' : ''}</span></div>`).join('')}
         <div class="tlg" data-a="tlNew" aria-label="${L('Add at this time', 'Añadir a esta hora')}"></div>
         ${items.map(it => `<div class="tle ${it.kind}${it.done ? ' dn' : ''}${it.e - it.s < 40 ? ' short' : ''}${isT && it.s <= nm0 && it.e > nm0 ? ' live' : ''}" data-s="${it.s}" data-e="${it.e}" data-kind="${it.kind}" data-id="${it.id}" style="top:${it.s / 60 * hp + 1}px;height:${Math.max(22, (it.e - it.s) / 60 * hp - 2)}px;left:calc(52px + (100% - 56px) * ${it.col / it.nc});width:calc((100% - 56px) / ${it.nc} - 4px);--c:${it.c}" role="button" tabindex="0">
-          <b>${it.kind === 'task' ? ic(it.done ? 'check' : 'target', 12) : ''}${esc(it.t)}${it.rep && it.rep !== 'none' ? ic('repeat', 11) : ''}${it.al != null ? ic('bell', 11) : ''}</b><small>${toHM(it.s)}${it.kind === 'ev' ? '–' + toHM(it.e) : ''}${it.n ? ' · ' + esc(it.n) : ''}</small>${it.kind === 'ev' ? '<i class="rs" aria-hidden="true"></i>' : ''}</div>`).join('')}
+          <b>${it.kind === 'task' ? ic(it.done ? 'check' : 'target', 12) : it.kind === 'gym' ? ic(it.done ? 'check' : 'gym', 12) : ''}${esc(it.t)}${it.rep && it.rep !== 'none' ? ic('repeat', 11) : ''}${it.al != null ? ic('bell', 11) : ''}</b><small>${toHM(it.s)}${it.kind !== 'task' ? '–' + toHM(it.e) : ''}${it.n ? ' · ' + esc(it.n) : ''}</small>${it.kind === 'ev' ? '<i class="rs" aria-hidden="true"></i>' : ''}</div>`).join('')}
         ${isT ? `<div class="tlnow" id="dvNow" style="top:${nm0 / 60 * hp}px"><b>${toHM(nm0)}</b></div>` : ''}
       </div>
     </div>`;
@@ -289,6 +305,7 @@ function dvForm(f) { DV.form = f; dvRender(true); setTimeout(() => { const i = $
 A.tlNew = (el, e) => { if (DR.just || TLD.moved) return; const r = el.getBoundingClientRect(), m = clamp(Math.floor((e.clientY - r.top) / HPX() * 60 / 30) * 30, 0, 23 * 60 + 30); dvForm({ k: 'ev', d: DV.key, s: toHM(m), e: toHM(Math.min(m + 60, 1439)), rep: 'none', c: EVCOLS[0], al: 15 }); };
 A.dvOpen = el => {
   const id = el.dataset.id;
+  if (el.dataset.kind === 'gym') return A.gymMenu(el);
   if (el.dataset.kind === 'task') { const t = S.tasks.find(x => x.id === id); if (!t) return; dvForm({ k: 'task', id, t: t.t, d: t.d, s: t.s, rep: t.rep, al: t.al, target: t.target, note: t.note, occ: DV.key }); }
   else { const e = S.events.find(x => x.id === id); if (!e) return; dvForm({ k: 'ev', id, t: e.t, d: e.d, s: e.s, e: e.e, rep: e.rep, c: e.c, n: e.n, al: e.al, occ: DV.key }); }
 };
@@ -328,7 +345,8 @@ addEventListener('pointerdown', e => {
     if (ev.pointerId !== pid) return; done(); it.classList.remove('grab');
     if (!on) { if (!e.target.closest('.rs')) A.dvOpen(it); return; }
     setTimeout(() => { TLD.moved = false; }, 60);
-    if (it.dataset.kind === 'task') { const t = S.tasks.find(x => x.id === it.dataset.id); if (t) { t.s = toHM(s); t.fired = null; if (!isRep(t)) t.d = DV.key; } }
+    if (it.dataset.kind === 'gym') { S.gym.at[DV.key] = toHM(s); S.gym.fired = ''; toast(L(`Gym moved to ${toHM(s)} for this day only · the weekly time is set in Gym`, `Gym a las ${toHM(s)} solo este día · la hora de cada semana se cambia en Gym`), 'gym'); }
+    else if (it.dataset.kind === 'task') { const t = S.tasks.find(x => x.id === it.dataset.id); if (t) { t.s = toHM(s); t.fired = null; if (!isRep(t)) t.d = DV.key; } }
     else { const x = S.events.find(o => o.id === it.dataset.id); if (x) { x.s = toHM(s); x.e = toHM(Math.min(en, 1439)); x.fired = null; if (isRep(x)) toast(L('Time changed for every day of the series', 'Hora cambiada en todos los días de la serie'), 'repeat'); } }
     save(); agendaRefresh();
   };
@@ -354,6 +372,7 @@ function alertsDue() {
   for (const k of days) {
     for (const t of S.tasks) if (t.s && t.al != null && taskOn(t, k) && !taskAt(t, k).done) out.push({ ev: false, it: t, k, at: atTime(k, t.s) - t.al * 6e4, title: t.t });
     for (const e of S.events) if (e.al != null && repOn(e.d, e.rep, k, e.skip, e.until)) out.push({ ev: true, it: e, k, at: atTime(k, e.s) - e.al * 6e4, title: e.t });
+    const g = gymOn(k); if (g?.s && !g.done && S.gym.al != null) out.push({ ev: true, k, at: atTime(k, g.s) - S.gym.al * 6e4, title: g.text, it: { id: 'gym', s: g.s, e: toHM(toMin(g.s) + g.dur), get fired() { return S.gym.fired || ''; }, set fired(v) { S.gym.fired = v; } } });
   }
   return out;
 }

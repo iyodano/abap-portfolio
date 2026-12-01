@@ -165,7 +165,7 @@ function sheetHTML() {
     <div class="fld"><span>${L('Priority', 'Prioridad')}</span>${seg('segTkP', 'priority', Object.entries(PRI).map(([k, p]) => [k, `<i style="width:8px;height:8px;border-radius:50%;background:${p.c}"></i>${nm(p)}`]))}</div>
     <div class="fld"><span>${L('Type', 'Tipo')}</span>${seg('segTkT', 'type', Object.entries(TYPES).map(([k, v]) => [k, ic(v.ic, 14) + nm(v)]))}</div>
     <div class="grid2"><label class="f">${L('Reference', 'Referencia')}<input class="in" id="tkRef" value="${esc(t.ref || '')}" placeholder="${TYPES[t.type].p}-${t.num}" data-inp="tkF" data-f="ref"></label>
-      <label class="f">${L('Due date', 'Vencimiento')}<input class="in" type="date" id="tkDue" value="${t.due || ''}" data-ch="tkF" data-f="due"></label></div>
+      <label class="f">${L('Due date', 'Vencimiento')}<input class="in" type="date" id="tkDue" value="${t.due || ''}" data-ch="tkF" data-f="due" data-pk-clear></label></div>
     <label class="f">${L('Tags', 'Etiquetas')}<input class="in" id="tkTags" value="${esc((t.tags || []).join(', '))}" placeholder="${L('billing, auth, client-x', 'facturación, auth, cliente-x')}" data-ch="tkF" data-f="tags"></label>
     <div class="fld"><span>${L('Checklist', 'Pasos')}${cl.length ? ` · ${cd}/${cl.length}` : ''}</span>
       ${cl.length ? `<div class="bar thin" style="margin-bottom:4px"><i style="width:${cd / cl.length * 100}%"></i></div>` : ''}

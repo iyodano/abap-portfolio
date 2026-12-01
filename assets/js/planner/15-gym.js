@@ -7,8 +7,8 @@ PAGES.gym = {
   mount() { heatToday(); },
 };
 P.ghead = () => {
-  const n = weekWorkouts().filter(Boolean).length, plan = S.gym.plan[today().getDay()], st = weekStreak();
-  return `<div class="ph" data-part="ghead"><div><h1 data-reveal>Gym</h1><p>${L(`<b>${n} of ${S.gym.target}</b> sessions this week · ${st}-week streak · today is ${esc(plan.toLowerCase())}${plan === 'Rest' ? '' : ' day'}`, `<b>${n} de ${S.gym.target}</b> sesiones esta semana · racha de ${st} semana${st === 1 ? '' : 's'} · hoy toca ${esc(wt(plan).toLowerCase())}`)}</p></div>
+  const n = weekWorkouts().filter(Boolean).length, plan = S.gym.plan[today().getDay()], st = weekStreak(), g = gymOn(tkey()), at = g?.s && !g.done ? L(` at ${g.s}`, ` a las ${g.s}`) : '';
+  return `<div class="ph" data-part="ghead"><div><h1 data-reveal>Gym</h1><p>${L(`<b>${n} of ${S.gym.target}</b> sessions this week · ${st}-week streak · today is ${esc(plan.toLowerCase())}${plan === 'Rest' ? '' : ' day'}${at}`, `<b>${n} de ${S.gym.target}</b> sesiones esta semana · racha de ${st} semana${st === 1 ? '' : 's'} · hoy toca ${esc(wt(plan).toLowerCase())}${at}`)}</p></div>
     <div class="acts"><button class="btn" data-a="bwAdd">${ic('scale', 17)}${L('Bodyweight', 'Peso')}</button><button class="btn pri" data-a="logWorkout">${ic('plus', 17, '', 2.2)}${L('Log workout', 'Apuntar entreno')}</button></div></div>`;
 };
 P.gkpi = () => {
@@ -98,9 +98,50 @@ A.heatDay = el => { const w = woOn(el.dataset.k); workoutModal(w.length ? w[0] :
 P.plan = () => {
   const ws = S.profile.weekStart ?? 1, td = today().getDay();
   return `<div class="card s4" data-part="plan"><div class="ch"><h3>${ic('queue', 17)}${L('Weekly plan', 'Plan semanal')}</h3><span class="row" style="gap:6px;font-size:13px;color:var(--ink3)"><button class="btn sm ghost" data-a="gTypes" title="${L('Your workout types', 'Tus tipos de entreno')}">${ic('edit', 14)}${L('Types', 'Tipos')}</button>${L('Target', 'Objetivo')}<input class="in sm" type="number" min="1" max="14" value="${S.gym.target}" data-ch="gTarget" style="width:56px" aria-label="${L('Sessions per week', 'Sesiones por semana')}"></span></div>
-    <div class="plan">${Array.from({ length: 7 }, (_, i) => { const d = (ws + i) % 7; return `<div class="pd${d === td ? ' tdy' : ''}"><b>${cap(dayName(d, 'short').replace('.', ''))}</b><select class="in sm" data-ch="gPlan" data-d="${d}" aria-label="${L('Plan for', 'Plan del')} ${dayName(d)}">${[...gymTypes().map(t => t.n), 'Rest'].concat(gymTypes().some(t => t.n === S.gym.plan[d]) || S.gym.plan[d] === 'Rest' ? [] : [S.gym.plan[d]]).map(t => `<option value="${esc(t)}"${S.gym.plan[d] === t ? ' selected' : ''}>${esc(wt(t))}</option>`).join('')}</select></div>`; }).join('')}</div></div>`;
+    <div class="plan">${Array.from({ length: 7 }, (_, i) => { const d = (ws + i) % 7; return `<div class="pd${d === td ? ' tdy' : ''}"><b>${cap(dayName(d, 'short').replace('.', ''))}</b><select class="in sm" data-ch="gPlan" data-d="${d}" aria-label="${L('Plan for', 'Plan del')} ${dayName(d)}">${[...gymTypes().map(t => t.n), 'Rest'].concat(gymTypes().some(t => t.n === S.gym.plan[d]) || S.gym.plan[d] === 'Rest' ? [] : [S.gym.plan[d]]).map(t => `<option value="${esc(t)}"${S.gym.plan[d] === t ? ' selected' : ''}>${esc(wt(t))}</option>`).join('')}</select>${S.gym.plan[d] && S.gym.plan[d] !== 'Rest' ? `<input class="in sm" type="time" data-ch="gTime" data-d="${d}" value="${S.gym.times?.[d] || ''}" placeholder="${L('Time', 'Hora')}" data-pk-clear aria-label="${L('Time on', 'Hora del')} ${dayName(d)}">` : '<span></span>'}</div>`; }).join('')}</div></div>`;
 };
-CH.gPlan = el => { S.gym.plan[el.dataset.d] = el.value; save(); refresh('ghead'); const dn = dayName(+el.dataset.d); toast(L(`${dn}s are now ${el.value.toLowerCase()}`, `Los ${dn} ahora toca ${wt(el.value).toLowerCase()}`), 'cal'); };
+CH.gPlan = el => { S.gym.plan[el.dataset.d] = el.value; save(); refresh('ghead', 'plan'); const dn = dayName(+el.dataset.d); toast(L(`${dn}s are now ${el.value.toLowerCase()}`, `Los ${dn} ahora toca ${wt(el.value).toLowerCase()}`), 'cal'); };
+const dayNames = d => { const n = dayName(d); return L(`${n}s`, /s$/.test(n) ? n : n + 's'); };
+CH.gTime = el => {
+  const d = +el.dataset.d; if (el.value) S.gym.times[d] = el.value; else delete S.gym.times[d]; S.gym.fired = ''; save(); agendaRefresh();
+  toast(el.value ? L(`${dayNames(d)}: gym at ${el.value}`, `Los ${dayNames(d)}, gym a las ${el.value}`) : L(`${dayNames(d)}: gym without a set time`, `Los ${dayNames(d)}, gym sin hora fija`), 'clock');
+};
+/* ---------- the gym in your days: agenda, planner and the day view ---------- */
+function gymRefresh() { agendaRefresh(); if (cur === 'gym') refresh(...gymParts(), 'plan'); }
+A.gymTog = el => {
+  const k = el.dataset.k, g = gymOn(k); if (!g) return;
+  if (g.done && g.w.some(w => w.ex.length || w.notes)) return workoutModal(g.w[0]);      // a detailed workout isn't undone by a tap
+  snapshot();
+  if (g.done) { S.workouts = S.workouts.filter(w => !g.w.includes(w)); save(); gymRefresh(); return toast(L('Workout removed', 'Entreno quitado'), 'gym', { undo: true }); }
+  S.workouts.push({ id: uid(), date: k, type: g.type, min: g.dur, notes: '', ex: [] }); save(); gymRefresh();
+  pop($(`[data-a="gymTog"][data-k="${k}"]`));
+  if (k === tkey() && tasksOn(k).every(x => x.done)) { confetti(el); toast(L('Everything done for today', 'Todo hecho por hoy'), 'spark'); }
+  else toast(L(`${wt(g.type)} logged · add the exercises in Gym if you like`, `${wt(g.type)} apuntado · si quieres, añade los ejercicios en Gym`), 'gym', { undo: true });
+};
+A.gymMenu = el => {
+  const k = el.dataset.k || DV?.key, g = gymOn(k); if (!g) return;
+  menu(el, [{ h: g.text, s: `${relDay(k)}${g.s ? ' · ' + g.s : ''} · ${durName(g.dur)}` },
+    g.done ? { ic: 'edit', t: L('Edit the workout', 'Editar el entreno'), fn: () => workoutModal(g.w[0]) } : { ic: 'check', t: L('Log it with exercises', 'Apuntarlo con ejercicios'), fn: () => workoutModal({ date: k, type: g.type }) },
+    { ic: 'clock', t: g.s ? L('Change the time', 'Cambiar la hora') : L('Set a time', 'Poner hora'), fn: () => gymTimeModal(k) },
+    ...(g.done ? [] : [{ ic: 'ban', t: L('Not going this day', 'Este día no voy'), fn: () => { snapshot(); S.gym.off[k] = 1; save(); gymRefresh(); toast(L(`No gym ${relDay(k).toLowerCase()}`, `Sin gym ${relDay(k).toLowerCase()}`), 'gym', { undo: true }); } }]),
+    '-', { ic: 'gym', t: L('Open Gym', 'Ir a Gym'), fn: () => { closeSheet(); go('gym'); } }]);
+};
+function gymTimeModal(k) {
+  const d = pd(k).getDay(), g = gymOn(k), one = S.gym.at?.[k] != null;
+  modal(L('Gym time', 'Hora del gym'), `
+    <label class="f">${L('Time', 'Hora')}<input class="in" type="time" name="s" value="${g?.s || '18:00'}" data-pk-clear></label>
+    <div class="fld"><span>${L('For', 'Para')}</span><div class="seg" id="segGymT"><button type="button" class="${one ? '' : 'on'}" data-a="segPick" data-v="all">${L(`Every ${dayName(d)}`, `Todos los ${dayNames(d)}`)}</button><button type="button" class="${one ? 'on' : ''}" data-a="segPick" data-v="one">${L(`Only ${relDay(k).toLowerCase()}`, `Solo ${/^\d/.test(relDay(k)) ? 'el ' : ''}${relDay(k).toLowerCase()}`)}</button><input type="hidden" name="for" value="${one ? 'one' : 'all'}"></div></div>
+    <label class="f">${L('Alert', 'Aviso')}<select class="in" name="al">${ALS().map(([v, n]) => `<option value="${v}"${String(S.gym.al ?? '') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+    <div class="faint" style="font-size:13px">${L('Training days come from your weekly plan in Gym. Ticking it in your agenda logs the workout.', 'Los días de entreno salen de tu plan semanal en Gym. Marcarlo en tu agenda apunta el entreno.')}</div>`, {
+    submit: L('Save', 'Guardar'),
+    onSubmit: v => {
+      snapshot();
+      if (v.for === 'one') S.gym.at[k] = v.s || ''; else { if (v.s) S.gym.times[d] = v.s; else delete S.gym.times[d]; delete S.gym.at[k]; }
+      S.gym.al = v.al === '' ? null : +v.al; S.gym.fired = ''; save(); gymRefresh();
+      toast(v.for === 'one' ? L(`Gym ${relDay(k).toLowerCase()}${v.s ? ' at ' + v.s : ' without a time'}`, `Gym ${relDay(k).toLowerCase()}${v.s ? ' a las ' + v.s : ' sin hora'}`) : v.s ? L(`${dayNames(d)}: gym at ${v.s}`, `Los ${dayNames(d)}, gym a las ${v.s}`) : L(`${dayNames(d)}: gym without a set time`, `Los ${dayNames(d)}, gym sin hora fija`), 'clock', { undo: true });
+    }
+  });
+}
 CH.gTarget = el => { S.gym.target = clamp(+el.value || 1, 1, 14); save(); refresh('ghead', 'gkpi', 'gymweek'); };
 P.wlist = () => {
   const Lw = [...S.workouts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, U.wAll ? 200 : 8);
@@ -171,7 +212,7 @@ function workoutModal(w) {
         const rec = { id: editing ? w.id : uid(), date: v.date || tkey(), type: v.type, min: +v.min || 0, notes: v.notes.trim(), ex: rows };
         const prevBest = {}; S.workouts.filter(x => x.id !== rec.id).forEach(x => x.ex.forEach(e => { if (e.kg > (prevBest[e.n] || 0)) prevBest[e.n] = e.kg; }));
         if (editing) S.workouts = S.workouts.map(x => x.id === rec.id ? rec : x); else S.workouts.push(rec);
-        save(); if (cur === 'gym') flip(document.body, () => refresh(...gymParts())); else refresh('gymweek', 'mgrid', 'pday', 'prs', 'yglance');
+        save(); if (cur === 'gym') flip(document.body, () => refresh(...gymParts())); else refresh('gymweek', 'prs', 'yglance'); agendaRefresh();
         const pr = rows.find(e => e.kg > 0 && prevBest[e.n] && e.kg > prevBest[e.n]);
         toast(pr ? L(`New PR: ${pr.n} ${num(pr.kg, 1)} kg`, `Nuevo récord: ${pr.n} ${num(pr.kg, 1)} kg`) : editing ? L('Workout updated', 'Entreno actualizado') : L(`${v.type} logged — nice`, `${wt(v.type)} apuntado. ¡Bien!`), pr ? 'trophy' : 'gym');
       }

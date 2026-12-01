@@ -22,29 +22,31 @@ P.mgrid = () => {
       <span class="r"><button class="btn sm ic ghost" data-a="mNav" data-d="-1" aria-label="${L('Previous month', 'Mes anterior')}">${ic('cl', 16)}</button><button class="btn sm ghost" data-a="calToday">${L('Today', 'Hoy')}</button><button class="btn sm ic ghost" data-a="mNav" data-d="1" aria-label="${L('Next month', 'Mes siguiente')}">${ic('cr', 16)}</button></span></div>
     <div class="mgrid">${wdNames().map(w => `<div class="wd">${w}</div>`).join('')}
     ${cells.map(d => {
-      const k = ymd(d), ts = tasksOn(k), dues = S.tickets.filter(t => t.due === k && t.status !== 'done'), wo = woOn(k).length;
+      const k = ymd(d), ts = tasksOn(k), dues = S.tickets.filter(t => t.due === k && t.status !== 'done'), gy = gymOn(k);
+      const gg = gy ? `<div class="gi gym${gy.done ? ' dn2' : ''}${gy.s ? ' tim' : ''}" style="--c:${gy.c}" title="${esc((gy.s ? gy.s + ' · ' : '') + gy.text)}">${gy.s ? `<span class="tm">${gy.s}</span>` : ''}${ic('gym', 11)}${esc(wt(gy.type))}</div>` : '';
       const flood = t => t.rec === 'daily' || t.rec === 'weekdays', rec = ts.filter(flood).length, shown = ts.filter(t => !flood(t));
       const gi = t => `<div class="gi${t.done ? ' dn2' : ''}${t.s ? ' tim' : ''}"${t.rec ? '' : ` data-drag="k|${k}|${t.id}"`} title="${esc((t.s ? t.s + ' · ' : '') + t.text)}">${t.s ? `<span class="tm">${t.s}</span>` : ''}${esc(t.text)}</div>`;
       const timed = [...evOn(k).map(e => ({ s: e.s, h: `<div class="gi ev" style="--c:${e.c || EVCOLS[0]}"${isRep(e) ? '' : ` data-drag="e|${k}|${e.id}"`} title="${esc(e.s + '–' + e.e + ' · ' + e.t)}"><span class="tm">${e.s}</span>${esc(e.t)}</div>` })),
-        ...shown.filter(t => t.s && !t.done).map(t => ({ s: t.s, h: gi(t) }))].sort((a, b) => a.s.localeCompare(b.s)).map(x => x.h);
-      const items = [...shown.filter(t => !t.s && !t.done).map(gi), ...timed, ...shown.filter(t => t.done).map(gi), ...dues.map(t => `<div class="gi due" data-drag="t|${k}|${t.id}">${esc(tcode(t))} · ${esc(t.title)}</div>`)];
+        ...shown.filter(t => t.s && !t.done).map(t => ({ s: t.s, h: gi(t) })), ...(gy?.s && !gy.done ? [{ s: gy.s, h: gg }] : [])].sort((a, b) => a.s.localeCompare(b.s)).map(x => x.h);
+      const items = [...(gy && !gy.s && !gy.done ? [gg] : []), ...shown.filter(t => !t.s && !t.done).map(gi), ...timed, ...(gy?.done ? [gg] : []), ...shown.filter(t => t.done).map(gi), ...dues.map(t => `<div class="gi due" data-drag="t|${k}|${t.id}">${esc(tcode(t))} · ${esc(t.title)}</div>`)];
       return `<div class="mc${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" data-a="mcOpen" data-k="${k}" data-list="${k}" data-group="days" role="button" tabindex="0" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}">
         <div class="dn"><b>${d.getDate()}</b>${S.notes[k] ? ic('note', 13) : ''}</div>
         ${items.slice(0, 5).join('')}${items.length > 5 ? `<div class="more">+${items.length - 5} ${L('more', 'más')}</div>` : ''}
-        <div class="ics">${wo ? ic('gym', 14, 'gy', 2.2) : ''}${rec ? `<span title="${L(`${rec} repeating task${rec === 1 ? '' : 's'}`, `${rec} tarea${rec === 1 ? '' : 's'} que se repite${rec === 1 ? '' : 'n'}`)}">${ic('repeat', 14)}</span>` : ''}</div></div>`;
+        <div class="ics">${rec ? `<span title="${L(`${rec} repeating task${rec === 1 ? '' : 's'}`, `${rec} tarea${rec === 1 ? '' : 's'} que se repite${rec === 1 ? '' : 'n'}`)}">${ic('repeat', 14)}</span>` : ''}</div></div>`;
     }).join('')}</div>
     <div class="faint mhint">${L('Tap a day to see it hour by hour · drag tasks and appointments to another day', 'Pulsa un día para verlo por horas · arrastra tareas y citas a otro día')}</div></div>`;
 };
 A.mcOpen = el => { A.pickDay(el); openDay(el.dataset.k); };
 A.mNav = el => { const d = pd((U.calM || ymk(today())) + '-01'); U.calM = ymk(addMonths(d, +el.dataset.d)); refresh('mgrid', 'mgoals'); slideIn($('.mgrid'), +el.dataset.d); };
 P.pday = () => {
-  const key = U.sel || tkey(), d = pd(key), hab = S.habits.filter(h => S.habitLog[key]?.[h.id]).length, wo = woOn(key), sp = sum(S.tx.filter(t => t.date === key && t.type === 'exp'), t => t.amt);
+  const key = U.sel || tkey(), d = pd(key), hab = S.habits.filter(h => S.habitLog[key]?.[h.id]).length, gy = gymOn(key), sp = sum(S.tx.filter(t => t.date === key && t.type === 'exp'), t => t.amt);
   return `<div class="card" data-part="pday">
     <div class="ch"><h3 style="font-size:17px;color:var(--ink);font-weight:650">${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><span class="r"><span class="chip ${key === tkey() ? 'acc' : ''}">${esc(relDay(key))}</span><button class="btn sm" data-a="dayOpen" data-k="${key}" title="${L('See this day hour by hour', 'Ver este día por horas')}">${ic('clock', 14)}${L('Hours', 'Horario')}</button></span></div>
-    ${(() => { const ev = evOn(key); return ev.length ? `<div class="pdt">${ev.map(e => `<div class="pdi" style="--c:${e.c || EVCOLS[0]}" data-a="openEvEl" data-id="${e.id}" data-k="${key}" role="button" tabindex="0"><span class="tm">${e.s}</span><i></i>${esc(e.t)}<span class="faint" style="margin-left:auto;font-size:12px">${durName(toMin(e.e) - toMin(e.s))}</span></div>`).join('')}</div>` : ''; })()}
+    ${(() => { const rows = [...evOn(key).map(e => ({ s: e.s, h: `<div class="pdi" style="--c:${e.c || EVCOLS[0]}" data-a="openEvEl" data-id="${e.id}" data-k="${key}" role="button" tabindex="0"><span class="tm">${e.s}</span><i></i>${esc(e.t)}<span class="faint" style="margin-left:auto;font-size:12px">${durName(toMin(e.e) - toMin(e.s))}</span></div>` })), ...(gy ? [{ s: gy.s || '', h: `<div class="pdi gym${gy.done ? ' dn' : ''}" style="--c:${gy.c}" data-a="gymMenu" data-k="${key}" role="button" tabindex="0"><span class="tm">${gy.s || '—'}</span><i></i>${ic(gy.done ? 'check' : 'gym', 13)}${esc(gy.text)}<span class="faint" style="margin-left:auto;font-size:12px">${gy.done ? L('done', 'hecho') + ' · ' + gy.w[0].min + ' min' : durName(gy.dur)}</span></div>` }] : [])].sort((a, b) => a.s.localeCompare(b.s));
+      return rows.length ? `<div class="pdt">${rows.map(r => r.h).join('')}</div>` : ''; })()}
     ${goalList(key)}${goalAdd(key, 'planner')}${goalProgress(key)}
     <div class="fld" style="margin-top:16px"><span>${L('Notes', 'Notas')}</span><textarea class="in" id="dayNote" rows="3" data-inp="note" data-k="${key}" placeholder="${L('Anything to remember about this day…', 'Algo que recordar de este día…')}">${esc(S.notes[key] || '')}</textarea></div>
-    ${key <= tkey() ? `<div class="row wrap" style="margin-top:12px;gap:6px"><span class="chip">${ic('flame', 12)}${hab}/${S.habits.length} ${L('habits', 'hábitos')}</span>${wo.length ? `<span class="chip acc">${ic('gym', 12)}${esc(wt(wo[0].type))} · ${wo[0].min} min</span>` : ''}${sp ? `<span class="chip">${ic('wallet', 12)}${L(`${money(sp, 2)} spent`, `${money(sp, 2)} gastados`)}</span>` : ''}</div>` : ''}
+    ${key <= tkey() ? `<div class="row wrap" style="margin-top:12px;gap:6px"><span class="chip">${ic('flame', 12)}${hab}/${S.habits.length} ${L('habits', 'hábitos')}</span>${sp ? `<span class="chip">${ic('wallet', 12)}${L(`${money(sp, 2)} spent`, `${money(sp, 2)} gastados`)}</span>` : ''}</div>` : ''}
   </div>`;
 };
 IN.note = el => {
