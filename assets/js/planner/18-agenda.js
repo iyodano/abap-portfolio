@@ -229,7 +229,7 @@ P.agenda = () => {
       if (gym) (gym.done ? past : next).push({ m: gym.s ? toMin(gym.s) : -1, h: () => gymRow(k, gym) });
       const by = (x, y) => x.m - y.m;
       body = past.length || next.length ? past.sort(by).map(x => x.h()).join('') + `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>` + next.sort(by).map(x => x.h()).join('') : '';
-    } else body = (gu && !gu.done ? gymRow(k, gu) : '') + pend.map(t => planRow(k, t, false)).join('') + timed.map(x => x.h()).join('');
+    } else body = (gu && !gu.done ? gymRow(k, gu) : '') + pend.map(t => planRow(k, t, false)).join('') + untimed.filter(t => t.done).map(t => planRow(k, t, false)).join('') + (gu?.done ? gymRow(k, gu) : '') + timed.map(x => x.h()).join('');   // ticked ones stay, marked
     count += pend.length + timed.length + (gu ? 1 : 0);
     rows += `<div class="psec"><span>${isT ? L('Today', 'Hoy') : cap(relDay(k))}</span>${isT ? `<small>${nDone}/${nAll} ${L('done', 'hechas')}</small>` : `<small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small>`}</div>${body || `<div class="pempty">${L('Nothing for today yet.', 'Nada para hoy todavía.')}</div>`}`;
   }
@@ -260,13 +260,16 @@ function dvRender(keepScroll) {
   const sh = $('#sheet'); if (!sh || !DV) return;
   const b = $('.sh-b', sh), y = b?.scrollTop || 0;
   sh.innerHTML = dayHTML(); initSegs(sh, new Map(), true); const f = $('.evf', sh); if (f && DV.form) f._item = DV.form;
-  if (keepScroll) $('.sh-b', sh).scrollTop = y; else dvScroll();
+  if (keepScroll) { $('.sh-b', sh).scrollTop = y; dvMore(); } else dvScroll();
 }
+const dvMore = () => { const l = $('#sheet .dvlist'); if (l) l.classList.toggle('more', l.scrollHeight > l.clientHeight + 2); };   // fade the pinned list's bottom edge when it scrolls
 function dvScroll(first) {
   const b = $('#sheet .sh-b'), tl = $('#dvTl'); if (!b || !tl) return;
+  dvMore();
   const g = gymOn(DV.key), its = evOn(DV.key).map(e => toMin(e.s)).concat(tasksOn(DV.key).filter(t => t.s).map(t => toMin(t.s)), g?.s ? [toMin(g.s)] : []);
   const at = DV.key === tkey() ? nowMin() : its.length ? Math.min(...its) : 8 * 60, y = tl.offsetTop + at / 60 * HPX();
-  const top = y < b.clientHeight * .72 ? 0 : y - b.clientHeight * .32;
+  const pin = $('.dvall', b)?.offsetHeight || 0, room = b.clientHeight - pin;          // the task list stays pinned on top: aim below it
+  const top = y < b.clientHeight * .72 ? 0 : y - pin - room * .3;
   b.scrollTo({ top: Math.max(0, top), behavior: first || reduced() ? 'auto' : 'smooth' });
 }
 function dvNow() {
@@ -305,8 +308,8 @@ function dayHTML() {
         <span style="flex:1"></span><button type="button" class="btn sm ghost" data-a="dvCancel">${L('Cancel', 'Cancelar')}</button><button class="btn sm pri">${f.id ? L('Save', 'Guardar') : L('Add', 'Añadir')}</button></div></form>` : ''}
       <div class="dvall">
         <div class="dvsec">${ic('check', 14)}${L('Tasks', 'Tareas')}<span>${ts.filter(g => g.done).length + (gy?.done ? 1 : 0)}/${ts.length + (gy ? 1 : 0)}</span></div>
-        ${gy ? `<div class="dvg gym${gy.done ? ' done' : ''}" style="--c:${gy.c}"><button class="ck${gy.done ? ' on' : ''}" data-a="gymTog" data-k="${key}" aria-label="${gy.done ? L('Undo the workout', 'Quitar el entreno') : L('Log the workout', 'Apuntar el entreno')}">${ic('check', 13, '', 3)}</button>${gy.s ? `<span class="tm">${gy.s}</span>` : ''}<span class="tx" data-a="gymMenu" data-k="${key}" role="button" tabindex="0">${ic('gym', 13)}${esc(gy.text)}</span><span class="faint" style="font-size:12px;margin-left:auto">${gy.done ? `${gy.w[0].min} min` : durName(gy.dur)}</span></div>` : ''}
-        ${ts.length ? ts.map(g => `<div class="dvg${g.done ? ' done' : ''}"><button class="ck${g.done ? ' on' : ''}" data-a="tkTog" data-id="${g.id}" data-k="${key}" aria-label="${g.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 13, '', 3)}</button>${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tx" data-a="dvOpen" data-kind="task" data-id="${g.id}" role="button" tabindex="0">${esc(g.text)}</span>${g.rec ? ic('repeat', 13) : ''}${g.al != null && g.s ? ic('bell', 13) : ''}${g.target > 1 ? `<small>${g.count}/${g.target}</small>` : ''}</div>`).join('') : `<div class="faint" style="font-size:13px">${L('No tasks for this day.', 'No hay tareas para este día.')}</div>`}
+        ${(() => { const rows = [...ts.map(g => ({ m: g.s ? toMin(g.s) : -1, h: `<div class="dvg${g.done ? ' done' : ''}"><button class="ck${g.done ? ' on' : ''}" data-a="tkTog" data-id="${g.id}" data-k="${key}" aria-label="${g.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 13, '', 3)}</button>${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tx" data-a="dvOpen" data-kind="task" data-id="${g.id}" role="button" tabindex="0">${esc(g.text)}</span>${g.rec ? ic('repeat', 13) : ''}${g.al != null && g.s ? ic('bell', 13) : ''}${g.target > 1 ? `<small>${g.count}/${g.target}</small>` : ''}</div>` })), ...(gy ? [{ m: gy.s ? toMin(gy.s) : -1, h: `<div class="dvg gym${gy.done ? ' done' : ''}" style="--c:${gy.c}"><button class="ck${gy.done ? ' on' : ''}" data-a="gymTog" data-k="${key}" aria-label="${gy.done ? L('Undo the workout', 'Quitar el entreno') : L('Log the workout', 'Apuntar el entreno')}">${ic('check', 13, '', 3)}</button>${gy.s ? `<span class="tm">${gy.s}</span>` : ''}<span class="tx" data-a="gymMenu" data-k="${key}" role="button" tabindex="0">${ic('gym', 13)}${esc(gy.text)}</span><span class="faint" style="font-size:12px;margin-left:auto">${gy.done ? `${gy.w[0].min} min` : durName(gy.dur)}</span></div>` }] : [])].sort((x, y) => x.m - y.m);   // in time order, no time first
+          return rows.length ? `<div class="dvlist">${rows.map(r => r.h).join('')}</div>` : `<div class="faint" style="font-size:13px">${L('No tasks for this day.', 'No hay tareas para este día.')}</div>`; })()}
         ${dues.length ? `<div class="row wrap" style="gap:6px;margin-top:4px">${dues.map(t => `<button class="chip blue" data-a="openTk" data-id="${t.id}">${ic('ticket', 12)}${esc(tcode(t))} · ${esc(t.title)}</button>`).join('')}</div>` : ''}
       </div>
       <div class="tl" id="dvTl" style="height:${24 * hp}px">

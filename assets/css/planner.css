@@ -1407,3 +1407,12 @@ button.pk-tt:hover{background:var(--fill)}
 @media (max-width:760px){ .ch{flex-wrap:wrap;row-gap:8px} .ch>.r{margin-left:auto;max-width:100%} }
 .seg.wrap3{display:flex;flex-wrap:wrap;width:100%}.seg.wrap3 button{flex:1 1 auto;justify-content:center}
 .pr.late .tm{color:#ff8a80}
+
+/* ---------- v12: the day view keeps its task list pinned on top while the hours scroll under it ---------- */
+.dvb>.dvall{position:sticky;top:-18px;z-index:6;margin:0 -22px;padding:12px 22px 14px;display:grid;gap:6px;
+  background:linear-gradient(180deg,rgba(30,31,38,.97),rgba(24,25,31,.94));-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);
+  box-shadow:0 1px 0 var(--stroke),0 14px 24px -18px rgba(0,0,0,.9)}
+.dvall .dvlist{display:grid;gap:2px;max-height:min(34vh,260px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dvall .dvlist.more{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 34px),transparent)}
+.dvall .chip{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;height:auto;padding:5px 10px;line-height:1.35}.dvall .chip svg{display:inline-block;vertical-align:-2px;margin-right:5px}
+@media (max-width:760px){.dvall .dvlist{max-height:24vh}}
