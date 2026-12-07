@@ -32,14 +32,14 @@ P.mgrid = () => {
       return `<div class="mc${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" data-a="mcOpen" data-k="${k}" data-list="${k}" data-group="days" role="button" tabindex="0" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}">
         <div class="dn"><b>${d.getDate()}</b>${S.notes[k] ? ic('note', 13) : ''}</div>
         ${(gg && items.indexOf(gg) > 4 ? [...items.slice(0, 4), gg] : items.slice(0, 5)).join('')}${items.length > 5 ? `<div class="more">+${items.length - 5} ${L('more', 'más')}</div>` : ''}
-        <div class="ics">${rec ? `<span title="${L(`${rec} repeating task${rec === 1 ? '' : 's'}`, `${rec} tarea${rec === 1 ? '' : 's'} que se repite${rec === 1 ? '' : 'n'}`)}">${ic('repeat', 14)}</span>` : ''}</div></div>`;
+        <div class="ics">${rec ? `<span title="${L(`${rec} repeating task${rec === 1 ? '' : 's'}`, `${rec} tarea${rec === 1 ? '' : 's'} que se repite${rec === 1 ? '' : 'n'}`)}">${ic('repeat', 14)}</span>` : ''}</div><button class="mcadd" data-a="mcAdd" data-k="${k}" aria-label="${L('Add to', 'Añadir a')} ${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}" title="${L('Add to this day', 'Añadir a este día')}">${ic('plus', 13, '', 2.4)}</button></div>`;
     }).join('')}</div>
     <div class="faint mhint">${L('Tap a day to see it hour by hour · drag tasks and appointments to another day', 'Pulsa un día para verlo por horas · arrastra tareas y citas a otro día')}</div></div>`;
 };
 A.mcOpen = el => { A.pickDay(el); openDay(el.dataset.k); };
 A.mNav = el => { const d = pd((U.calM || ymk(today())) + '-01'); U.calM = ymk(addMonths(d, +el.dataset.d)); refresh('mgrid', 'mgoals'); slideIn($('.mgrid'), +el.dataset.d); };
 P.pday = () => {
-  const key = U.sel || tkey(), d = pd(key), hab = S.habits.filter(h => S.habitLog[key]?.[h.id]).length, gy = gymOn(key), sp = sum(S.tx.filter(t => t.date === key && t.type === 'exp'), t => t.amt);
+  const key = U.sel || tkey(), d = pd(key), hab = S.habits.filter(h => habDone(key, h)).length, gy = gymOn(key), sp = sum(S.tx.filter(t => t.date === key && t.type === 'exp'), t => t.amt);
   return `<div class="card" data-part="pday">
     <div class="ch"><h3 style="font-size:17px;color:var(--ink);font-weight:650">${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><span class="r"><span class="chip ${key === tkey() ? 'acc' : ''}">${esc(relDay(key))}</span><button class="btn sm" data-a="dayOpen" data-k="${key}" title="${L('See this day hour by hour', 'Ver este día por horas')}">${ic('clock', 14)}${L('Hours', 'Horario')}</button></span></div>
     ${(() => { const rows = [...evOn(key).map(e => ({ s: e.s, h: `<div class="pdi" style="--c:${e.c || EVCOLS[0]}" data-a="openEvEl" data-id="${e.id}" data-k="${key}" role="button" tabindex="0"><span class="tm">${e.s}</span><i></i>${esc(e.t)}<span class="faint" style="margin-left:auto;font-size:12px">${durName(toMin(e.e) - toMin(e.s))}</span></div>` })), ...(gy ? [{ s: gy.s || '', h: `<div class="pdi gym${gy.done ? ' dn' : ''}" style="--c:${gy.c}" data-a="gymMenu" data-k="${key}" role="button" tabindex="0"><span class="tm">${gy.s || '—'}</span><i></i>${ic(gy.done ? 'check' : 'gym', 13)}${esc(gy.text)}<span class="faint" style="margin-left:auto;font-size:12px">${gy.done ? L('done', 'hecho') + ' · ' + gy.w[0].min + ' min' : durName(gy.dur)}</span></div>` }] : [])].sort((a, b) => a.s.localeCompare(b.s));
@@ -75,10 +75,10 @@ F.lgAdd = (f, d) => { if (!d.text?.trim()) return; listGoals(f.dataset.b, f.data
 /* year view */
 function dayScore(k) {
   if (k > tkey()) return null;
-  const items = goalsFor(k), log = S.habitLog[k];
+  const items = goalsFor(k), log = S.habitLog[k] || S.habitFix?.[k];
   if (!items.length && !log) return null;
   const tot = items.length + (log ? S.habits.length : 0); if (!tot) return null;
-  return (sum(items, g => g.count / g.target) + (log ? Object.keys(log).filter(h => S.habits.some(x => x.id === h)).length : 0)) / tot;
+  return (sum(items, g => g.count / g.target) + (log ? sum(S.habits, h => habFrac(k, h)) : 0)) / tot;
 }
 P.year = () => {
   const y = U.year || today().getFullYear(), T = tkey(), ws = S.profile.weekStart ?? 1;

@@ -66,13 +66,67 @@ function accentOf(v) {
   return [v, `${r},${g},${b}`, lum > .18 ? '#0b0b0f' : '#ffffff'];
 }
 
+/* ================= habits =================
+   S.habits = [{ id, n, t: how much a day (1 = a simple yes/no), u: unit ('pages'), c: colour, ic: icon }]
+   S.habitLog[day][id] = how much was done (1 for a yes/no habit); S.habitFix[day][id] = 1 when a missed day was mended
+   with one of the month's two passes, so one slip doesn't break a streak. */
+const HAB_DEF = () => LANG === 'es'
+  ? [['Meditar'], ['Ejercicio'], ['Leer', 20, 'páginas'], ['Sin móvil antes de las 9'], ['Madrugar'], ['Beber agua', 8, 'vasos']]
+  : [['Meditate'], ['Exercise'], ['Read', 20, 'pages'], ['No phone before 9'], ['Wake up early'], ['Drink water', 8, 'glasses']];
+const HAB_COLS = ['#30D158', '#FF9F0A', '#64D2FF', '#BF5AF2', '#FFD60A', '#FF375F', '#0A84FF', '#63E6BE'];
+const HAB_ICS = ['leaf', 'gym', 'book', 'nophone', 'sun', 'drop', 'run', 'stretch', 'moon', 'pen', 'heart', 'spark'];
+const habT = h => Math.max(1, parseInt(h?.t) || 1);
+const habV = (k, h) => { const v = S.habitLog[k]?.[h.id]; return v === true ? 1 : +v || 0; };
+const habFixed = (k, h) => !!S.habitFix?.[k]?.[h.id];
+const habDone = (k, h) => habFixed(k, h) || habV(k, h) >= habT(h);
+const habFrac = (k, h) => habFixed(k, h) ? 1 : Math.min(1, habV(k, h) / habT(h));
+const HAB_IC_COL = { leaf: '#30D158', gym: '#FF375F', book: '#FF9F0A', nophone: '#BF5AF2', sun: '#FFD60A', drop: '#64D2FF', run: '#63E6BE', stretch: '#0A84FF', moon: '#7D7AFF', pen: '#FF9F0A', heart: '#FF375F' };
+const habCol = h => h.c || HAB_IC_COL[habIc(h)] || HAB_COLS[Math.max(0, S.habits.indexOf(h)) % HAB_COLS.length];
+function habIc(h) {
+  if (h.ic) return h.ic;
+  const n = (h.n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /lee|lect|libro|read|book|pagin|page/.test(n) ? 'book' : /agua|water|beber|drink|vaso|glass/.test(n) ? 'drop' : /medit|respir|breath|yoga|calm/.test(n) ? 'leaf'
+    : /movil|phone|pantalla|screen|redes|social/.test(n) ? 'nophone' : /madrug|despert|wake|early|sol|sun/.test(n) ? 'sun' : /estir|stretch|movilid/.test(n) ? 'stretch'
+    : /corr|run|camin|walk|paso|step/.test(n) ? 'run' : /gym|ejerc|exerc|entren|train|pesas|deporte|sport/.test(n) ? 'gym' : /dorm|sleep|cama|bed|noche|night/.test(n) ? 'moon'
+    : /escrib|diario|journal|write|nota/.test(n) ? 'pen' : 'spark';
+}
+/* consecutive days done, today counted once it's done (a mended day counts) */
+function habitStreak(h) { let n = 0, d = today(); if (!habDone(ymd(d), h)) d = addDays(d, -1); while (habDone(ymd(d), h) && n < 3650) { n++; d = addDays(d, -1); } return n; }
+function habitBest(h) { let best = 0, run = 0; const keys = Object.keys(S.habitLog).concat(Object.keys(S.habitFix || {})).sort(); if (!keys.length) return 0; for (let d = pd(keys[0]), T = today(); d <= T; d = addDays(d, 1)) { if (habDone(ymd(d), h)) { run++; best = Math.max(best, run); } else run = 0; } return best; }
+/* two passes a month to mend a missed day */
+const FIX_MAX = 2;
+const fixesUsed = (ym = ymk(today())) => Object.entries(S.habitFix || {}).filter(([k]) => k.startsWith(ym)).reduce((a, [, o]) => a + Object.keys(o || {}).length, 0);
+const fixesLeft = () => Math.max(0, FIX_MAX - fixesUsed());
+/* yesterday slipped but the day before was done: one pass keeps the streak alive */
+function canFix(h) { const y = ymd(addDays(today(), -1)), y2 = ymd(addDays(today(), -2)); return fixesLeft() > 0 && !habDone(y, h) && habDone(y2, h); }
+/* how complete a day's habits are, 0–1 (null when there are no habits) */
+const habDay = k => S.habits.length ? sum(S.habits, h => habFrac(k, h)) / S.habits.length : null;
+/* a perfect day: every habit closed and the day's plan (its tasks, the gym session included) done */
+function perfectDay(k) {
+  const hs = S.habits.length ? S.habits.every(h => habDone(k, h)) : null;
+  const ts = tasksOn(k), g = gymOn(k), td = ts.length || g ? ts.every(t => t.done) && (!g || g.done) : null;
+  return (hs !== null || td !== null) && hs !== false && td !== false;
+}
+
+/* ================= kind of day =================
+   A work day or a free day changes what Today puts first. It's worked out from the date (weekends and, in Spain,
+   the national holidays are free) and can be changed for any one day: S.dayMode[day] = 'work' | 'free'. */
+function easter(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mo - 1, da); }
+function holiday(k) {
+  if (!/spain|españa/i.test(S.profile.region || '')) return false;
+  const y = +k.slice(0, 4), md = k.slice(5);
+  return ['01-01', '01-06', '05-01', '08-15', '10-12', '11-01', '12-06', '12-08', '12-25'].includes(md) || k === ymd(addDays(easter(y), -2));
+}
+const dayAuto = k => { const w = pd(k).getDay(); return w === 0 || w === 6 || holiday(k) ? 'free' : 'work'; };
+const dayMode = (k = tkey()) => S.dayMode?.[k] || dayAuto(k);
+
 /* ================= state ================= */
 const KEY = 'dp.planner.v1';
 const DEF = () => ({
   v: 1, sample: false,
-  profile: { name: '', city: 'Madrid', region: L('Community of Madrid, Spain', 'Comunidad de Madrid, España'), lat: 40.4168, lon: -3.7038, unit: 'C', currency: 'EUR', weekStart: 1, accent: 'green', bg: 'mountains', agAhead: 3 },
+  profile: { name: '', city: 'Madrid', region: L('Community of Madrid, Spain', 'Comunidad de Madrid, España'), lat: 40.4168, lon: -3.7038, unit: 'C', currency: 'EUR', weekStart: 1, accent: 'green', bg: 'mountains', agAhead: 3, sound: true, haptic: true },
   goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {},
-  habits: (LANG === 'es' ? ['Meditar', 'Ejercicio', 'Lectura', 'Sin móvil antes de las 9', 'Madrugar', 'Beber 2 L de agua'] : ['Meditation', 'Exercise', 'Reading', 'No phone before 9', 'Wake up early', 'Drink 2 L of water']).map(n => ({ id: uid(), n })), habitLog: {},
+  habits: HAB_DEF().map(([n, t, u]) => ({ id: uid(), n, ...(t ? { t, u } : {}) })), habitLog: {}, habitFix: {}, dayMode: {},
   home: null,
   tickets: [], seq: { ticket: 1190, req: 2052, bug: 322, task: 77 },
   pnotes: [], rem: [], events: [],
@@ -90,7 +144,7 @@ const storeKey = () => MODE === 'cloud' ? 'dp.planner.u.' + UID : KEY;
 function migrate(o) {
   const d = DEF(); const out = Object.assign(d, o);
   for (const k of ['profile', 'work', 'gym', 'quotes', 'focus', 'seq']) out[k] = Object.assign(DEF()[k], o[k] || {});
-  if (out.home && !Array.isArray(out.home.w)) out.home = null;
+  if (out.home && !Array.isArray(out.home.w) && !Array.isArray(out.home.work) && !Array.isArray(out.home.free)) out.home = null;   // v3 keeps one layout per kind of day
   if (!Array.isArray(out.work.labels)) out.work.labels = [];
   if (!Array.isArray(out.gym.types) || !out.gym.types.length) out.gym.types = GYM_DEF();
   out.gym.plan = Object.assign(DEF().gym.plan, o.gym?.plan || {});    // older saves may have only some days planned
@@ -98,6 +152,9 @@ function migrate(o) {
     for (const m of ['at', 'day']) { out.gym[m] = out.gym[m] || {}; for (const k of Object.keys(out.gym[m])) if (k < old) delete out.gym[m][k]; } out.gym.times = out.gym.times || {}; }
   if (!Array.isArray(out.pnotes)) out.pnotes = [];
   if (!Array.isArray(out.events)) out.events = [];
+  if (!out.habitFix || typeof out.habitFix !== 'object') out.habitFix = {};
+  if (!out.dayMode || typeof out.dayMode !== 'object') out.dayMode = {};
+  if (!Array.isArray(out.habits)) out.habits = [];
   out.fin = Object.assign(DEF().fin, o.fin || {});
   if (!out.profile.since) {                          // the day this planner started: the earliest thing in it, or today
     const T = ymd(new Date()), ds = [...(out.workouts || []).map(w => w.date), ...(out.weight || []).map(w => w.d), ...(out.tickets || []).map(t => t.createdAt && ymd(new Date(t.createdAt))), ...(out.pnotes || []).map(n => n.created && ymd(new Date(n.created)))].filter(x => x && x <= T).sort();
@@ -147,12 +204,12 @@ const taskOn = (t, key) => repOn(t.d, t.rep, key, t.skip, t.until);
 /* a task as it stands on one day */
 function taskAt(t, key) {
   const tg = t.target || 1, c = isRep(t) ? (t.doneOn?.[key] || 0) : (tg > 1 ? (t.count || 0) : (t.done ? 1 : 0));
-  return { id: t.id, text: t.t, s: t.s || '', rec: isRep(t) ? t.rep : null, al: t.al, note: t.note, target: tg, count: c, done: c >= tg, task: t };
+  return { id: t.id, text: t.t, s: t.s || '', rec: isRep(t) ? t.rep : null, al: t.al, note: t.note, target: tg, count: c, u: tg > 1 ? t.u || '' : '', done: c >= tg, task: t };
 }
 const tasksOn = key => S.tasks.filter(t => taskOn(t, key)).map(t => taskAt(t, key)).sort((a, b) => (a.s || '').localeCompare(b.s || ''));
 const overdueTasks = () => { const T = tkey(); return S.tasks.filter(t => !isRep(t) && t.d < T && !(((t.target || 1) > 1 ? (t.count || 0) >= t.target : t.done))).sort((a, b) => a.d.localeCompare(b.d)); };
 function addTask(o) {
-  const t = { id: uid(), t: (o.t || '').trim(), d: o.d || tkey(), s: o.s || '', rep: o.rep || 'none', al: o.s && o.al != null && o.al !== '' ? +o.al : null, done: false, target: clamp(parseInt(o.target) || 1, 1, 999), count: 0, created: Date.now(), ...(o.note ? { note: o.note } : {}) };
+  const t = { id: uid(), t: (o.t || '').trim(), d: o.d || tkey(), s: o.s || '', rep: o.rep || 'none', al: o.s && o.al != null && o.al !== '' ? +o.al : null, done: false, target: clamp(parseInt(o.target) || 1, 1, 999), count: 0, created: Date.now(), ...(o.note ? { note: o.note } : {}), ...(o.u && (parseInt(o.target) || 1) > 1 ? { u: String(o.u).trim().slice(0, 16) } : {}) };
   if (!t.t) return null;
   if (t.rep === 'weekly' && o.wd != null) { let d = pd(t.d); while (d.getDay() !== +o.wd) d = addDays(d, 1); t.d = ymd(d); }
   S.tasks.push(t); save(); return t;
@@ -309,7 +366,7 @@ function seed() {
   for (let i = 40; i >= 1; i--) if (R() < .6) for (let n = 1 + Math.floor(R() * 3); n > 0; n--) S.tasks.push(tsk(pick(pool), -i, { done: true }));
   const nowH = new Date().getHours();
   S.tasks.push(
-    tsk(L('Plan my day', 'Planificar el día'), 0, { done: true }), tsk(L('Deep work sessions', 'Bloques de trabajo profundo'), 0, { target: 2, count: 1 }), tsk(L('Read 20 pages', 'Leer 20 páginas'), 0, { target: 20, count: 8 }),
+    tsk(L('Plan my day', 'Planificar el día'), 0, { done: true }), tsk(L('Deep work sessions', 'Bloques de trabajo profundo'), 0, { target: 2, count: 1 }),
     tsk(L(`Review ${fd(T, { month: 'long' })} budget`, `Revisar el presupuesto de ${fd(T, { month: 'long' })}`), 0), tsk(L('Call mum', 'Llamar a mamá'), 0, { s: '19:30', al: 0 }),
     tsk(L('Send the weekly report to the team', 'Enviar el informe semanal al equipo'), 1, { s: '10:00', al: 0 }),
     tsk(L('Change the car oil', 'Cambiar el aceite del coche'), 3), tsk(L('Order new running shoes', 'Pedir zapatillas de correr nuevas'), -2),
@@ -325,7 +382,8 @@ function seed() {
   S.notes[K] = L('Client call moved to Tuesday 10:00. Bring the export mock-ups.', 'La llamada con el cliente pasa al martes a las 10:00. Llevar los bocetos de la exportación.');
   // habits
   const hp = [.7, .62, .78, .5, .66, .82];
-  for (let i = 120; i >= 0; i--) { const k = ymd(addDays(T, -i)); S.habitLog[k] = {}; S.habits.forEach((h, j) => { if (R() < (i === 0 ? .4 : hp[j])) S.habitLog[k][h.id] = 1; }); }
+  for (let i = 120; i >= 0; i--) { const k = ymd(addDays(T, -i)); S.habitLog[k] = {}; S.habits.forEach((h, j) => { const t = habT(h); if (R() < (i === 0 ? .4 : hp[j])) S.habitLog[k][h.id] = t; else if (t > 1 && R() < .7) S.habitLog[k][h.id] = 1 + Math.floor(R() * (t - 1)); }); }
+  S.habits.forEach(h => { const t = habT(h); if (t > 1) S.habitLog[K][h.id] = Math.round(t * .4); });   // today half-way through the counted ones
   for (let i = 7; i >= 1; i--) S.water[ymd(addDays(T, -i))] = 4 + Math.floor(R() * 5);
   S.water[K] = 5;
   for (let i = 10; i >= 1; i--) S.focus.done[ymd(addDays(T, -i))] = Math.floor(R() * 5);
@@ -427,7 +485,7 @@ function seed() {
 }
 function clearSample() {
   snapshot();
-  Object.assign(S, { goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, tickets: [], tx: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], sample: false });
+  Object.assign(S, { goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, habitFix: {}, dayMode: {}, tickets: [], tx: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], sample: false });
   S.work.labels = []; S.work.lab = 'all';
   S.focus.done = {}; save(); render(false);
   toast(L('Sample data cleared — it’s all yours now', 'Datos de ejemplo borrados: ahora es todo tuyo'), 'check', { undo: true });

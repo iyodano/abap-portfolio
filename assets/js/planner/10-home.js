@@ -2,25 +2,21 @@
 PAGES.home = {
   t: 'Today', es: 'Hoy', ic: 'home',
   render() {
-    const T = today(), k = tkey(), gy = gymOn(k), gl = [...goalsFor(k), ...(gy ? [gy] : [])], left = gl.filter(g => !g.done).length, list = homeW();
-    const evn = evOn(k).filter(e => toMin(e.e) > nowMin()).length;
-    const sub = (left ? L(`<b>${left} task${left > 1 ? 's' : ''}</b> left today`, `<b>${left} tarea${left > 1 ? 's' : ''}</b> pendiente${left > 1 ? 's' : ''} hoy`)
-      : gl.length ? L('<b>All tasks done</b> today', '<b>Todas las tareas hechas</b> hoy') : L('a clean slate today', 'hoy empiezas de cero'))
-      + (evn ? L(` · ${evn} appointment${evn > 1 ? 's' : ''} still to come`, ` · ${evn} cita${evn > 1 ? 's' : ''} por delante`) : '');
+    const T = today(), list = homeW();
     return `
     <div class="ph"><div>
       <h1 data-reveal>${esc(greet())}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1>
-      <p>${cap(fd(T, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${sub}</p>
+      <p class="hsub">${cap(fd(T, { weekday: 'long', day: 'numeric', month: 'long' }))} · ${L('week', 'semana')} ${isoWeek(T)}${P.daychip()}${P.wxchip()}</p>
     </div><div class="acts"${U.hEdit && U.hActs ? ` style="min-width:${U.hActs.w}px;justify-content:flex-start"` : ''}>
       ${U.hEdit
         ? `<button class="btn pri" data-a="hDone" style="${U.hActs ? `min-width:${U.hActs.b}px;` : ''}justify-content:center">${ic('check', 16, '', 2.4)}${L('Done', 'Listo')}</button><button class="btn" data-a="wAdd">${ic('plus', 16, '', 2.2)}${L('Add widget', 'Añadir widget')}</button>`
         : `<button class="btn ghost" data-a="hEdit">${ic('board', 17)}${L('Customize', 'Personalizar')}</button><button class="btn" data-a="planTomorrow">${ic('cal', 17)}${L('Plan tomorrow', 'Planificar mañana')}</button><button class="btn pri" data-a="newMenu">${ic('plus', 17, '', 2.2)}${L('Quick add', 'Añadir')}</button>`}
     </div></div>
-    ${U.hEdit ? `<div class="banner" data-in>${ic('board', 18)}<span>${L('Drag widgets to reorder them, pick a width at the top right, or tap the red button to remove one.', 'Arrastra los widgets para ordenarlos, elige su ancho arriba a la derecha o pulsa el botón rojo para quitar uno.')}</span><button class="btn sm ghost danger" data-a="wReset" style="margin-left:auto">${ic('reset', 14)}${L('Reset layout', 'Restablecer diseño')}</button></div>` : homeBanner()}
+    ${U.hEdit ? `<div class="banner" data-in>${ic('board', 18)}<span>${homeMode() === 'free' ? L('<b>Days off layout.</b> ', '<b>Diseño de los días libres.</b> ') : L('<b>Work days layout.</b> ', '<b>Diseño de los días de trabajo.</b> ')}${L('Drag widgets to reorder them, pick a width at the top right, or tap the red button to remove one.', 'Arrastra los widgets para ordenarlos, elige su ancho arriba a la derecha o pulsa el botón rojo para quitar uno.')}</span><button class="btn sm ghost danger" data-a="wReset" style="margin-left:auto">${ic('reset', 14)}${L('Reset layout', 'Restablecer diseño')}</button></div>` : homeBanner()}
     <div class="g hgrid${U.hEdit ? ' editing' : ''}" data-list="home" data-group="home">${list.map(widgetHTML).join('')}</div>
     ${list.length ? '' : `<div class="card" data-in><div class="empty">${ic('board', 30)}${L('Your home screen is empty.', 'Tu pantalla principal está vacía.')}<br><button class="btn pri" style="margin-top:12px" data-a="wAdd">${ic('plus', 16, '', 2.2)}${L('Add widgets', 'Añadir widgets')}</button></div></div>`}`;
   },
-  mount() { if (homeW().some(w => w.id === 'weather') && (!WX || Date.now() - WX.at > 15 * 60e3 || WX.lat !== S.profile.lat || WX.unit !== S.profile.unit)) loadWeather(); },
+  mount() { if (!WX || Date.now() - WX.at > 15 * 60e3 || WX.lat !== S.profile.lat || WX.unit !== S.profile.unit) loadWeather(); },
 };
 A.clearSample = () => clearSample();
 A.planTomorrow = () => itemModal({ d: ymd(addDays(today(), 1)) });
@@ -42,13 +38,13 @@ const WSZ_FR = { s: .25, m: 1 / 3, l: .5, xl: 2 / 3, f: 1 };
 const wszIcon = z => `<svg viewBox="0 0 20 12" width="20" height="12" aria-hidden="true"><rect x=".75" y=".75" width="18.5" height="10.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".5"/><rect x="2.6" y="2.6" width="${(14.8 * WSZ_FR[z]).toFixed(2)}" height="6.8" rx="1.3" fill="currentColor"/></svg>`;
 const WSZ_NAME = { s: ['Quarter width', 'Un cuarto'], m: ['A third', 'Un tercio'], l: ['Half width', 'La mitad'], xl: ['Two thirds', 'Dos tercios'], f: ['Full width', 'Ancho completo'] };
 const WIDGETS = {
-  rings: { p: 'rings', tone: 'var(--acc)', ic: 'spark', n: ['Your day', 'Tu día'], d: ['Goals, habits and work done as three rings to close', 'Metas, hábitos y trabajo hecho en tres anillos que cerrar'], size: 'l', sizes: ['m', 'l', 'xl'] },
+  rings: { p: 'rings', tone: 'var(--acc)', ic: 'spark', n: ['Your day', 'Tu día'], d: ['Today’s score, the last 14 days and your perfect days', 'La nota de hoy, los últimos 14 días y tus días perfectos'], size: 'm', sizes: ['s', 'm', 'l'] },
   clock: { p: 'clock', tone: '#5E5CE6', ic: 'clock', n: ['Clock & progress', 'Reloj y progreso'], d: ['Time, date and how much of the day, week, month and year has gone', 'Hora, fecha y cuánto llevas de día, semana, mes y año'], size: 's', sizes: ['s', 'm', 'l'] },
   weather: { p: 'wx', tone: '#64D2FF', ic: 'sun', n: ['Weather', 'El tiempo'], d: ['Now and the next four days', 'Ahora y los próximos cuatro días'], size: 's', sizes: ['s', 'm', 'l'] },
   quote: { p: 'quote', tone: '#AC8E68', ic: 'quote', n: ['Quote of the day', 'Frase del día'], d: ['Spanish writers, a new line every day', 'Escritores españoles, una frase nueva cada día'], size: 'l', sizes: ['m', 'l', 'xl', 'f'] },
   calendar: { p: 'cal', tone: '#FF453A', ic: 'cal', n: ['Calendar', 'Calendario'], d: ['The month, with a dot on busy days. Tap one to see it hour by hour', 'El mes, con un punto en los días con algo. Toca uno para verlo por horas'], size: 'm', sizes: ['m', 'l'] },
   focus: { p: 'focus', tone: '#BF5AF2', ic: 'bolt', n: ['Focus timer', 'Temporizador de foco'], d: ['Pomodoro with short and long breaks', 'Pomodoro con descansos cortos y largos'], size: 'm', sizes: ['s', 'm'] },
-  habits: { p: 'habits', tone: '#FF9F0A', ic: 'flame', n: ['Habit tracker', 'Hábitos'], d: ['This week’s habits and your streaks', 'Los hábitos de la semana y tus rachas'], size: 'xl', sizes: ['l', 'xl', 'f'] },
+  habits: { p: 'habits', tone: '#FF9F0A', ic: 'flame', n: ['Habits', 'Hábitos'], d: ['Circles you close by holding, or fill step by step (20 pages, 8 glasses), with streaks', 'Círculos que cierras manteniendo pulsado o llenas paso a paso (20 páginas, 8 vasos), con rachas'], size: 'f', sizes: ['l', 'xl', 'f'] },
   work: { p: 'worknow', tone: '#0A84FF', ic: 'work', n: ['Work', 'Trabajo'], d: ['What’s in progress and what’s next', 'Lo que está en curso y lo siguiente'], size: 'm', sizes: ['m', 'l'] },
   money: { p: 'money', tone: '#FFB340', ic: 'wallet', n: ['Monthly spending', 'Gasto del mes'], d: ['Budget left and top categories', 'Presupuesto restante y categorías principales'], size: 'm', sizes: ['s', 'm', 'l'] },
   savings: { p: 'savesnap', tone: '#63E6BE', ic: 'coins', n: ['Savings', 'Ahorros'], d: ['Progress of every savings goal', 'El progreso de cada meta de ahorro'], size: 'm', sizes: ['s', 'm', 'l'] },
@@ -60,16 +56,27 @@ const WIDGETS = {
   records: { p: 'prs', tone: '#FF9F0A', ic: 'trophy', n: ['Personal records', 'Récords personales'], d: ['Your heaviest lifts', 'Tus levantamientos más pesados'], size: 'm', sizes: ['m', 'l'] },
   weight: { p: 'bw', tone: '#FF375F', ic: 'scale', n: ['Bodyweight', 'Peso corporal'], d: ['The trend of your weigh-ins', 'La tendencia de tus pesajes'], size: 'm', sizes: ['m', 'l'] },
 };
-// a calm first screen: the day at a glance, then what to do; everything else is one tap away in "Add widget"
-const HOME_DEFAULT = ['rings', 'clock', 'weather', 'plan', 'calendar', 'quote', 'habits', 'work', 'pnotes'];
-const HOME_SIZE = { clock: 's', weather: 's', rings: 'l', plan: 'xl', calendar: 'm', quote: 'm', habits: 'xl', work: 'm', focus: 'm', pnotes: 'm' };
+/* a calm first screen that fits the kind of day (v3, Dec 2026). Work day: up next, then appointments, tickets in progress
+   and tasks, habits below. Day off: your plan for today on top, habits, then the rest. Each kind of day keeps its own
+   layout, customised on its own; everything else is one tap away in "Add widget". Older layouts start from these. */
+const HOME_V = 3;
+const HOME_DEFAULT = {
+  work: [['now', 'xl'], ['rings', 'm'], ['events', 'm'], ['work', 'm'], ['tasks', 'm'], ['habits', 'f'], ['gym', 'm'], ['money', 'm'], ['quote', 'f']],
+  free: [['now', 'xl'], ['rings', 'm'], ['habits', 'f'], ['events', 'm'], ['gym', 'm'], ['money', 'm'], ['quote', 'f']],
+};
 const wn = id => L(...WIDGETS[id].n);
-function homeW() {
-  const l = S.home && Array.isArray(S.home.w) ? S.home.w : HOME_DEFAULT.map(id => ({ id, size: HOME_SIZE[id] || WIDGETS[id].size }));
+const homeMode = () => dayMode(tkey());
+function homeW(mode = homeMode()) {
+  const h = S.home, l = h && h.v === HOME_V && Array.isArray(h[mode]) ? h[mode] : h && h.v === 2 && mode === 'work' && Array.isArray(h.w) ? h.w : HOME_DEFAULT[mode].map(([id, size]) => ({ id, size }));
   const AL = { reminders: 'pnotes', goals: 'plan', upcoming: 'plan', agenda: 'plan' };
   return l.map(w => AL[w.id] ? { ...w, id: AL[w.id], size: AL[w.id] === 'plan' ? 'xl' : w.size } : w).filter((w, i, a) => WIDGETS[w.id] && a.findIndex(x => x.id === w.id) === i).map(w => ({ id: w.id, size: WIDGETS[w.id].sizes.includes(w.size) ? w.size : WIDGETS[w.id].size }));
 }
-function setHome(list) { S.home = { w: list.map(w => ({ id: w.id, size: w.size })) }; save(); }
+/* saves the layout of today's kind of day; the other one stays as it was (or the default) */
+function setHome(list, mode = homeMode()) {
+  const h = S.home && S.home.v === HOME_V ? S.home : { v: HOME_V };
+  S.home = { ...h, v: HOME_V, [mode]: list ? list.map(w => ({ id: w.id, size: w.size })) : undefined }; if (!list) delete S.home[mode];
+  save();
+}
 function widgetHTML(w) {
   const t = document.createElement('template'); t.innerHTML = P[WIDGETS[w.id].p]().trim();
   const el = t.content.firstElementChild; decorateWidget(el, w.id); return el.outerHTML;
@@ -97,7 +104,7 @@ A.wDel = el => { snapshot(); setHome(homeW().filter(w => w.id !== el.dataset.w))
 A.wSize = el => { const l = homeW(), w = l.find(x => x.id === el.dataset.w); if (!w) return; w.size = el.dataset.s; setHome(l); rehome(); };
 A.wReset = el => {
   if (!el?.classList.contains('sure')) { el?.classList.add('sure'); if (el) { el.lastChild.textContent = L('Tap again to reset', 'Pulsa otra vez para restablecer'); clearTimeout(U.wrT); U.wrT = setTimeout(() => { if (el.isConnected) { el.classList.remove('sure'); el.lastChild.textContent = L('Reset layout', 'Restablecer diseño'); } }, 3000); } return; }
-  snapshot(); S.home = null; save(); rehome(); toast(L('Default layout restored', 'Diseño por defecto restaurado'), 'reset', { undo: true });
+  snapshot(); setHome(null); rehome(); toast(L('Default layout restored', 'Diseño por defecto restaurado'), 'reset', { undo: true });
 };
 A.wAdd = () => {
   const on = new Set(homeW().map(w => w.id)), off = Object.keys(WIDGETS).filter(id => !on.has(id));
@@ -142,9 +149,19 @@ async function loadWeather(force) {
     try { localStorage.setItem('dp.wx', JSON.stringify(WX)); } catch { }
   } catch (e) { U.wxErr = true; }
   U.wxBusy = false;
-  if (force || cur === 'home') { refresh('wx'); const c = $('[data-part="wx"]'); if (c && !reduced()) c.querySelector('.now')?.animate([{ opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 600, easing: CB }); }
+  if (force || cur === 'home') { refresh('wx', 'wxchip'); const c = $('[data-part="wx"]'); if (c && !reduced()) c.querySelector('.now')?.animate([{ opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 600, easing: CB }); }
 }
 A.wxRefresh = () => loadWeather(true);
+/* the weather as a small chip next to the greeting; tap it for the forecast */
+P.wxchip = () => {
+  if (!WX || WX.lat !== S.profile.lat || !WX.cur) return '<span data-part="wxchip" hidden></span>';
+  const c = WX.cur, [cond, i0] = WMO(c.weather_code), icn = !c.is_day ? (i0 === 'sun' ? 'moon' : i0 === 'pcloud' ? 'pmoon' : i0) : i0;
+  return `<button class="wxc" data-part="wxchip" data-a="wxShow" title="${esc(cond)}" aria-label="${L('Weather', 'El tiempo')}: ${Math.round(c.temperature_2m)}°, ${esc(cond)}, ${esc(S.profile.city)}">${ic(icn, 17)}<b>${Math.round(c.temperature_2m)}°</b><span>${esc(S.profile.city)}</span></button>`;
+};
+A.wxShow = () => {
+  const t = document.createElement('template'); t.innerHTML = P.wx().trim(); const w = t.content.querySelector('.wx'); w?.querySelector('.ch')?.remove();
+  modal(`${L('Weather', 'El tiempo')} · ${S.profile.city}`, `<div class="wx wxm">${w ? w.innerHTML : ''}</div>`, { submit: L('Done', 'Listo'), onSubmit: () => { }, extra: `<button type="button" class="btn ghost" data-a="wxRefresh">${ic('reset', 15)}${L('Refresh', 'Actualizar')}</button>` });
+};
 P.wx = () => {
   const p = S.profile, deg = '°';
   const head = `<div class="ch"><h3>${ic('sun', 17)}${L('Weather', 'El tiempo')}</h3><span class="r"><span class="faint" style="font-size:13px">${esc(p.city)}</span><button class="btn sm ic ghost" data-a="wxRefresh" aria-label="${L('Refresh weather', 'Actualizar el tiempo')}">${ic('reset', 15)}</button></span></div>`;
@@ -350,23 +367,6 @@ function focusTick() {
 }
 function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .18, .36].forEach((t, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = [880, 1175, 1568][i]; g.gain.setValueAtTime(.0001, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.18, a.currentTime + t + .02); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + t + .35); o.connect(g).connect(a.destination); o.start(a.currentTime + t); o.stop(a.currentTime + t + .4); }); } catch { } }
 
-/* ---------- habits ---------- */
-function habitStreak(h) { let n = 0, d = today(); if (!S.habitLog[ymd(d)]?.[h.id]) d = addDays(d, -1); while (S.habitLog[ymd(d)]?.[h.id]) { n++; d = addDays(d, -1); } return n; }
-P.habits = () => {
-  const ws = weekStartOf(today()), days = Array.from({ length: 7 }, (_, i) => addDays(ws, i)), T = tkey();
-  const doneToday = S.habits.filter(h => S.habitLog[T]?.[h.id]).length;
-  return `<div class="card s7 h-hab" data-part="habits">
-    <div class="ch"><h3>${ic('flame', 17)}${L('Habit tracker', 'Hábitos')}</h3><span class="r"><span class="faint" style="font-size:13px">${L(`${doneToday} of ${S.habits.length} done today`, `${doneToday} de ${S.habits.length} hechos hoy`)}</span><button class="btn sm ghost" data-a="habitsEdit">${ic('edit', 14)}${L('Edit', 'Editar')}</button></span></div>
-    ${S.habits.length ? `<div style="overflow-x:auto"><table class="hab"><thead><tr><th>${L('Habit', 'Hábito')}</th>${days.map(d => `<th class="${ymd(d) === T ? 'now' : ''}">${fd(d, { weekday: 'narrow' })}</th>`).join('')}<th></th></tr></thead><tbody>
-    ${S.habits.map(h => `<tr><td>${esc(h.n)}</td>${days.map(d => { const k = ymd(d), on = !!S.habitLog[k]?.[h.id]; return `<td><button class="hbtn${on ? ' on' : ''}${k > T ? ' fut' : ''}" data-a="habitTog" data-k="${k}" data-h="${h.id}" aria-label="${esc(h.n)} ${fd(d, { weekday: 'long' })}">${on ? ic('check', 14, '', 3) : ''}</button></td>`; }).join('')}<td class="st">${ic('flame', 13)} ${habitStreak(h)}${L('d', ' d')}</td></tr>`).join('')}
-    </tbody></table></div>` : `<div class="empty">${L('No habits yet.', 'Aún no hay hábitos.')}<br><button class="btn sm" style="margin-top:10px" data-a="habitsEdit">${L('Add habits', 'Añadir hábitos')}</button></div>`}
-  </div>`;
-};
-A.habitTog = el => { const { k, h } = el.dataset; const Lg = (S.habitLog[k] ||= {}); Lg[h] ? delete Lg[h] : Lg[h] = 1; save(); refresh('habits', 'rings'); pop($(`[data-a="habitTog"][data-k="${k}"][data-h="${h}"]`)); };
-A.habitsEdit = () => modal(L('Habits', 'Hábitos'), `<div class="fld"><span>${L('One habit per line — reorder by moving lines', 'Un hábito por línea; cambia el orden moviendo las líneas')}</span><textarea class="in" name="list" rows="8">${esc(S.habits.map(h => h.n).join('\n'))}</textarea></div>`, {
-  onSubmit: v => { const names = v.list.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20); S.habits = names.map(n => S.habits.find(h => h.n === n) || { id: uid(), n }); save(); render(false); }
-});
-
 /* ---------- work snapshot ---------- */
 P.worknow = () => {
   const T = tkey(), doing = S.tickets.filter(t => t.status === 'doing'), todo = S.tickets.filter(t => t.status === 'todo');
@@ -430,32 +430,3 @@ P.hnote = () => {
   return `<div class="card col-flex" data-part="hnote"><div class="ch"><h3>${ic('note', 17)}${L('Today’s note', 'Nota de hoy')}</h3><span class="faint" style="font-size:13px">${cap(fd(today(), { weekday: 'short', day: 'numeric', month: 'short' }))}</span></div>
     <textarea class="in" id="homeNote" rows="5" style="flex:1" data-inp="note" data-k="${k}" placeholder="${L('Anything to remember today…', 'Algo que recordar hoy…')}">${esc(S.notes[k] || '')}</textarea></div>`;
 };
-
-/* ---------- your day: three rings to close (goals, habits, work done) ---------- */
-const RING_COL = { goals: 'var(--acc)', habits: '#FF9F0A', work: '#0A84FF' };
-function dayRings() {
-  const k = tkey(), gy = gymOn(k), gs = [...goalsFor(k), ...(gy ? [{ count: gy.done ? 1 : 0, target: 1 }] : [])], gd = sum(gs, g => Math.min(1, g.count / g.target));   // the gym counts as one more task
-  const hd = S.habits.filter(h => S.habitLog[k]?.[h.id]).length, wd = S.tickets.filter(t => t.status === 'done' && t.doneAt && ymd(new Date(t.doneAt)) === k).length;
-  const open = S.tickets.filter(t => t.status === 'doing' || t.status === 'todo' || t.status === 'test').length, wt0 = wd + open;   // done today out of everything still on your plate (blocked ones wait on others)
-  return [
-    { k: 'goals', v: gs.length ? gd / gs.length : 0, a: Math.round(gd), b: gs.length, n: L('Tasks', 'Tareas') },
-    { k: 'habits', v: S.habits.length ? hd / S.habits.length : 0, a: hd, b: S.habits.length, n: L('Habits', 'Hábitos') },
-    { k: 'work', v: wt0 ? wd / wt0 : 0, a: wd, b: wt0, n: L('Tickets done today', 'Tickets hechos hoy') },
-  ];
-}
-P.rings = () => {
-  const R = dayRings(), all = R.every(r => r.v >= 1), pct = Math.round(sum(R, r => r.v) / 3 * 100);
-  const radii = [82, 60, 38];
-  return `<div class="card col-flex" data-part="rings">
-    <div class="ch"><h3>${ic('spark', 17)}${L('Your day', 'Tu día')}</h3><span class="chip ${all ? 'acc' : ''}">${all ? L('All rings closed', 'Anillos cerrados') : `${pct}%`}</span></div>
-    <div class="rings">
-      <svg viewBox="0 0 200 200" class="rg" role="img" aria-label="${R.map(r => `${r.n}: ${r.a}/${r.b}`).join(', ')}">${R.map((r, i) => { const rr = radii[i], C = 2 * Math.PI * rr, off = C * (1 - r.v); return `<circle cx="100" cy="100" r="${rr}" fill="none" stroke="${RING_COL[r.k]}" stroke-opacity=".16" stroke-width="18"/><circle cx="100" cy="100" r="${rr}" fill="none" stroke="${RING_COL[r.k]}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${r.v >= 1 ? 0 : Math.max(off, r.v > 0 ? 0 : C)}" data-ring="${r.v >= 1 ? 0 : off}" transform="rotate(-90 100 100)" style="filter:drop-shadow(0 0 6px color-mix(in srgb, ${RING_COL[r.k]} 55%, transparent))"/>`; }).join('')}</svg>
-      <div class="rlist">${R.map(r => `<div class="rli" style="--c:${RING_COL[r.k]}"><i></i><div><b class="tnum">${r.a}<small>/${r.b}</small></b><span>${r.n}</span></div>${r.k === 'work' ? `<button class="btn sm ic ghost" data-a="ringWork" aria-label="${L('Go to work', 'Ir a trabajo')}" title="${L(`${weekDone()} this week`, `${weekDone()} esta semana`)}">${ic('right', 15)}</button>` : r.k === 'goals' ? `<button class="btn sm ic ghost" data-a="ringGoals" aria-label="${L('Go to the goals', 'Ir a las metas')}">${ic('right', 15)}</button>` : `<button class="btn sm ic ghost" data-a="ringHabits" aria-label="${L('Go to the habits', 'Ir a los hábitos')}">${ic('right', 15)}</button>`}</div>`).join('')}</div>
-    </div>
-  </div>`;
-};
-const toWidget = (id, fallback) => { const c = $(`[data-w="${id}"]`); if (c) { c.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); pop(c); } else fallback?.(); };
-const weekDone = () => S.tickets.filter(t => t.status === 'done' && t.doneAt >= weekStartOf(today()).getTime()).length;
-A.ringWork = () => go('work');
-A.ringGoals = () => toWidget('plan', () => go('planner'));
-A.ringHabits = () => toWidget('habits', () => A.habitsEdit());

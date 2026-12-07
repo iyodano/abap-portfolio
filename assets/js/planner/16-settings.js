@@ -16,6 +16,7 @@ PAGES.settings = {
       <div class="card s6"><div class="ch"><h3>${ic('settings', 17)}${L('Preferences', 'Preferencias')}</h3></div><div class="set">
         <div class="sr"><div class="k"><div>${L('Language', 'Idioma')}</div><small>${L('Also follows the language you pick on danroca.com', 'También sigue el idioma que elijas en danroca.com')}</small></div>${langSwitch()}</div>
         ${P.setnotif()}
+        <div class="sr"><div class="k"><div>${L('Sounds & vibration', 'Sonidos y vibración')}</div><small>${L('When you close a habit or a task. Vibration works on Android phones.', 'Al cerrar un hábito o una tarea. La vibración funciona en móviles Android.')}</small></div><div class="row" style="gap:14px;flex-wrap:wrap;justify-content:flex-end"><label class="row tgl" style="gap:8px;cursor:pointer;font-size:14px"><input type="checkbox" data-ch="stSound"${p.sound !== false ? ' checked' : ''}>${L('Sound', 'Sonido')}</label><label class="row tgl" style="gap:8px;cursor:pointer;font-size:14px"><input type="checkbox" data-ch="stHaptic"${p.haptic !== false ? ' checked' : ''}>${L('Vibration', 'Vibración')}</label></div></div>
         <div class="sr"><div class="k"><div>${L('Currency', 'Moneda')}</div></div><select class="in" style="width:120px" data-ch="stCur" aria-label="${L('Currency', 'Moneda')}">${CURRENCIES.map(c => `<option${p.currency === c ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
         <div class="sr"><div class="k"><div>${L('Week starts on', 'La semana empieza el')}</div></div><div class="seg sm" id="segWs"><button class="${p.weekStart === 1 ? 'on' : ''}" data-a="stWs" data-v="1">${cap(dayName(1))}</button><button class="${p.weekStart === 0 ? 'on' : ''}" data-a="stWs" data-v="0">${cap(dayName(0))}</button></div></div>
         <div class="sr"><div class="k"><div>${L('Focus lengths', 'Duración del foco')}</div><small>${L('Pomodoro · short · long break, in minutes', 'Pomodoro · descanso corto · largo, en minutos')}</small></div><div class="row">${['pomodoro', 'short', 'long'].map(m => `<input class="in" type="number" min="1" max="180" style="width:66px" value="${S.focus.len[m]}" data-ch="stFocus" data-m="${m}" aria-label="${FMODES()[m]}">`).join('')}</div></div>
@@ -43,6 +44,8 @@ PAGES.settings = {
   },
 };
 A.stHome = () => go('home').then(() => A.hEdit());
+CH.stSound = el => { S.profile.sound = el.checked; save(); if (el.checked) SFX.done(); };
+CH.stHaptic = el => { S.profile.haptic = el.checked; save(); if (el.checked) buzz([14, 50, 30]); };
 CH.stName = el => { S.profile.name = el.value.trim(); save(); $$('.avatar').forEach(a => { a.innerHTML = avatarHTML(); }); updateCrumb(); toast(L('Name updated', 'Nombre actualizado')); };
 A.stUnit = el => { S.profile.unit = el.dataset.v; save(); A.segPick(el); WX = null; loadWeather(); };
 A.stWs = el => { S.profile.weekStart = +el.dataset.v; save(); A.segPick(el); };

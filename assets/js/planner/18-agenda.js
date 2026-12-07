@@ -17,13 +17,16 @@ const evOn = key => S.events.filter(e => repOn(e.d, e.rep, key, e.skip, e.until)
 const ALS = () => [['', L('No alert', 'Sin aviso')], ['0', L('At the time', 'A la hora')], ['5', L('5 min before', '5 min antes')], ['10', L('10 min before', '10 min antes')], ['15', L('15 min before', '15 min antes')], ['30', L('30 min before', '30 min antes')], ['60', L('1 h before', '1 h antes')], ['1440', L('The day before', 'El día antes')]];
 const alName = a => a == null ? '' : (ALS().find(x => x[0] === String(a)) || ['', ''])[1].toLowerCase();
 const durName = m => m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${pad(m % 60)}` : `${m / 60} h`;
-const evParts = () => ['mgrid', 'pday', 'agenda', 'cal', 'rings', 'pnotes', 'pnw', 'goals'];
+const evParts = () => ['mgrid', 'pday', 'agenda', 'cal', 'rings', 'pnotes', 'pnw', 'goals', 'now', 'tasks', 'evs'];
 const agendaRefresh = () => { refresh(...evParts()); remBadge(); if (DV) dvRender(true); };
 
 /* ---------- quick add: "mecánico mañana 10:30", "reunión jueves 12-13", "cambiar aceite viernes", "estirar cada día" ---------- */
 const WDN = [['domingo', 'sunday'], ['lunes', 'monday'], ['martes', 'tuesday'], ['miercoles', 'wednesday'], ['jueves', 'thursday'], ['viernes', 'friday'], ['sabado', 'saturday']];
 const MON = [['enero', 'ene', 'january', 'jan'], ['febrero', 'feb', 'february'], ['marzo', 'mar', 'march'], ['abril', 'abr', 'april', 'apr'], ['mayo', 'may'], ['junio', 'jun', 'june'], ['julio', 'jul', 'july'], ['agosto', 'ago', 'august', 'aug'], ['septiembre', 'setiembre', 'sept', 'sep', 'september'], ['octubre', 'oct', 'october'], ['noviembre', 'nov', 'november'], ['diciembre', 'dic', 'december', 'dec']];
 const EVW = /\b(reunion(es)?|cita|meeting|llamada|videollamada|conference call|dentista|medico|doctor|mecanico|taller|entrevista|interview|comida con|cena con|desayuno con|lunch|dinner|brunch|clase|vuelo|flight|tren|consulta|peluqueria|fisio|daily|stand-?up|1:1|demo|webinar|evento|event|partido|concierto|concert|boda|visita|sesion|session|appointment|tutoria|formacion|training|workshop|taller)\b/;
+const NUMW = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, quince: 15, veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50, cien: 100, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
+/* things you count, so "2 caps" becomes a task done twice and not "2 o'clock" */
+const QUNITS = ['caps?', 'capitulos?', 'episodios?', 'eps?', 'temporadas?', 'paginas?', 'pags?', 'conceptos?', 'temas?', 'lecciones', 'leccion', 'clases?', 'ejercicios?', 'problemas?', 'pomodoros?', 'videos?', 'articulos?', 'libros?', 'vasos?', 'series', 'repeticiones', 'reps', 'kms?', 'kilometros?', 'llamadas?', 'correos?', 'emails?', 'mails?', 'preguntas?', 'tarjetas?', 'flashcards?', 'palabras?', 'tickets?', 'bloques?', 'partidas?', 'canciones?', 'apuntes', 'resumenes', 'chapters?', 'episodes?', 'pages?', 'concepts?', 'topics?', 'lessons?', 'exercises?', 'problems?', 'articles?', 'books?', 'glasses?', 'sets?', 'calls?', 'questions?', 'cards?', 'words?', 'blocks?', 'songs?', 'games?'].join('|');
 function parseQuick(raw, { defDate } = {}) {
   const src = String(raw || ''); let n = '';
   for (let i = 0; i < src.length; i++) { const m = src[i].normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); n += m.length === 1 ? m : '·'; }
@@ -36,6 +39,12 @@ function parseQuick(raw, { defDate } = {}) {
   take(/(?:^|\s)(avisame|recuerdame|remind me|con aviso|alert me)(?=\s|$)/g, () => { r.al = 0; });
   take(/\s?!+\s*$/g, () => { r.al = 0; });
   take(/(?:^|\s)[x×]\s?(\d{1,3})(?=\s|$)/g, m => { r.target = clamp(+m[1], 1, 999); });
+  /* counts said in words: "ver dos caps de GOT", "aprender 3 conceptos", "leer 20 páginas" (the words stay in the title, the unit goes to the count) */
+  take(new RegExp(`\\b(\\d{1,3}|${Object.keys(NUMW).join('|')})\\s+(${QUNITS})\\b`, 'g'), m => {
+    const v = /^\d/.test(m[1]) ? +m[1] : NUMW[m[1]]; if (!v || v < 2 || r.target > 1) return false;
+    const a = m.index + m[0].length - m[2].length; r.target = clamp(v, 2, 999); r.unit = src.slice(a, a + m[2].length).toLowerCase(); return false;
+  });
+  take(new RegExp(`\\b(\\d{1,3}|${Object.keys(NUMW).join('|')})\\s+(veces|times)\\b`, 'g'), m => { const v = /^\d/.test(m[1]) ? +m[1] : NUMW[m[1]]; if (!v || r.target > 1) return false; r.target = clamp(v, 1, 999); });
   /* repeats */
   take(/\b(cada dia|todos los dias|diariamente|a diario|every day|everyday|daily)\b/g, () => { r.rep = 'daily'; });
   take(/\b(entre semana|laborables|de lunes a viernes|weekdays|every weekday|on weekdays)\b/g, () => { r.rep = 'weekdays'; });
@@ -91,14 +100,14 @@ function parseQuick(raw, { defDate } = {}) {
   if (r.rep === 'weekly' && r.wd != null && !r.d) d = ymd(nextWd(r.wd));
   const s = r.s || (kind === 'ev' ? toHM(Math.ceil((nowMin() + 30) / 30) * 30) : ''), e = kind === 'ev' ? (r.e || toHM(Math.min(toMin(s) + (r.dur || 60), 1439))) : '';
   const al = r.al !== undefined ? r.al : kind === 'ev' ? 15 : s ? 0 : null;
-  return { k: kind, t, d, s, e, rep: r.rep, al: s ? al : null, target: r.target };
+  return { k: kind, t, d, s, e, rep: r.rep, al: s ? al : null, target: r.target, u: r.target > 1 ? r.unit || '' : '' };
 }
 function quickDesc(q) {
   const bits = [q.k === 'ev' ? L('Appointment', 'Cita') : L('Task', 'Tarea'), relDay(q.d) + (q.s ? `, ${q.s}${q.e ? '–' + q.e : ''}` : '')];
   if (q.t) bits.unshift(`«${q.t}»`);
   if (q.rep !== 'none') bits.push(repName(q.rep));
   if (q.al != null) bits.push(L('alert ', 'aviso ') + alName(q.al));
-  if (q.target > 1) bits.push(`× ${q.target}`);
+  if (q.target > 1) bits.push(`× ${q.target}${q.u ? ' ' + q.u : ''}`);
   return bits.join(' · ');
 }
 /* turn a parsed or filled-in item into a task or an appointment */
@@ -115,7 +124,7 @@ function saveItem(v, prev) {
     save(); return { k, it: ev };
   }
   let tk = prev && S.tasks.find(x => x.id === prev.id);
-  const o = { t, d, s: v.s || '', rep: v.rep || 'none', al: v.s ? al : null, target: clamp(parseInt(v.target) || 1, 1, 999) };
+  const tg = clamp(parseInt(v.target) || 1, 1, 999), o = { t, d, s: v.s || '', rep: v.rep || 'none', al: v.s ? al : null, target: tg, u: tg > 1 ? String(v.u || '').trim().slice(0, 16) : '' };
   if (tk) { if (tk.s !== o.s || tk.d !== o.d || tk.al !== o.al) tk.fired = null; Object.assign(tk, o); save(); }
   else tk = addTask({ ...o, note: v.note, wd: v.wd });
   return { k, it: tk };
@@ -132,7 +141,7 @@ function itemFields(f) {
       ${ev ? `<label class="mini">${L('Ends', 'Termina')}<input class="in" type="time" name="e" value="${f.e || ''}" step="300" data-pk-clear></label>` : ''}</div>
     <div class="evr"><label class="mini">${L('Repeat', 'Repetir')}<select class="in" name="rep">${REPS().map(([v, n]) => `<option value="${v}"${(f.rep || 'none') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="mini">${L('Alert', 'Aviso')}<select class="in" name="al">${ALS().map(([v, n]) => `<option value="${v}"${String(f.al ?? '') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-      ${ev ? '' : `<label class="mini" style="flex:0 0 86px">${L('Times', 'Veces')}<input class="in" type="number" name="target" min="1" max="999" value="${f.target || 1}"></label>`}</div>
+      ${ev ? '' : `<label class="mini" style="flex:0 0 86px">${L('Times', 'Veces')}<input class="in" type="number" name="target" min="1" max="999" value="${f.target || 1}"></label><label class="mini" style="flex:0 0 104px">${L('Unit', 'Unidad')}<input class="in" name="u" value="${esc(f.u || '')}" maxlength="16" placeholder="${L('chapters…', 'caps, págs…')}"></label>`}</div>
     ${ev ? `<div class="evr"><div class="ncols evc" role="radiogroup" aria-label="${L('Colour', 'Color')}">${EVCOLS.map(c => `<button type="button" role="radio" aria-checked="${(f.c || EVCOLS[0]) === c}" class="${(f.c || EVCOLS[0]) === c ? 'on' : ''}" data-a="itCol" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div><input type="hidden" name="c" value="${f.c || EVCOLS[0]}"></div>
       <input class="in" name="n" value="${esc(f.n || '')}" placeholder="${L('Place, link or notes (optional)', 'Sitio, enlace o notas (opcional)')}" maxlength="200" aria-label="${L('Notes', 'Notas')}">` : ''}
     <div class="faint ithint" style="font-size:12.5px">${ev ? L('Appointments take up time in your day.', 'Las citas ocupan un hueco en tu día.') : L('Tasks are things you tick off. Give one a time to be alerted.', 'Las tareas se marcan como hechas. Ponle hora para que te avise.')}${f.note ? ' ' + L('Linked to a note.', 'Enlazada a una nota.') : ''}</div>`;
@@ -170,7 +179,15 @@ function evDefaults(k = tkey()) {
 A.evAdd = () => itemModal(evDefaults(cur === 'planner' && U.sel ? U.sel : tkey()));
 A.openTaskEl = el => openTask(el.dataset.id, el.dataset.k);
 A.openEvEl = el => openEv(el.dataset.id, el.dataset.k);
-A.tkTog = el => { const k = el.dataset.k, t = S.tasks.find(x => x.id === el.dataset.id); if (!t) return; const a = taskAt(t, k); setTaskCount(k, t.id, a.done ? 0 : a.target); agendaRefresh(); refresh('goals'); pop($(`[data-a="tkTog"][data-id="${t.id}"][data-k="${k}"]`)); if (!a.done && tasksOn(tkey()).every(x => x.done) && k === tkey()) { confetti(el); toast(L('Everything done for today', 'Todo hecho por hoy'), 'spark'); } };
+A.tkTog = el => { const k = el.dataset.k, t = S.tasks.find(x => x.id === el.dataset.id); if (!t) return; const a = taskAt(t, k), wasP = perfectDay(tkey()); setTaskCount(k, t.id, a.done ? 0 : a.target); if (!a.done) SFX.task(); agendaRefresh(); refresh('goals'); pop($(`[data-a="tkTog"][data-id="${t.id}"][data-k="${k}"]`)); if (!a.done) planDone(el, wasP); };
+/* the last thing of today's plan: the perfect day if the habits are closed too, otherwise a smaller celebration */
+function planDone(el, wasP) {
+  const T = tkey(); if (wasP || perfectDay(T)) { if (!wasP && perfectDay(T)) celebratePerfect(); return; }
+  if (tasksOn(T).every(x => x.done) && (!gymOn(T) || gymOn(T).done)) { confetti(el); toast(L('Your plan for today is done', 'Plan de hoy cumplido'), 'spark'); }
+}
+/* the evening: what's left of today can go to tomorrow (repeating tasks stay where they are) */
+const pendToday = () => S.tasks.filter(t => t.d === tkey() && !isRep(t) && !taskAt(t, t.d).done);
+A.pendTomorrow = () => { const n = pendToday(); if (!n.length) return; snapshot(); const tm = ymd(addDays(today(), 1)); n.forEach(t => { t.d = tm; t.fired = null; }); save(); agendaRefresh(); toast(L(`${n.length} moved to tomorrow`, `${n.length === 1 ? '1 cosa pasada' : `${n.length} cosas pasadas`} a mañana`), 'right', { undo: true }); };
 A.tkToday = () => { const n = overdueTasks(); n.forEach(t => { t.d = tkey(); t.fired = null; }); save(); agendaRefresh(); toast(L(`${n.length} task${n.length === 1 ? '' : 's'} moved to today`, `${n.length} tarea${n.length === 1 ? '' : 's'} pasada${n.length === 1 ? '' : 's'} a hoy`), 'right'); };
 
 /* ---------- "Your agenda" on Today: what's next, then today, tomorrow and the next days ---------- */
@@ -199,7 +216,7 @@ function nextUp(days) {
 function planRow(k, x, ev, past) {
   if (ev) { const dur = toMin(x.e) - toMin(x.s); return `<div class="pr ev${past ? ' past' : ''}" style="--c:${x.c || EVCOLS[0]}" data-a="openEvEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0"><span class="tm">${x.s}</span><i class="bar"></i><span class="tt">${esc(x.t)}</span><span class="mt">${durName(dur)}${x.al != null ? ic('bell', 12) : ''}${isRep(x) ? ic('repeat', 12) : ''}</span></div>`; }
   const late = !ev && !x.done && x.s && k === tkey() && toMin(x.s) < nowMin();                // its time has passed and it isn't done yet
-  return `<div class="pr task${x.done ? ' dn' : ''}${late ? ' late' : ''}"${late ? ` title="${L('Its time has passed', 'Ya ha pasado su hora')}"` : ''}><button class="ck${x.done ? ' on' : ''}" data-a="tkTog" data-id="${x.id}" data-k="${k}" aria-label="${x.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 12, '', 3)}</button>${x.s ? `<span class="tm">${x.s}</span>` : ''}<span class="tt" data-a="openTaskEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0">${esc(x.text)}</span><span class="mt">${x.target > 1 ? `${x.count}/${x.target}` : ''}${x.note ? ic('note', 12) : ''}${x.al != null && x.s ? ic('bell', 12) : ''}${x.rec ? ic('repeat', 12) : ''}</span></div>`;
+  return `<div class="pr task${x.done ? ' dn' : ''}${late ? ' late' : ''}"${late ? ` title="${L('Its time has passed', 'Ya ha pasado su hora')}"` : ''}><button class="ck${x.done ? ' on' : ''}" data-a="tkTog" data-id="${x.id}" data-k="${k}" aria-label="${x.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 12, '', 3)}</button>${x.s ? `<span class="tm">${x.s}</span>` : ''}<span class="tt" data-a="openTaskEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0">${esc(x.text)}</span><span class="mt">${x.target > 1 ? `${x.count}/${x.target}${x.u ? ' ' + esc(x.u) : ''}` : ''}${x.note ? ic('note', 12) : ''}${x.al != null && x.s ? ic('bell', 12) : ''}${x.rec ? ic('repeat', 12) : ''}</span></div>`;
 }
 function gymRow(k, g) {
   return `<div class="pr task gym${g.done ? ' dn' : ''}" style="--c:${g.c}"><button class="ck${g.done ? ' on' : ''}" data-a="gymTog" data-k="${k}" aria-label="${g.done ? L('Undo the workout', 'Quitar el entreno') : L('Log the workout', 'Apuntar el entreno')}">${ic('check', 12, '', 3)}</button>${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tt" data-a="gymMenu" data-k="${k}" role="button" tabindex="0">${ic('gym', 13)}${esc(g.text)}</span><span class="mt">${durName(g.dur)}${g.s && S.gym.al != null && !g.done ? ic('bell', 12) : ''}</span></div>`;
@@ -333,6 +350,33 @@ A.dvOpen = el => {
 };
 A.dvCancel = () => { DV.form = null; dvRender(true); };
 IN.dvQ = el => { const p = $('#dvQP'); if (!p) return; const v = el.value.trim(); p.textContent = v ? quickDesc(parseQuick(v, { defDate: DV.key })) : ''; p.classList.toggle('on', !!v); };
+/* ---------- the + in each day of the Planner's month: a small box to type something for that day ---------- */
+A.mcAdd = el => quickPop(el.closest('.mc') || el, el.dataset.k);
+function quickPop(anchor, k) {
+  qpClose();
+  const el = document.createElement('div'); el.className = 'qpop glass'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', L('Add to this day', 'Añadir a este día'));
+  el.innerHTML = `<div class="qph">${ic('plus', 14, '', 2.4)}<span>${L('Add to', 'Añadir a')} <b>${esc(cap(relDay(k)))}</b></span><button type="button" class="btn sm ic ghost" data-a="qpMore" data-k="${k}" title="${L('All the options', 'Todas las opciones')}" aria-label="${L('All the options', 'Todas las opciones')}">${ic('more', 15)}</button></div>
+    <form class="qpf" data-f="cellQuick" data-k="${k}"><input class="in" name="q" autocomplete="off" data-inp="cellQ" placeholder="${L('“buy bread”, “dentist 17:30”…', '«comprar pan», «dentista 17:30»…')}" aria-label="${L('What to add', 'Qué añadir')}"><button class="btn pri sm ic" type="submit" aria-label="${L('Add', 'Añadir')}">${ic('plus', 16, '', 2.4)}</button></form>
+    <div class="qpd faint" id="qpD">${L('A task for this day · with a time and a length (“10-11”, “1h”) it’s an appointment', 'Una tarea para este día · con hora y duración («10-11», «1h») es una cita')}</div>`;
+  document.body.append(el); el._anchor = anchor;
+  const phone = innerWidth < 600, r = anchor.getBoundingClientRect(), w = Math.min(320, innerWidth - 24), h = el.offsetHeight;
+  if (phone) { el.style.left = '12px'; el.style.right = '12px'; el.style.top = '72px'; }          // up top, clear of the keyboard
+  else { let top = r.bottom + 6; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 6); el.style.width = w + 'px'; el.style.top = top + 'px'; el.style.left = clamp(r.left, 8, innerWidth - w - 8) + 'px'; }
+  anchor.classList.add('adding');
+  if (!reduced()) el.animate([{ opacity: 0, transform: 'translateY(-6px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: CB });
+  setTimeout(() => $('input', el)?.focus(), 30);
+}
+function qpClose() { const el = $('.qpop'); if (!el) return; el._anchor?.classList.remove('adding'); el.remove(); }
+IN.cellQ = el => { const d = $('#qpD'), k = el.form.dataset.k, v = el.value.trim(); if (d) d.textContent = v ? quickDesc(parseQuick(v, { defDate: k })) : L('A task for this day · with a time and a length (“10-11”, “1h”) it’s an appointment', 'Una tarea para este día · con hora y duración («10-11», «1h») es una cita'); };
+F.cellQuick = (f, v) => {
+  const q = v.q?.trim(), k = f.dataset.k; if (!q) return;
+  const p = parseQuick(q, { defDate: k }); if (!p.t) return;
+  const r = saveItem(p); if (!r) return;
+  qpClose(); U.sel = r.it.d; agendaRefresh(); savedToast(r); pop($(`.mc[data-k="${r.it.d}"] .dn b`));
+};
+A.qpMore = el => { const k = el.dataset.k, q = $('.qpop input')?.value.trim(); qpClose(); itemModal(q ? { ...parseQuick(q, { defDate: k }) } : { d: k }); };
+addEventListener('pointerdown', e => { const p = $('.qpop'); if (p && !p.contains(e.target) && !e.target.closest('.mcadd')) qpClose(); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('.qpop')) { e.stopPropagation(); qpClose(); } }, true);
 F.dvQuick = (f, v) => { const q = v.q?.trim(); if (!q) return; const p = parseQuick(q, { defDate: DV.key }); if (!p.t) return; const r = saveItem(p); if (!r) return; agendaRefresh(); savedToast(r); dvFocus(r.it.id); $('[data-f="dvQuick"] [name=q]')?.focus(); };
 F.dvSave = (f, v) => {
   const f0 = DV.form; if (!f0) return; if (!v.t?.trim()) { f.t.focus(); return; }

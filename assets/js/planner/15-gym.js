@@ -171,9 +171,9 @@ A.gymTog = el => {
   if (g.done && g.w.some(w => w.ex.length || w.notes)) return workoutModal(g.w[0]);      // a detailed workout isn't undone by a tap
   snapshot();
   if (g.done) { S.workouts = S.workouts.filter(w => !g.w.includes(w)); save(); gymRefresh(); return toast(L('Workout removed', 'Entreno quitado'), 'gym', { undo: true }); }
-  S.workouts.push({ id: uid(), date: k, type: g.type, min: g.dur, notes: '', ex: [] }); save(); gymRefresh();
+  S.workouts.push({ id: uid(), date: k, type: g.type, min: g.dur, notes: '', ex: [] }); save(); SFX.task(); gymRefresh();
   pop($(`[data-a="gymTog"][data-k="${k}"]`));
-  if (k === tkey() && tasksOn(k).every(x => x.done)) { confetti(el); toast(L('Everything done for today', 'Todo hecho por hoy'), 'spark'); }
+  if (k === tkey() && (perfectDay(k) || tasksOn(k).every(x => x.done))) planDone(el, false);
   else toast(L(`${wt(g.type)} logged · add the exercises in Gym if you like`, `${wt(g.type)} apuntado · si quieres, añade los ejercicios en Gym`), 'gym', { undo: true });
 };
 A.gymMenu = el => {
