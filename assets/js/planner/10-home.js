@@ -242,9 +242,9 @@ P.cal = () => {
 };
 A.calNav = el => { const d = pd((U.calM || ymk(today())) + '-01'); U.calM = ymk(addMonths(d, +el.dataset.d)); refresh('cal', 'mgoals'); slideIn($('[data-part="cal"] .gd'), +el.dataset.d); };
 /* the selected day: the Planner's day panel, its month grid and the home calendar always show the same one */
-function selDay(k, dir) {
+function selDay(k, dir, keepMonth) {
   const was = U.sel || tkey(), wasM = U.calM || ymk(today());
-  U.sel = k; U.calM = k.slice(0, 7);
+  U.sel = k; if (!keepMonth) U.calM = k.slice(0, 7);
   refresh('mgrid', 'pday', 'mgoals', 'cal', 'goals');
   if (k === was) return;
   const d = dir || (k > was ? 1 : -1);

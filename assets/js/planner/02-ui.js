@@ -396,13 +396,26 @@ function dragStart(st) {
   const g = c.cloneNode(true); g.classList.add('dragghost'); g.removeAttribute('data-flip');
   Object.assign(g.style, { width: r.width + 'px', height: r.height + 'px', left: 0, top: 0, transform: `translate(${r.left}px,${r.top}px)` });
   document.body.appendChild(g); st.g = g;
-  if (!reduced()) g.animate([{ scale: 1, rotate: '0deg' }, { scale: 1.035, rotate: '1.4deg' }], { duration: 260, easing: CB, fill: 'forwards' });
+  st.cx = st.tx = r.left; st.cy = st.ty = r.top; st.tilt = 0; st.maxT = r.width > 260 ? 2.2 : 7; st.lift = r.width > 260 ? 1.03 : 1.08;
+  if (!reduced()) {
+    g.animate([{ scale: 1 }, { scale: st.lift }], { duration: 240, easing: CB, fill: 'forwards' });
+    // follow the pointer with a little inertia, tilting towards where it's going
+    const follow = () => {
+      if (!st.g || st.dropping) return;
+      st.cx += (st.tx - st.cx) * .34; st.cy += (st.ty - st.cy) * .34;
+      st.tilt += (clamp((st.tx - st.cx) * .16, -st.maxT, st.maxT) - st.tilt) * .22;
+      g.style.transform = `translate(${st.cx.toFixed(1)}px,${st.cy.toFixed(1)}px)`; g.style.rotate = st.tilt.toFixed(2) + 'deg';
+      st.raf = requestAnimationFrame(follow);
+    };
+    st.raf = requestAnimationFrame(follow);
+  }
   c.classList.add('dph'); document.body.classList.add('dragging');
   st.lists = $$('[data-list]').filter(l => l.dataset.group === st.home.dataset.group);
   st.lastMove = 0;
 }
 function dragMove(st, ev) {
-  st.g.style.transform = `translate(${ev.clientX - st.dx}px,${ev.clientY - st.dy}px)`;
+  st.tx = ev.clientX - st.dx; st.ty = ev.clientY - st.dy;
+  if (reduced()) { st.cx = st.tx; st.cy = st.ty; st.g.style.transform = `translate(${st.tx}px,${st.ty}px)`; }
   st.vy = ev.clientY < 90 ? -14 : ev.clientY > innerHeight - 90 ? 14 : 0;
   if (st.vy && !st.scr) { const loop = () => { if (!st.vy || !DR.st) { st.scr = 0; return; } scrollBy(0, st.vy); st.scr = requestAnimationFrame(loop); }; st.scr = requestAnimationFrame(loop); }
   const over = st.lists.find(l => { const r = l.getBoundingClientRect(); return ev.clientX >= r.left - 8 && ev.clientX <= r.right + 8 && ev.clientY >= r.top - 14 && ev.clientY <= r.bottom + 14; });
@@ -432,8 +445,9 @@ function moveTo(st, over, before) {
   first.forEach((f, i) => { const l = i.getBoundingClientRect(); const dx = f.left - l.left, dy = f.top - l.top; if (Math.abs(dx) + Math.abs(dy) > 1) i.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 320, easing: CB }); });
 }
 function dragDrop(st) {
-  st.vy = 0;
+  st.vy = 0; st.dropping = true; cancelAnimationFrame(st.raf);
   const list = st.card.parentElement, ids = $$(':scope > [data-drag]', list).map(e => e.dataset.drag);
+  if (list.dataset.group === 'days' && !reduced()) return dropDay(st, list, ids);
   const r = st.card.getBoundingClientRect();
   const fin = () => {
     st.g.remove(); st.card.classList.remove('dph'); document.body.classList.remove('dragging');
@@ -441,7 +455,31 @@ function dragDrop(st) {
     DROP[list.dataset.group]?.(st.id, list.dataset.list, ids);
   };
   if (reduced()) return fin();
-  st.g.animate([{ transform: st.g.style.transform, scale: 1.035, rotate: '1.4deg' }, { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg' }], { duration: 300, easing: CB, fill: 'forwards' }).onfinish = fin;
+  st.g.animate([{ transform: st.g.style.transform, scale: st.lift, rotate: st.g.style.rotate || '0deg' }, { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg' }], { duration: 300, easing: CB, fill: 'forwards' }).onfinish = fin;
+}
+/* a task, appointment, delivery or gym session dropped on a day of the month: the data changes and the month redraws
+   first, so the chip flies straight to where it really ends up (already in time order) while the others slide into place */
+function dropDay(st, list, ids) {
+  const g = st.g, [kind, from, xid] = st.id.split('|'), to = list.dataset.list;
+  const first = new Map(); $$('.mgrid .gi[data-fk]').forEach(el => { if (el !== st.card) first.set(el.dataset.fk, el.getBoundingClientRect()); });
+  document.body.classList.remove('dragging'); st.lists.forEach(l => l.classList.remove('over'));
+  DR.st = null; DR.just = true; setTimeout(() => DR.just = false, 50);
+  DROP.days(st.id, to, ids);
+  const at = kind === 'g' && gymTypeOn(from) !== 'Rest' ? from : to;            // a gym session that couldn't move flies home
+  const me = $(`.mgrid .gi[data-fk="${at}:${kind === 'g' ? 'gym' : xid}"]`);
+  $$('.mgrid .gi[data-fk]').forEach(el => {
+    if (el === me) return; const f = first.get(el.dataset.fk); if (!f) return;
+    const r = el.getBoundingClientRect(), dx = f.left - r.left, dy = f.top - r.top;
+    if (Math.abs(dx) + Math.abs(dy) > 1) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 380, easing: CB });
+  });
+  if (!me) { g.animate([{ opacity: 1 }, { opacity: 0, scale: .85 }], { duration: 220, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.remove(); return; }
+  const r = me.getBoundingClientRect(); me.style.transition = 'none'; me.style.opacity = '0';
+  g.animate([{ transform: g.style.transform, scale: st.lift, rotate: g.style.rotate || '0deg', width: g.style.width, height: g.style.height },
+    { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg', width: r.width + 'px', height: r.height + 'px' }],
+    { duration: 460, easing: 'cubic-bezier(.2,1.3,.35,1)', fill: 'forwards' }).onfinish = () => {
+    g.remove(); me.style.opacity = ''; me.style.transition = '';
+    me.animate([{ filter: 'brightness(1.7)', scale: 1.06 }, { filter: 'none', scale: 1 }], { duration: 360, easing: CB });
+  };
 }
 
 /* ================= live ticking ================= */

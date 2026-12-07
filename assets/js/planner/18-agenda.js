@@ -429,7 +429,7 @@ DROP.days = (id, to, ids) => {
   else if (kind === 'e') { const e = S.events.find(x => x.id === xid); if (e) { e.d = to; e.fired = null; what = e.t; } }
   else if (kind === 't') { const t = S.tickets.find(x => x.id === xid); if (t) { t.due = to; what = tcode(t); } }
   else if (kind === 'g') { U.sel = to; if (!gymMove(from, to)) refresh('mgrid'); return; }
-  save(); U.sel = to; refresh('mgrid', 'pday', 'cal', 'agenda', 'rings'); remBadge(); if (DV) dvRender(true);
+  save(); selDay(to, 0, true); refresh('agenda', 'rings'); remBadge(); if (DV) dvRender(true);
   if (what) toast(L(`“${what}” moved to ${relDay(to).toLowerCase()}`, `«${what}» movido a ${relDay(to).toLowerCase()}`), 'cal');
 };
 
