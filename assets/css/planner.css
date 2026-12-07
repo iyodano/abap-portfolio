@@ -541,6 +541,44 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   #pbody>.pside.stick{position:sticky;top:88px}
 }
 
+/* ---------- Finance: editing movements, subscriptions and fixed expenses (v15) ---------- */
+.tx[data-a]{cursor:pointer}
+.tx[data-a]:focus-visible{outline:2px solid rgba(var(--acc-rgb),.6);outline-offset:-2px}
+.txfix{display:inline-flex;align-items:center;gap:3px;margin-left:8px;color:#d495f5;font-weight:550}
+.mnote{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px var(--stroke);font-size:13px;color:var(--ink2);line-height:1.45}
+.mnote>svg{flex:none;margin-top:2px;color:var(--ink3)}
+button.lnk{background:none;border:0;padding:0;cursor:pointer;font:inherit;font-size:13px}
+.subr .nm div{display:flex;align-items:center;gap:8px}
+.subr .am{text-align:right;min-width:86px}
+.subr .am small{font-size:11.5px;color:var(--ink3);font-weight:500;margin-left:2px}
+.subr.off{opacity:.55}
+.subr .trend{height:20px;padding:0 7px;font-size:11.5px}
+.sst{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:8px;font-size:12px;font-weight:550;white-space:nowrap;color:var(--ink3);background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--stroke)}
+.sst.ok{color:var(--acc);background:rgba(var(--acc-rgb),.1);box-shadow:inset 0 0 0 1px rgba(var(--acc-rgb),.25)}
+.sst.soon{color:#ffb547;background:rgba(255,159,10,.1);box-shadow:inset 0 0 0 1px rgba(255,159,10,.25)}
+.subold{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;width:100%;font-size:12.5px;font-weight:600;color:var(--ink3);padding:16px 4px 6px;cursor:pointer}
+.subold:hover{color:var(--ink2)}
+.rside{display:grid;gap:16px;align-content:start}
+.rup{display:grid;gap:4px}
+.rupr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 6px;margin:0 -6px;border-radius:12px;cursor:pointer;transition:background .2s}
+.rupr:hover{background:rgba(255,255,255,.035)}
+.rupr .d{display:grid;justify-items:center;line-height:1.05;padding:5px 0;border-radius:10px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--stroke);font-size:11px;color:var(--ink3);text-transform:capitalize}
+.rupr .d b{font-size:16px;color:var(--ink);font-weight:650}
+.rupr .n{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rupr .n small{display:block;font-size:12px;color:var(--ink3)}
+.rupr .a{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.rsum{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--stroke);font-size:13.5px;color:var(--ink2)}
+.rsum b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.fixinv{display:flex;align-items:center;gap:12px}
+.fixinv>svg{flex:none;color:#d495f5}
+.fixinv>div{flex:1;display:grid;gap:2px}.fixinv b{font-size:14px}.fixinv span{font-size:12.5px;color:var(--ink3)}
+.subh{display:grid;gap:4px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--stroke);font-size:13.5px}
+.subh small{font-size:12.5px;color:var(--ink3)}
+.subhl{display:grid;gap:2px;margin-top:8px}
+.subhl div{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);padding:3px 0;border-top:1px solid rgba(255,255,255,.04)}
+.subhl i{font-style:normal}
+@media (max-width:760px){.subr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;column-gap:12px;row-gap:6px}.subr .ci{grid-row:1/3;align-self:start}.subr .nm{grid-column:2;grid-row:1}.subr .am{grid-column:3;grid-row:1;min-width:0}.subr .sst{grid-column:2/4;grid-row:2;justify-self:start}}
+
 /* ---------- responsive ---------- */
 @media (max-width:1280px){
   .s3,.s4,.s5{grid-column:span 6}.s7,.s8,.s9{grid-column:1/-1}
@@ -667,6 +705,24 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .hgrid{position:relative}
 .g.hgrid{grid-auto-rows:2px;row-gap:0;align-items:stretch;grid-auto-flow:row}
 .hgrid.mz>*{align-self:start}   /* measuring each widget's own height (bandLayout in 02-ui.js) */
+/* a card stretched to its band's height spreads its content (main part in the middle, footer at the bottom)
+   instead of leaving the gap at the bottom; auto margins are 0 when the card isn't stretched, so nothing moves then */
+.hgrid>.card:is([data-w=clock],[data-w=weather],[data-w=habits],[data-w=money],[data-w=savings],[data-w=gym],[data-w=month],[data-w=year],[data-w=weight]){display:flex;flex-direction:column}
+.hgrid>[data-w=rings] .td-top,.hgrid>[data-w=habits] .hbs,.hgrid>[data-w=quote] .quote,.hgrid>[data-w=weight] .fig{margin-block:auto}
+.hgrid>[data-w=clock] .dt,.hgrid>[data-w=tasks] .tk-l,.hgrid>[data-w=month] .goals,.hgrid>[data-w=year] .goals,
+.hgrid>:is([data-w=money],[data-w=savings])>:has(+ .catrows),.hgrid>[data-w=gym]>:has(+ .lastwo),
+.hgrid>[data-w=now]>:has(+ form.pq),.hgrid>[data-w=now]>.nw-top:has(+ .dstrip){margin-bottom:auto}
+.hgrid>[data-w=weather] .wx{flex:1}
+.hgrid>[data-w=note] textarea{flex:1}
+/* compact (v14): a little less air between and inside the cards on bigger screens */
+@media (min-width:761px){
+  .g.hgrid{column-gap:14px}
+  .hgrid>.card{padding:16px 18px 18px}
+  .hgrid>.card .ch{margin-bottom:12px}
+  .hgrid .hb{--o:84px}
+  .hgrid .hab2 .hbs{gap:12px 10px}
+  .hgrid .hb-tip{margin-top:12px;padding:8px 12px;font-size:13px}
+}
 .hgrid>.w-s{grid-column:span 3}.hgrid>.w-m{grid-column:span 4}.hgrid>.w-l{grid-column:span 6}.hgrid>.w-xl{grid-column:span 8}.hgrid>.w-f{grid-column:1/-1}
 .hgrid.editing>.card[data-w]{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y;
   box-shadow:0 0 0 1.5px rgba(var(--acc-rgb),.38),0 18px 40px -24px rgba(0,0,0,.9);

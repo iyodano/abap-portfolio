@@ -131,7 +131,7 @@ const DEF = () => ({
   tickets: [], seq: { ticket: 1190, req: 2052, bug: 322, task: 77 },
   pnotes: [], rem: [], events: [],
   work: { view: 'queue', sort: 'priority', type: 'all', lab: 'all', labels: [], showAllDone: false, daily: 3 },
-  tx: [], budget: 1800, fin: { mode: 'month', day: 27, carry: true, hint: true },
+  tx: [], subs: [], budget: 1800, fin: { mode: 'month', day: 27, carry: true, hint: true },
   savings: [],
   workouts: [], gym: { target: 4, types: null, from: null, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' }, times: {}, at: {}, day: {}, al: 15, fired: '', agenda: true }, weight: [],
   quotes: { custom: [], fav: [] },
@@ -328,6 +328,46 @@ function perLabel(p, long) {
   return `${fd(p.s, o).replace('.', '')} – ${fd(last, { ...o, ...(last.slice(0, 4) != today().getFullYear() ? { year: 'numeric' } : {}) }).replace('.', '')}`;
 }
 const spentIn = k => sum(txIn(k).filter(t => t.type === 'exp'), t => t.amt);
+
+/* ---------- subscriptions and fixed expenses (v15) ----------
+   S.subs = [{ id, n, amt, cat, every: 'm' | 'y', day (1–31), mon (0–11, yearly ones), start (first charge, YYYY-MM-DD),
+              since (YYYY-MM: never log charges before this month), end ('' or the day it was cancelled), skip: [YYYY-MM] }]
+   Each charge is logged as a normal expense on its day: { id: 's:<sub>:<YYYY-MM>', sub, sk: YYYY-MM, ... }.
+   The fixed id and the sk make it safe to run on every device and every load: a charge is never logged twice,
+   and one you delete (its sk goes into skip) or move to another date stays that way. */
+const subDate = (s, y, m) => ymd(new Date(y, m, Math.min(s.day || 1, dim(y, m))));
+function subOccur(s, from, to) {                  // [sk, date] of every charge between from and to (both included)
+  const out = [], end = pd(to); let d = pd(from.slice(0, 8) + '01');
+  while (d <= end) {
+    const y = d.getFullYear(), m = d.getMonth();
+    if (s.every !== 'y' || m === s.mon) { const dt = subDate(s, y, m); if (dt >= from && dt <= to && dt >= s.start) out.push([`${y}-${pad(m + 1)}`, dt]); }
+    d = new Date(y, m + 1, 1);
+  }
+  return out;
+}
+const subLive = (s, k = tkey()) => !s.end || k < s.end;
+const subTxOf = s => S.tx.filter(t => t.sub === s.id);
+/* the next charge on or after a day (null once it's cancelled) */
+function subNext(s, from = tkey()) {
+  const o = subOccur(s, from, ymd(addMonths(pd(from), 13))).find(([k]) => !(s.skip || []).includes(k) && !S.tx.some(t => t.sub === s.id && t.sk === k));
+  return o && subLive(s, o[1]) ? o[1] : null;
+}
+/* log every charge that is due today or earlier and isn't logged yet; returns how many were added */
+function subsRun() {
+  if (!S.subs?.length) return 0;
+  const T = tkey(), have = new Set(S.tx.filter(t => t.sub).map(t => t.sub + '|' + t.sk)), ids = new Set(S.tx.map(t => t.id)); let n = 0;
+  for (const s of S.subs) {
+    if (!s.start || !(s.amt > 0)) continue;
+    const from = [s.start, (s.since || s.start.slice(0, 7)) + '-01'].sort().pop(), to = s.end ? [T, ymd(addDays(pd(s.end), -1))].sort()[0] : T;
+    if (from > to) continue;
+    for (const [k, dt] of subOccur(s, from, to)) {
+      const id = `s:${s.id}:${k}`;
+      if (have.has(s.id + '|' + k) || ids.has(id) || (s.skip || []).includes(k)) continue;
+      S.tx.push({ id, date: dt, type: 'exp', cat: s.cat, amt: s.amt, note: s.n, sub: s.id, sk: k }); ids.add(id); n++;
+    }
+  }
+  return n;
+}
 const incomeIn = k => sum(txIn(k).filter(t => t.type === 'inc'), t => t.amt);
 const saved = g => sum(g.hist, h => h.a);
 const woOn = key => S.workouts.filter(w => w.date === key);
@@ -447,9 +487,7 @@ function seed() {
   const add = (d, type, cat, amt, note) => { if (ymd(d) <= K) S.tx.push({ id: uid(), date: ymd(d), type, cat, amt: Math.round(amt * 100) / 100, note }); };
   for (let m = -5; m <= 0; m++) {
     const b = addMonths(T, m), y = b.getFullYear(), mo = b.getMonth(), at = n => new Date(y, mo, Math.min(n, dim(y, mo)));
-    add(at(1), 'inc', 'salary', 2650, L('Monthly salary', 'Nómina')); add(at(1), 'exp', 'housing', 850, L('Rent', 'Alquiler')); add(at(1), 'exp', 'transport', 21.8, L('Metro pass', 'Abono de transporte'));
-    add(at(2), 'exp', 'health', 39.9, L('Gym membership', 'Cuota del gym')); add(at(4), 'exp', 'bills', 42 + R() * 30, L('Electricity', 'Luz')); add(at(5), 'exp', 'bills', 45, L('Internet & phone', 'Internet y móvil'));
-    add(at(7), 'exp', 'subs', 11.99, 'Spotify'); add(at(12), 'exp', 'subs', 13.99, 'Netflix'); add(at(15), 'exp', 'subs', 2.99, 'iCloud+');
+    add(at(1), 'inc', 'salary', 2650, L('Monthly salary', 'Nómina')); add(at(4), 'exp', 'bills', 42 + R() * 30, L('Electricity', 'Luz'));
     for (let d = 2; d <= 28; d += 3 + Math.floor(R() * 3)) add(at(d), 'exp', 'groceries', 22 + R() * 55, pick(['Mercadona', 'Lidl', L('Local market', 'Mercado del barrio'), 'Carrefour Express']));
     for (let i = 0; i < 6; i++) add(at(2 + Math.floor(R() * 27)), 'exp', 'eating', 9 + R() * 38, pick(LANG === 'es' ? ['Comida cerca de la oficina', 'Cena con amigos', 'Café y bollo', 'Noche de sushi', 'Tapas'] : ['Lunch near the office', 'Dinner with friends', 'Coffee & pastry', 'Sushi night', 'Tapas']));
     for (let i = 0; i < 2; i++) add(at(3 + Math.floor(R() * 25)), 'exp', 'leisure', 9 + R() * 40, pick(LANG === 'es' ? ['Cine', 'Entradas de concierto', 'Librería', 'Pista de pádel'] : ['Cinema', 'Concert tickets', 'Bookshop', 'Padel court']));
@@ -457,6 +495,15 @@ function seed() {
     if (R() < .5) add(at(10 + Math.floor(R() * 15)), 'exp', 'health', 6 + R() * 18, L('Pharmacy', 'Farmacia'));
     if (m % 2 === 0) add(at(18), 'inc', 'freelance', 300 + Math.round(R() * 300), L('Freelance invoice', 'Factura freelance'));
   }
+  // subscriptions and fixed expenses: they log themselves every month (Netflix went up two months ago; Disney+ was cancelled)
+  const m5 = ymd(addMonths(new Date(T.getFullYear(), T.getMonth(), 1), -5)), sub = (n, amt, cat, day, o = {}) => ({ id: uid(), n, amt, cat, every: 'm', day, mon: 0, start: m5.slice(0, 8) + pad(day), since: m5.slice(0, 7), end: '', skip: [], ...o });
+  const amz = new Date(T.getFullYear(), T.getMonth() + 3, 20);
+  S.subs = [sub(L('Rent', 'Alquiler'), 850, 'housing', 1), sub(L('Metro pass', 'Abono de transporte'), 21.8, 'transport', 1), sub(L('Gym membership', 'Cuota del gym'), 39.9, 'health', 2),
+    sub(L('Internet & phone', 'Internet y móvil'), 45, 'bills', 5), sub('Spotify', 11.99, 'subs', 7), sub('Netflix', 13.99, 'subs', 12), sub('iCloud+', 2.99, 'subs', 15),
+    sub('Disney+', 8.99, 'subs', 20, { end: ymd(addMonths(new Date(T.getFullYear(), T.getMonth(), 21), -2)) }),
+    { id: uid(), n: 'Amazon Prime', amt: 49.9, cat: 'subs', every: 'y', day: 20, mon: amz.getMonth(), start: ymd(amz), since: ymk(T), end: '', skip: [] }];
+  subsRun();
+  { const nf = S.subs[5]; S.tx.filter(t => t.sub === nf.id && t.date < ymd(addMonths(new Date(T.getFullYear(), T.getMonth(), 1), -1))).forEach(t => { t.amt = 12.99; }); }
   // savings
   const hist = (months, amt, startExtra = 0) => { const h = []; if (startExtra) h.push({ d: ymd(addMonths(T, -months - 1)), a: startExtra }); for (let i = months; i >= 0; i--) h.push({ d: ymd(new Date(addMonths(T, -i).getFullYear(), addMonths(T, -i).getMonth(), 2)), a: amt }); return h.filter(x => x.d <= K); };
   S.savings = [
@@ -485,7 +532,7 @@ function seed() {
 }
 function clearSample() {
   snapshot();
-  Object.assign(S, { goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, habitFix: {}, dayMode: {}, tickets: [], tx: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], sample: false });
+  Object.assign(S, { goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, habitFix: {}, dayMode: {}, tickets: [], tx: [], subs: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], sample: false });
   S.work.labels = []; S.work.lab = 'all';
   S.focus.done = {}; save(); render(false);
   toast(L('Sample data cleared — it’s all yours now', 'Datos de ejemplo borrados: ahora es todo tuyo'), 'check', { undo: true });

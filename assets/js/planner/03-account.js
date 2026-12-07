@@ -7,7 +7,7 @@ const PARTS = {
   core: ['v', 'sample', 'profile', 'work', 'gym', 'quotes', 'focus', 'seq', 'waterTarget', 'budget', 'fin', 'habits', 'home'],
   days: ['goals', 'rec', 'recDone', 'tasks', 'monthGoals', 'yearGoals', 'notes', 'habitLog', 'habitFix', 'dayMode', 'water', 'pnotes', 'rem', 'events'],
   tickets: ['tickets'],
-  money: ['tx', 'savings'],
+  money: ['tx', 'savings', 'subs'],
   gym: ['workouts', 'weight'],
 };
 const DEVICE = (() => { try { let d = localStorage.getItem('dp.device'); if (!d) { d = uid() + uid(); localStorage.setItem('dp.device', d); } return d; } catch { return uid(); } })();
@@ -79,7 +79,7 @@ function watchRemote() {
   SY.unwatch = window.Cloud.watch(UID, (p, d, pending) => {
     if (pending || !PARTS[p] || !d || d.by === DEVICE || !(d.rev > (SY.revs[p] || 0))) return;
     if (!mergePart(p, d)) return;
-    S = migrate(S); writeLocal(); saveMeta();
+    S = migrate(S); if (subsRun()) save(); writeLocal(); saveMeta();
     clearTimeout(U.remoteT); U.remoteT = setTimeout(() => {
       if (SH && !SH.isNew) SH.t = tkById(SH.t.id) || SH.t;
       applyTheme(); render(false); setSync('synced');
@@ -111,7 +111,7 @@ async function enterCloud(u) {
   const names = Object.keys(remote).filter(p => PARTS[p]);
   if (names.length) {
     for (const p of names) if (SY.blank || remote[p].rev > (SY.revs[p] || 0)) mergePart(p, remote[p]);
-    S = migrate(S); SY.blank = false; writeLocal(); saveMeta(); applyTheme();
+    S = migrate(S); SY.blank = false; if (subsRun()) save(); writeLocal(); saveMeta(); applyTheme();
   } else if (SY.blank) {            // a brand-new account
     const g = readGuest(), bring = g && !g.sample && hasContent(g) ? await askBring() : false;
     S = bring ? migrate(g) : DEF();

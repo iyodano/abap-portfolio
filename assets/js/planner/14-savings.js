@@ -54,7 +54,7 @@ function moveToSavings(goalId, amt, date = tkey()) {
   S.tx.push({ id, date, type: 'sav', cat: 'savings', amt: a, note: g.n, goal: g.id });
   g.hist.push({ d: date, a, tx: id }); save(); return g;
 }
-const moneyParts = () => [...svParts(), ...financeParts(), 'fhead', 'fkpi'];
+const moneyParts = () => [...svParts(), ...financeParts(), ...fixedParts(), 'fhead', 'fkpi'];
 function contribute(id, amt, snap = true) {
   const g = S.savings.find(x => x.id === id); if (!g || !amt) return;
   const was = g.target && saved(g) >= g.target;

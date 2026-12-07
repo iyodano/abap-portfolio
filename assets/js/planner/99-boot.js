@@ -4,6 +4,7 @@ async function boot() {
   const sess = readSession();
   if (sess?.mode === 'cloud' && sess.uid) { MODE = 'cloud'; UID = sess.uid; ACCOUNT = { uid: sess.uid, name: sess.name, email: sess.email, photo: sess.photo }; loadMeta(); SY.blank = !load(); SY.status = 'syncing'; }
   else load();
+  if (subsRun()) save();                      // subscriptions and fixed expenses due since the last visit
   applyTheme(); shell(); bindGlobal(); initDrag();
   if (!sess) showWelcome(); else if (MODE === 'cloud' && SY.blank) splash(true);
   const privacy = location.hash === '#privacy';

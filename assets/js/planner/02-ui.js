@@ -327,7 +327,8 @@ function bandLayout(g) {
     let x = 0; const cols = row.map(it => { const c = { x, span: it.span, items: [it], h: hAt(it, it.span) }; x += it.span; return c; });
     /* 2. even it out: stack the next widgets (as wide as the column or narrower, then widened) under any column,
        one move at a time, while that leaves less empty space in the band */
-    const empty = (hs, H) => cols.reduce((a, c, j) => a + (H - hs[j]) * c.span, 0);
+    // squared, so one card stretched a lot counts worse than two stretched a little
+    const empty = (hs, H) => cols.reduce((a, c, j) => a + (H - hs[j]) ** 2 * c.span, 0);
     for (let guard = 0; guard < 16 && cols.length > 1; guard++) {
       const hs = cols.map(c => c.h), H = Math.max(...hs), cur = empty(hs, H);
       if ((H - Math.min(...hs)) * MROW < 24) break;
@@ -335,7 +336,7 @@ function bandLayout(g) {
       cols.forEach((c, j) => rest.forEach((it, i) => {
         if (i >= 6 || it.span > c.span) return;
         const nh = c.h + gR + hAt(it, c.span), hs2 = hs.map((h, q) => q === j ? nh : h), H2 = Math.max(H, nh), area = empty(hs2, H2);
-        const score = area + (it.span < c.span ? c.span * 6 : 0) + i * 4;            // keep widths and order when it's a tie
+        const score = area * (1 + (it.span < c.span ? .15 : 0) + i * .04);           // keep widths and order when it's close
         if (area < cur && (!best || score < best.score)) best = { c, i, nh, score };
       }));
       if (!best) break;
@@ -454,7 +455,7 @@ function tick() {
 function heartbeat() {
   tick();
   const k = tkey();
-  if (lastDay && k !== lastDay) { U.sel = k; U.calM = ymk(today()); render(false); }
+  if (lastDay && k !== lastDay) { if (subsRun()) save(); U.sel = k; U.calM = ymk(today()); render(false); }
   lastDay = k;
   if (now10()) { $$('[data-prog]').forEach(e => { e.style.width = progValue(e.dataset.prog) + '%'; }); $$('[data-progt]').forEach(e => { e.textContent = Math.round(progValue(e.dataset.progt)) + '%'; }); updateCrumb(); }
 }

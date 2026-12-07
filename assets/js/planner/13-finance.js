@@ -7,10 +7,11 @@ const catName = k => nm(CAT[k]) || k;
 PAGES.finance = {
   t: 'Finance', es: 'Finanzas', ic: 'wallet',
   render() {
-    const tab = U.ftab === 'savings' ? 'savings' : 'money';
-    const tabs = `<div class="toolbar" data-in><div class="seg" id="segFtab"><button class="${tab === 'money' ? 'on' : ''}" data-a="fTab" data-v="money">${ic('wallet', 16)}${L('Spending', 'Gastos')}</button><button class="${tab === 'savings' ? 'on' : ''}" data-a="fTab" data-v="savings">${ic('coins', 16)}${L('Savings', 'Ahorros')}</button></div></div>`;
+    const tab = U.ftab === 'savings' || U.ftab === 'fixed' ? U.ftab : 'money';
+    const tabs = `<div class="toolbar" data-in><div class="seg" id="segFtab"><button class="${tab === 'money' ? 'on' : ''}" data-a="fTab" data-v="money">${ic('wallet', 16)}${L('Spending', 'Gastos')}</button><button class="${tab === 'savings' ? 'on' : ''}" data-a="fTab" data-v="savings">${ic('coins', 16)}${L('Savings', 'Ahorros')}</button><button class="${tab === 'fixed' ? 'on' : ''}" data-a="fTab" data-v="fixed">${ic('repeat', 16)}${L('Fixed', 'Fijos')}</button></div></div>`;
+    if (tab === 'fixed') return `${P.rhead()}${tabs}<div class="g">${P.rkpi()}${P.rlist()}<div class="s4 rside">${P.rnext()}${P.rcats()}</div></div>`;
     if (tab === 'savings') return `${P.shead()}${tabs}<div class="g">${P.skpi()}</div><div data-part="sgrid" class="g" style="margin-top:16px">${sgridInner()}</div><div class="g" style="margin-top:16px">${P.shist()}</div>`;
-    return `${P.fhead()}${tabs}${P.fhint()}<div class="g">${P.fkpi()}${P.pace()}${P.cats()}${P.txlist()}<div class="s4" style="display:grid;gap:16px;align-content:start">${P.txform()}${P.fcycle()}${P.m6()}${P.budget()}</div></div>`;
+    return `${P.fhead()}${tabs}${P.fhint()}<div class="g">${P.fkpi()}${P.pace()}${P.cats()}${P.txlist()}<div class="s4" style="display:grid;gap:16px;align-content:start">${P.txform()}${P.fixsnap()}${P.fcycle()}${P.m6()}${P.budget()}</div></div>`;
   },
 };
 const isCurP = p => tkey() >= p.s && tkey() < p.e;
@@ -41,12 +42,12 @@ A.fHintOff = () => { S.fin.hint = false; save(); flip(document.body, () => $('[d
 P.fkpi = () => {
   const p = fper(), pp = perPrev(p), sp = spentP(p), inc = incomeP(p), car = carryP(p), sv = savP(p), avail = car + inc - sp - sv, psp = spentP(pp);
   const cm = isCurP(p), days = cm ? daysBetween(pd(p.s), today()) + 1 : tkey() < p.s ? 0 : perDays(p), avg = days ? sp / days : 0, pavg = psp / perDays(pp);
-  const left = cm ? Math.max(1, daysBetween(today(), pd(p.e))) : 0;
+  const left = cm ? Math.max(1, daysBetween(today(), pd(p.e))) : 0, fx = cm ? sum(subsInPer(p).filter(c => !c.t), c => c.s.amt) : 0;   // fixed costs still to be charged
   const np = txP(p).filter(t => t.type === 'inc').length;
   const kp = [
     ['wallet', L('Spent', 'Gastado'), sp, S.budget ? L(`<b>${Math.round(sp / S.budget * 100)}%</b> of budget`, `<b>${Math.round(sp / S.budget * 100)}%</b> del presupuesto`) : ''],
     ['trend', L('Income', 'Ingresos'), inc, L(`${np} payment${np === 1 ? '' : 's'}`, `${np} pago${np === 1 ? '' : 's'}`)],
-    S.fin.carry ? ['coins', L('Available', 'Disponible'), avail, [car ? L(`incl. <b class="${car >= 0 ? 'up' : 'down'}">${car >= 0 ? '+' : '−'}${money(Math.abs(car))}</b> carried over`, `incluye <b class="${car >= 0 ? 'up' : 'down'}">${car >= 0 ? '+' : '−'}${money(Math.abs(car))}</b> del periodo anterior`) : L('income − spending', 'ingresos − gastos'), sv ? L(`<b class="sav">${money(sv)}</b> saved`, `<b class="sav">${money(sv)}</b> a ahorro`) : '', cm && avail > 0 ? L(`${money(avail / left)}/day`, `${money(avail / left)}/día`) : ''].filter(Boolean).join(' · ')]
+    S.fin.carry ? ['coins', L('Available', 'Disponible'), avail, [car ? L(`incl. <b class="${car >= 0 ? 'up' : 'down'}">${car >= 0 ? '+' : '−'}${money(Math.abs(car))}</b> carried over`, `incluye <b class="${car >= 0 ? 'up' : 'down'}">${car >= 0 ? '+' : '−'}${money(Math.abs(car))}</b> del periodo anterior`) : L('income − spending', 'ingresos − gastos'), sv ? L(`<b class="sav">${money(sv)}</b> saved`, `<b class="sav">${money(sv)}</b> a ahorro`) : '', fx ? L(`<b>${money(fx)}</b> of fixed costs to come`, `<b>${money(fx)}</b> de fijos por cobrar`) : '', cm && avail - fx > 0 ? L(`${money((avail - fx) / left)}/day`, `${money((avail - fx) / left)}/día`) : ''].filter(Boolean).join(' · ')]
       : ['coins', L('Net', 'Neto'), inc - sp, inc ? `<b class="${inc - sp >= 0 ? 'up' : 'down'}">${Math.round((inc - sp) / inc * 100)}%</b> ${L('of income kept', 'de los ingresos ahorrado')}` : ''],
     ['clock', L('Daily average', 'Media diaria'), avg, pavg ? `<b class="${avg <= pavg ? 'up' : 'down'}">${avg <= pavg ? '↓' : '↑'} ${Math.abs(Math.round((avg - pavg) / pavg * 100))}%</b> ${p.pay ? L('vs last period', 'vs el periodo anterior') : L('vs last month', 'vs el mes pasado')}` : ''],
   ];
@@ -89,24 +90,25 @@ P.txlist = () => {
   const days = [...new Set(shown.map(t => t.date))], mn = p.pay ? perLabel(p) : fd(p.s, { month: 'long' });
   return `<div class="card s8" data-part="txlist"><div class="ch"><h3>${ic('queue', 17)}${L('Transactions', 'Movimientos')}</h3><span class="r">
     <select class="in sm" style="width:auto" data-ch="txc" aria-label="${L('Filter', 'Filtrar')}"><option value="">${L('All categories', 'Todas las categorías')}</option>${[...EXP, ...INC].map(c => `<option value="${c.k}"${U.txc === c.k ? ' selected' : ''}>${nm(c)}</option>`).join('')}<option value="savings"${U.txc === 'savings' ? ' selected' : ''}>${L('Savings', 'Ahorro')}</option></select></span></div>
-    ${list.length ? `<div class="txl">${days.map(d => { const dl = shown.filter(t => t.date === d), ds = sum(dl.filter(t => t.type === 'exp'), t => t.amt); return `<div class="txd"><span>${esc(relDay(d))}</span><span>${ds ? '−' + money(ds, 2) : ''}</span></div>${dl.map(t => { if (t.type === 'sav') return svRow(t); const c = CAT[t.cat] || CAT.other, cn = nm(c); return `<div class="tx" data-flip="${t.id}"><span class="ci" style="background:${c.c}22;color:${c.c};box-shadow:inset 0 0 0 1px ${c.c}44">${esc(cn.slice(0, 2))}</span><div class="nm"><div>${esc(t.note || cn)}</div><small>${esc(cn)}</small></div><span class="am ${t.type}">${t.type === 'inc' ? '+' : '−'}${money(t.amt, 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`; }).join('')}`; }).join('')}</div>${total > 14 ? `<div class="row end" style="margin-top:10px"><button class="btn sm ghost" data-a="txAll">${U.txAll ? L('Show fewer', 'Ver menos') : L(`Show all ${total}`, `Ver los ${total}`)}${ic(U.txAll ? 'cu' : 'cd', 14)}</button></div>` : ''}`
+    ${list.length ? `<div class="txl">${days.map(d => { const dl = shown.filter(t => t.date === d), ds = sum(dl.filter(t => t.type === 'exp'), t => t.amt); return `<div class="txd"><span>${esc(relDay(d))}</span><span>${ds ? '−' + money(ds, 2) : ''}</span></div>${dl.map(t => { if (t.type === 'sav') return svRow(t); const c = CAT[t.cat] || CAT.other, cn = nm(c); return `<div class="tx" data-flip="${t.id}" data-a="txEdit" data-id="${t.id}" role="button" tabindex="0" title="${L('Edit', 'Editar')}"><span class="ci" style="background:${c.c}22;color:${c.c};box-shadow:inset 0 0 0 1px ${c.c}44">${esc(cn.slice(0, 2))}</span><div class="nm"><div>${esc(t.note || cn)}</div><small>${esc(cn)}${t.sub && S.subs.some(x => x.id === t.sub) ? `<span class="txfix">${ic('repeat', 11)}${L('Fixed', 'Fijo')}</span>` : ''}</small></div><span class="am ${t.type}">${t.type === 'inc' ? '+' : '−'}${money(t.amt, 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`; }).join('')}`; }).join('')}</div>${total > 14 ? `<div class="row end" style="margin-top:10px"><button class="btn sm ghost" data-a="txAll">${U.txAll ? L('Show fewer', 'Ver menos') : L(`Show all ${total}`, `Ver los ${total}`)}${ic(U.txAll ? 'cu' : 'cd', 14)}</button></div>` : ''}`
       : `<div class="empty">${ic('wallet', 28)}${U.txc ? L(`No transactions in this category for ${mn}.`, `No hay movimientos de esta categoría en ${mn}.`) : L(`No transactions for ${mn}.`, `No hay movimientos en ${mn}.`)}</div>`}</div>`;
 };
 A.txAll = () => { U.txAll = !U.txAll; flip(document.body, () => refresh('txlist')); };
 CH.txc = el => { U.txc = el.value; refresh('txlist'); };
-const financeParts = () => ['fhead', 'fkpi', 'pace', 'cats', 'txlist', 'm6', 'money'];
+const financeParts = () => ['fhead', 'fkpi', 'pace', 'cats', 'txlist', 'm6', 'money', 'fixsnap'];
 /* a transfer to or from savings, in the list of transactions */
 function svRow(t) {
   const g = S.savings.find(x => x.id === t.goal), c = g?.c || '#64D2FF', inn = t.amt >= 0;
-  return `<div class="tx sav" data-flip="${t.id}"><span class="ci" style="background:${c}22;color:${c};box-shadow:inset 0 0 0 1px ${c}44">${ic('coins', 16)}</span><div class="nm"><div>${inn ? L('To savings', 'A ahorro') : L('From savings', 'Desde ahorro')} · ${esc(g?.n || t.note || '')}</div><small>${L('Not spending', 'No es gasto')}</small></div><span class="am sav" style="color:${c}">${inn ? '→ ' : '← '}${money(Math.abs(t.amt), 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`;
+  return `<div class="tx sav" data-flip="${t.id}" data-a="txEdit" data-id="${t.id}" role="button" tabindex="0" title="${L('Edit', 'Editar')}"><span class="ci" style="background:${c}22;color:${c};box-shadow:inset 0 0 0 1px ${c}44">${ic('coins', 16)}</span><div class="nm"><div>${inn ? L('To savings', 'A ahorro') : L('From savings', 'Desde ahorro')} · ${esc(g?.n || t.note || '')}</div><small>${L('Not spending', 'No es gasto')}</small></div><span class="am sav" style="color:${c}">${inn ? '→ ' : '← '}${money(Math.abs(t.amt), 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`;
 }
-A.txDel = el => { snapshot(); const t = S.tx.find(x => x.id === el.dataset.id); S.tx = S.tx.filter(x => x !== t); if (t?.type === 'sav') { const g = S.savings.find(x => x.id === t.goal); if (g) g.hist = g.hist.filter(h => h.tx !== t.id); } save(); flip(document.body, () => refresh(...financeParts(), ...svParts())); toast(t?.type === 'sav' ? L('Transfer undone — the money is available again', 'Traspaso deshecho: el dinero vuelve a estar disponible') : L('Transaction deleted', 'Movimiento borrado'), 'trash', { undo: true }); };
-const catOptions = type => (type === 'inc' ? INC : EXP).map(c => `<option value="${c.k}">${nm(c)}</option>`).join('');
-function txFields(type, date) {
+A.txDel = el => { snapshot(); const t = S.tx.find(x => x.id === el.dataset.id); S.tx = S.tx.filter(x => x !== t); const sb = t?.sub && S.subs.find(x => x.id === t.sub); if (sb && t.sk && !(sb.skip ||= []).includes(t.sk)) sb.skip.push(t.sk); if (t?.type === 'sav') { const g = S.savings.find(x => x.id === t.goal); if (g) g.hist = g.hist.filter(h => h.tx !== t.id); } save(); flip(document.body, () => refresh(...financeParts(), ...svParts())); toast(t?.type === 'sav' ? L('Transfer undone — the money is available again', 'Traspaso deshecho: el dinero vuelve a estar disponible') : L('Transaction deleted', 'Movimiento borrado'), 'trash', { undo: true }); };
+const catOptions = (type, sel) => (type === 'inc' ? INC : EXP).map(c => `<option value="${c.k}"${c.k === sel ? ' selected' : ''}>${nm(c)}</option>`).join('');
+const parseAmt = v => parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.'));
+function txFields(type, date, t) {
   return `<div class="seg" id="segTx${uid().slice(0, 4)}" data-swap="cats"><button type="button" class="${type === 'exp' ? 'on' : ''}" data-a="segPick" data-v="exp">${L('Expense', 'Gasto')}</button><button type="button" class="${type === 'inc' ? 'on' : ''}" data-a="segPick" data-v="inc">${L('Income', 'Ingreso')}</button><input type="hidden" name="type" value="${type}"></div>
-    <div class="grid2"><label class="f">${L('Amount', 'Importe')}<input class="in" name="amt" inputmode="decimal" placeholder="0.00" autocomplete="off" required></label>
-    <label class="f">${L('Category', 'Categoría')}<select class="in" name="cat">${catOptions(type)}</select></label></div>
-    <div class="grid2"><label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="date" value="${date}"></label><label class="f">${L('Note', 'Nota')}<input class="in" name="note" placeholder="${L('Optional', 'Opcional')}" maxlength="80"></label></div>`;
+    <div class="grid2"><label class="f">${L('Amount', 'Importe')}<input class="in" name="amt" inputmode="decimal" placeholder="0.00" autocomplete="off" required value="${t ? String(t.amt).replace('.', LOC.startsWith('es') ? ',' : '.') : ''}"></label>
+    <label class="f">${L('Category', 'Categoría')}<select class="in" name="cat">${catOptions(type, t?.cat)}</select></label></div>
+    <div class="grid2"><label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="date" value="${date}"></label><label class="f">${L('Note', 'Nota')}<input class="in" name="note" placeholder="${L('Optional', 'Opcional')}" maxlength="80" value="${esc(t?.note || '')}"></label></div>`;
 }
 addEventListener('seg', e => { const sg = e.target; if (sg.dataset?.swap === 'cats') { const sel = sg.closest('form')?.querySelector('select[name=cat]'); if (sel) sel.innerHTML = catOptions(e.detail); } });
 function addTx(v) {
@@ -122,6 +124,44 @@ P.txform = () => {
 };
 F.txAdd = (f, v) => { if (!addTx(v)) { f.amt.focus(); f.amt.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 260 }); return; } f.amt.value = ''; f.note.value = ''; flip(document.body, () => refresh(...financeParts())); setTimeout(() => $('[data-part="txform"] [name=amt]')?.focus(), 0); };
 function txModal(type = 'exp') { modal(type === 'inc' ? L('Log income', 'Apuntar un ingreso') : L('Log an expense', 'Apuntar un gasto'), txFields(type, tkey()), { submit: L('Add', 'Añadir'), onSubmit: v => { if (!addTx(v)) return false; if (cur === 'finance') flip(document.body, () => refresh(...financeParts())); else refresh('money'); } }); }
+/* ---------- editing what you logged ----------
+   Tap any movement to fix it. A charge logged by a subscription or fixed expense only changes here, and a transfer
+   to savings keeps its goal's history in step. */
+A.txEdit = el => { const t = S.tx.find(x => x.id === el.dataset.id); if (t) txEditModal(t); };
+A.txDelM = el => { closeModal(); A.txDel(el); };
+const moneyRefresh = () => flip(document.body, () => refresh(...moneyParts()));
+function txEditModal(t) {
+  const del = `<button type="button" class="btn ghost danger" data-a="txDelM" data-id="${t.id}">${ic('trash', 15)}${L('Delete', 'Borrar')}</button>`;
+  if (t.type === 'sav') return savEditModal(t, del);
+  const sb = t.sub && S.subs.find(x => x.id === t.sub);
+  modal(L('Edit transaction', 'Editar movimiento'), txFields(t.type, t.date, t) + (sb ? `<div class="mnote">${ic('repeat', 14)}<span>${L(`Logged on its own by <b>${esc(sb.n)}</b>. Changes here only touch this charge; to change every month, edit it in <b>Fixed</b>.`, `Lo apuntó solo <b>${esc(sb.n)}</b>. Lo que cambies aquí solo afecta a este cobro; para cambiar todos los meses, edítalo en <b>Fijos</b>.`)}</span></div>` : ''), {
+    submit: L('Save', 'Guardar'), extra: del,
+    onSubmit: v => {
+      const amt = parseAmt(v.amt); if (!(amt > 0)) { $('#modal [name=amt]')?.focus(); return false; }
+      snapshot(); Object.assign(t, { type: v.type || t.type, cat: v.cat, amt: Math.round(amt * 100) / 100, date: v.date || t.date, note: (v.note || '').trim() }); save(); moneyRefresh();
+      toast(L('Transaction updated', 'Movimiento actualizado'), 'check', { undo: true });
+    },
+  });
+}
+/* a transfer to or from savings: how much, when and which goal */
+function savEditModal(t, del) {
+  const out = t.amt < 0;
+  modal(out ? L('Edit withdrawal from savings', 'Editar retirada de ahorro') : L('Edit transfer to savings', 'Editar traspaso a ahorro'), `
+    <div class="grid2"><label class="f">${L('Amount', 'Importe')}<input class="in" name="amt" inputmode="decimal" required autocomplete="off" value="${String(Math.abs(t.amt)).replace('.', LOC.startsWith('es') ? ',' : '.')}"></label>
+    <label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="date" value="${t.date}"></label></div>
+    <label class="f">${out ? L('From', 'Desde') : L('Into', 'A la meta')}<select class="in" name="goal">${S.savings.map(g => `<option value="${g.id}"${g.id === t.goal ? ' selected' : ''}>${esc(g.n)}</option>`).join('')}</select></label>`, {
+    submit: L('Save', 'Guardar'), extra: del,
+    onSubmit: v => {
+      const a = parseAmt(v.amt); if (!(a > 0)) { $('#modal [name=amt]')?.focus(); return false; }
+      snapshot();
+      const was = S.savings.find(g => g.id === t.goal), to = S.savings.find(g => g.id === v.goal) || was, amt = Math.round(a * 100) / 100 * (out ? -1 : 1);
+      if (was) was.hist = was.hist.filter(h => h.tx !== t.id);
+      Object.assign(t, { amt, date: v.date || t.date, goal: to?.id || t.goal, note: to?.n || t.note });
+      to?.hist.push({ d: t.date, a: amt, tx: t.id });
+      save(); moneyRefresh(); toast(L('Transfer updated', 'Traspaso actualizado'), 'check', { undo: true });
+    },
+  });
+}
 P.m6 = () => {
   const ps = [fper()]; for (let i = 0; i < 5; i++) ps.unshift(perPrev(ps[0]));
   const vals = ps.map(p => [incomeP(p), spentP(p)]), mx = Math.max(...vals.flat(), 1), cur = fper().s, pay = ps[5].pay;
