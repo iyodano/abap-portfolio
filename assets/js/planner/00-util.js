@@ -37,6 +37,8 @@ const relDay = key => {
   const y = pd(key).getFullYear() !== today().getFullYear();
   return cap(fd(key, { weekday: 'short', day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) }));
 };
+/* "Today", "Tomorrow", "In 3 days", "5 days ago": for a chip next to a full date */
+const relNear = key => { const n = daysBetween(today(), pd(key)); return Math.abs(n) < 2 ? relDay(key) : n > 0 ? L(`In ${n} days`, `En ${n} días`) : L(`${-n} days ago`, `Hace ${-n} días`); };
 const ago = ts => { const s = (Date.now() - ts) / 1000; if (s < 60) return L('just now', 'ahora mismo'); if (s < 3600) return L(Math.floor(s / 60) + 'm ago', 'hace ' + Math.floor(s / 60) + ' min'); if (s < 86400) return L(Math.floor(s / 3600) + 'h ago', 'hace ' + Math.floor(s / 3600) + ' h'); const d = Math.floor(s / 86400); return d === 1 ? L('yesterday', 'ayer') : L(d + 'd ago', 'hace ' + d + ' d'); };
 const dur = ms => { const m = Math.round(ms / 60000); const h = Math.floor(m / 60); return h ? `${h}h ${pad(m % 60)}m` : `${m}m`; };
 const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; };

@@ -527,6 +527,20 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .ql div p{flex:1;margin:0}
 .ql div small{color:var(--ink3)}
 
+/* Planner: the selected day sits beside the calendar and stays in view while you scroll the month */
+.pside{display:grid;gap:16px;align-content:start}
+.pdh{align-items:flex-start}
+.pdh>div{min-width:0}
+.pdh h3{font-size:17px;color:var(--ink);font-weight:650;line-height:1.25}
+.pdh small{display:block;margin-top:4px;font-size:12.5px;font-weight:550;color:var(--ink3)}
+.pdh small.acc{color:var(--acc)}
+.pdh .btn{flex:none}
+@media (min-width:981px){
+  #pbody>.s8{grid-column:span 8}
+  #pbody>.pside{grid-column:span 4;align-self:start}
+  #pbody>.pside.stick{position:sticky;top:88px}
+}
+
 /* ---------- responsive ---------- */
 @media (max-width:1280px){
   .s3,.s4,.s5{grid-column:span 6}.s7,.s8,.s9{grid-column:1/-1}
@@ -651,7 +665,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 
 /* ---------- Today: widgets you add, remove, resize and drag ---------- */
 .hgrid{position:relative}
-.g.hgrid{grid-auto-rows:2px;row-gap:0;align-items:start;grid-auto-flow:row dense}
+.g.hgrid{grid-auto-rows:2px;row-gap:0;align-items:stretch;grid-auto-flow:row}
+.hgrid.mz>*{align-self:start}   /* measuring each widget's own height (bandLayout in 02-ui.js) */
 .hgrid>.w-s{grid-column:span 3}.hgrid>.w-m{grid-column:span 4}.hgrid>.w-l{grid-column:span 6}.hgrid>.w-xl{grid-column:span 8}.hgrid>.w-f{grid-column:1/-1}
 .hgrid.editing>.card[data-w]{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y;
   box-shadow:0 0 0 1.5px rgba(var(--acc-rgb),.38),0 18px 40px -24px rgba(0,0,0,.9);

@@ -315,7 +315,7 @@ function dayHTML() {
     ...(gy?.s ? [{ kind: 'gym', id: 'gym', t: gy.text, s: toMin(gy.s), e: Math.min(1440, toMin(gy.s) + gy.dur), c: gy.c, done: gy.done, al: gy.done ? null : S.gym.al }] : []),
   ]);
   const nm0 = nowMin(), f = DV.form;
-  return `<div class="sh-h dvh"><div class="dvt"><b>${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span class="chip${isT ? ' acc' : ''}">${esc(relDay(key))}</span></div><span style="flex:1"></span>
+  return `<div class="sh-h dvh"><div class="dvt"><b>${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span class="chip${isT ? ' acc' : ''}">${esc(relNear(key))}</span></div><span style="flex:1"></span>
       <span class="seg sm"><button data-a="dvNav" data-d="-1" aria-label="${L('Previous day', 'Día anterior')}">${ic('cl', 15)}</button>${isT ? '' : `<button data-a="dvNav" data-d="0">${L('Today', 'Hoy')}</button>`}<button data-a="dvNav" data-d="1" aria-label="${L('Next day', 'Día siguiente')}">${ic('cr', 15)}</button></span>
       <button class="btn sm ic ghost" data-a="closeSheet" aria-label="${L('Close', 'Cerrar')}">${ic('x', 18)}</button></div>
     <div class="sh-b dvb">
@@ -338,7 +338,7 @@ function dayHTML() {
       </div>
     </div>`;
 }
-A.dvNav = el => { const d = +el.dataset.d; DV.key = d ? ymd(addDays(pd(DV.key), d)) : tkey(); DV.form = null; U.sel = DV.key; U.calM = DV.key.slice(0, 7); dvRender(); refresh('mgrid', 'pday', 'mgoals'); const b = $('#sheet .sh-b'); if (b && !reduced()) b.animate([{ opacity: .3, transform: `translateX(${(d || 1) * 18}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: CB }); };
+A.dvNav = el => { const d = +el.dataset.d; DV.key = d ? ymd(addDays(pd(DV.key), d)) : tkey(); DV.form = null; dvRender(); selDay(DV.key, d || 1); const b = $('#sheet .sh-b'); if (b && !reduced()) b.animate([{ opacity: .3, transform: `translateX(${(d || 1) * 18}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: CB }); };
 A.dayOpen = el => openDay(el.dataset.k || U.sel || tkey());
 function dvForm(f) { DV.form = f; dvRender(true); setTimeout(() => { const i = $('.evf [name=t]'); i?.focus(); i?.closest('.evf')?.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }, 30); }
 A.tlNew = (el, e) => { if (DR.just || TLD.moved) return; const r = el.getBoundingClientRect(), m = clamp(Math.floor((e.clientY - r.top) / HPX() * 60 / 30) * 30, 0, 23 * 60 + 30); dvForm({ k: 'ev', d: DV.key, s: toHM(m), e: toHM(Math.min(m + 60, 1439)), rep: 'none', c: EVCOLS[0], al: 15 }); };

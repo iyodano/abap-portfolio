@@ -293,17 +293,75 @@ A.newMenu = el => menu(el, [
 ]);
 
 /* ================= drag & drop (pointer based, with lift + FLIP) ================= */
-/* ---------- home widgets as masonry: each one is as tall as its content, and the short ones fill the space beside the tall ones.
-   The grid has 2px rows; every widget spans as many as its height plus the gap. Re-measured after each render and refresh,
-   and whenever a widget changes size (weather arriving, a longer agenda, a narrower window). ---------- */
+/* ---------- home widgets in tidy bands ----------
+   Widgets go left to right in their saved order and make bands that always fill the width (a band that can't be
+   filled spreads the missing width over its narrowest widgets). Under a widget shorter than its neighbours, the next
+   widgets of the same width stack up while that evens the band out. Then every column stretches to the band's bottom
+   (the extra shared by the widgets in it), so each band ends on one straight line and every gap is the same.
+   Heights are each widget's own content, measured at the width it gets. The grid has 2px rows; positions are explicit.
+   Laid out after each render and refresh, when the window changes width and when a widget grows. ---------- */
 const MROW = 2;
-const masonryRO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { for (const e of es) mFit(e.target); }) : null;
-function mFit(el) {
-  const g = el.parentElement; if (!g?.classList.contains('hgrid') || el.classList.contains('dragghost')) return;
-  const gap = parseFloat(getComputedStyle(g).columnGap) || 16, n = `span ${Math.max(1, Math.ceil((el.offsetHeight + gap) / MROW))}`;
-  if (el.style.gridRowEnd !== n) el.style.gridRowEnd = n;
+const HL = { raf: 0, sig: '' };
+const masonryRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!HL.raf) HL.raf = requestAnimationFrame(() => { HL.raf = 0; masonry(); }); }) : null;
+/* the width a widget asks for, in twelfths, as the screen allows (same steps as the CSS) */
+function wantSpan(el) {
+  const z = (el.className.match(/\bw-(s|m|l|xl|f)\b/) || [])[1] || 'm', vw = innerWidth;
+  if (vw <= 760) return 12;
+  if (vw <= 980) return { s: 6, m: 6, l: 12, xl: 12, f: 12 }[z];
+  if (vw <= 1280) return { s: 6, m: 6, l: 6, xl: 12, f: 12 }[z];
+  return { s: 3, m: 4, l: 6, xl: 8, f: 12 }[z];
 }
-function masonry() { $$('.hgrid > *').forEach(el => { mFit(el); if (masonryRO && !el._mro) { el._mro = 1; masonryRO.observe(el); } }); }
+function bandLayout(g) {
+  const els = $$(':scope > *', g).filter(e => !e.hidden && !e.classList.contains('dragghost') && getComputedStyle(e).display !== 'none');
+  if (!els.length) return;
+  const C = 12, gap = parseFloat(getComputedStyle(g).columnGap) || 16, gR = Math.round(gap / MROW);
+  g.classList.add('mz');                                   // measuring: widgets as tall as their content
+  const hc = new Map(), hAt = (it, s) => { const k = it.el; let m = hc.get(k); if (!m) hc.set(k, m = {}); if (m[s] == null) { it.el.style.gridColumn = `1 / span ${s}`; it.el.style.gridRow = 'auto'; m[s] = Math.ceil(it.el.offsetHeight / MROW); } return m[s]; };
+  const rest = els.map(el => ({ el, span: wantSpan(el) })), place = [];
+  let y = 0;
+  while (rest.length) {
+    /* 1. the band: in order, then whatever of the next few still fits the width */
+    const row = [rest.shift()]; let w = row[0].span;
+    while (w < C) { const k = rest.findIndex((it, i) => i < 4 && it.span <= C - w); if (k < 0) break; row.push(rest.splice(k, 1)[0]); w += row.at(-1).span; }
+    while (w < C) { row.reduce((a, it) => it.span < a.span ? it : a).span++; w++; }      // fill the width, narrowest first
+    let x = 0; const cols = row.map(it => { const c = { x, span: it.span, items: [it], h: hAt(it, it.span) }; x += it.span; return c; });
+    /* 2. even it out: stack the next widgets (as wide as the column or narrower, then widened) under any column,
+       one move at a time, while that leaves less empty space in the band */
+    const empty = (hs, H) => cols.reduce((a, c, j) => a + (H - hs[j]) * c.span, 0);
+    for (let guard = 0; guard < 16 && cols.length > 1; guard++) {
+      const hs = cols.map(c => c.h), H = Math.max(...hs), cur = empty(hs, H);
+      if ((H - Math.min(...hs)) * MROW < 24) break;
+      let best = null;
+      cols.forEach((c, j) => rest.forEach((it, i) => {
+        if (i >= 6 || it.span > c.span) return;
+        const nh = c.h + gR + hAt(it, c.span), hs2 = hs.map((h, q) => q === j ? nh : h), H2 = Math.max(H, nh), area = empty(hs2, H2);
+        const score = area + (it.span < c.span ? c.span * 6 : 0) + i * 4;            // keep widths and order when it's a tie
+        if (area < cur && (!best || score < best.score)) best = { c, i, nh, score };
+      }));
+      if (!best) break;
+      const it = rest.splice(best.i, 1)[0]; it.span = best.c.span; best.c.items.push(it); best.c.h = best.nh;
+    }
+    /* 3. every column ends on the band's bottom: the extra is shared by its widgets */
+    const H = Math.max(...cols.map(c => c.h));
+    for (const c of cols) {
+      let extra = H - c.h, top = y; const n = c.items.length;
+      c.items.forEach((it, i) => { const add = Math.floor(extra / (n - i)); extra -= add; const h = hAt(it, c.span) + add; place.push([it.el, c.x, c.span, top, h]); top += h + gR; });
+    }
+    y += H + gR;
+  }
+  g.classList.remove('mz');
+  for (const [el, x, sp, top, h] of place) { el.style.gridColumn = `${x + 1} / span ${sp}`; el.style.gridRow = `${top + 1} / span ${h}`; }
+}
+function masonry() {
+  $$('.hgrid').forEach(g => {
+    if (masonryRO && !g._mro) { g._mro = 1; masonryRO.observe(g); }
+    $$(':scope > *', g).forEach(el => { if (masonryRO && !el._mro) { el._mro = 1; masonryRO.observe(el); } });
+    bandLayout(g);
+  });
+  // the Planner's day column follows you down the month, but only when all of it fits on screen
+  $$('.pside').forEach(c => { if (masonryRO && !c._mro) { c._mro = 1; masonryRO.observe(c); } c.classList.toggle('stick', c.offsetHeight <= innerHeight - 104); });
+}
+const mFit = () => masonry();
 const DR = { st: null, just: false };
 function layoutRect(it) { const L = it.parentElement.getBoundingClientRect(); return { left: L.left + it.offsetLeft, top: L.top + it.offsetTop, width: it.offsetWidth, height: it.offsetHeight }; }
 function initDrag() {
@@ -368,6 +426,7 @@ function moveTo(st, over, before) {
   const conts = new Set([over, st.card.parentElement]);
   const first = new Map(); conts.forEach(cn => $$(':scope > [data-drag]', cn).forEach(i => first.set(i, i.getBoundingClientRect())));
   over.insertBefore(st.card, before);
+  if (over.classList.contains('hgrid')) bandLayout(over);
   if (reduced()) return;
   first.forEach((f, i) => { const l = i.getBoundingClientRect(); const dx = f.left - l.left, dy = f.top - l.top; if (Math.abs(dx) + Math.abs(dy) > 1) i.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 320, easing: CB }); });
 }

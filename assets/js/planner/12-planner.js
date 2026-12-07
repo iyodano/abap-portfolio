@@ -7,8 +7,8 @@ PAGES.planner = {
       <div class="acts"><div class="seg" id="segPv"><button class="${v === 'month' ? 'on' : ''}" data-a="pView" data-v="month">${L('Month', 'Mes')}</button><button class="${v === 'year' ? 'on' : ''}" data-a="pView" data-v="year">${L('Year', 'Año')}</button></div>
       ${typeof notifChip === 'function' ? notifChip() : ''}<button class="btn pri" data-a="evAdd" title="${L('Opens as an appointment — switch to Task at the top if you need one', 'Se abre como cita; arriba puedes cambiar a Tarea')}">${ic('plus', 17, '', 2.2)}${L('New appointment', 'Nueva cita')}</button></div></div>
       <div id="pbody" class="g">${v === 'month'
-        ? `${P.mgrid()}<div class="s4" style="display:grid;gap:16px;align-content:start">${P.pday()}${P.mgoals()}</div>`
-        : `${P.year()}<div class="s4" style="display:grid;gap:16px;align-content:start">${P.ygoals()}${P.yglance()}</div>`}</div>`;
+        ? `${P.mgrid()}<div class="s4 pside">${P.pday()}${P.mgoals()}</div>`
+        : `${P.year()}<div class="s4 pside">${P.ygoals()}${P.yglance()}</div>`}</div>`;
   },
 };
 A.newGoal = el => goalModal(el?.dataset?.scope ? { scope: el.dataset.scope } : {});
@@ -36,15 +36,15 @@ P.mgrid = () => {
     }).join('')}</div>
     <div class="faint mhint">${L('Tap a day to see it hour by hour · drag tasks and appointments to another day', 'Pulsa un día para verlo por horas · arrastra tareas y citas a otro día')}</div></div>`;
 };
-A.mcOpen = el => { A.pickDay(el); openDay(el.dataset.k); };
+A.mcOpen = el => { const k = el.dataset.k; selDay(k); openDay(k); };
 A.mNav = el => { const d = pd((U.calM || ymk(today())) + '-01'); U.calM = ymk(addMonths(d, +el.dataset.d)); refresh('mgrid', 'mgoals'); slideIn($('.mgrid'), +el.dataset.d); };
 P.pday = () => {
   const key = U.sel || tkey(), d = pd(key), hab = S.habits.filter(h => habDone(key, h)).length, gy = gymOn(key), sp = sum(S.tx.filter(t => t.date === key && t.type === 'exp'), t => t.amt);
   return `<div class="card" data-part="pday">
-    <div class="ch"><h3 style="font-size:17px;color:var(--ink);font-weight:650">${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><span class="r"><span class="chip ${key === tkey() ? 'acc' : ''}">${esc(relDay(key))}</span><button class="btn sm" data-a="dayOpen" data-k="${key}" title="${L('See this day hour by hour', 'Ver este día por horas')}">${ic('clock', 14)}${L('Hours', 'Horario')}</button></span></div>
+    <div class="ch pdh"><div><h3>${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><small class="${key === tkey() ? 'acc' : ''}">${esc(relNear(key))}</small></div><button class="btn sm" data-a="dayOpen" data-k="${key}" title="${L('See this day hour by hour', 'Ver este día por horas')}">${ic('clock', 14)}${L('Hours', 'Horario')}</button></div>
     ${(() => { const rows = [...evOn(key).map(e => ({ s: e.s, h: `<div class="pdi" style="--c:${e.c || EVCOLS[0]}" data-a="openEvEl" data-id="${e.id}" data-k="${key}" role="button" tabindex="0"><span class="tm">${e.s}</span><i></i>${esc(e.t)}<span class="faint" style="margin-left:auto;font-size:12px">${durName(toMin(e.e) - toMin(e.s))}</span></div>` })), ...(gy ? [{ s: gy.s || '', h: `<div class="pdi gym${gy.done ? ' dn' : ''}" style="--c:${gy.c}" data-a="gymMenu" data-k="${key}" role="button" tabindex="0"><span class="tm">${gy.s || '—'}</span><i></i>${ic(gy.done ? 'check' : 'gym', 13)}${esc(gy.text)}<span class="faint" style="margin-left:auto;font-size:12px">${gy.done ? L('done', 'hecho') + ' · ' + gy.w[0].min + ' min' : durName(gy.dur)}</span></div>` }] : [])].sort((a, b) => a.s.localeCompare(b.s));
       return rows.length ? `<div class="pdt">${rows.map(r => r.h).join('')}</div>` : ''; })()}
-    ${goalList(key)}${goalAdd(key, 'planner')}${goalProgress(key)}
+    ${goalList(key, evOn(key).length > 0 || !!gy)}${goalAdd(key, 'planner')}${goalProgress(key)}
     <div class="fld" style="margin-top:16px"><span>${L('Notes', 'Notas')}</span><textarea class="in" id="dayNote" rows="3" data-inp="note" data-k="${key}" placeholder="${L('Anything to remember about this day…', 'Algo que recordar de este día…')}">${esc(S.notes[key] || '')}</textarea></div>
     ${key <= tkey() ? `<div class="row wrap" style="margin-top:12px;gap:6px"><span class="chip">${ic('flame', 12)}${hab}/${S.habits.length} ${L('habits', 'hábitos')}</span>${sp ? `<span class="chip">${ic('wallet', 12)}${L(`${money(sp, 2)} spent`, `${money(sp, 2)} gastados`)}</span>` : ''}</div>` : ''}
   </div>`;

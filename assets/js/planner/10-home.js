@@ -241,7 +241,17 @@ P.cal = () => {
   </div>`;
 };
 A.calNav = el => { const d = pd((U.calM || ymk(today())) + '-01'); U.calM = ymk(addMonths(d, +el.dataset.d)); refresh('cal', 'mgoals'); slideIn($('[data-part="cal"] .gd'), +el.dataset.d); };
-A.calToday = () => { U.calM = ymk(today()); U.sel = tkey(); refresh('cal', 'goals', 'mgoals'); };
+/* the selected day: the Planner's day panel, its month grid and the home calendar always show the same one */
+function selDay(k, dir) {
+  const was = U.sel || tkey(), wasM = U.calM || ymk(today());
+  U.sel = k; U.calM = k.slice(0, 7);
+  refresh('mgrid', 'pday', 'mgoals', 'cal', 'goals');
+  if (k === was) return;
+  const d = dir || (k > was ? 1 : -1);
+  slideIn($('[data-part="pday"]'), d);
+  if (U.calM !== wasM) slideIn($('.mgrid') || $('[data-part="cal"] .gd'), d);
+}
+A.calToday = () => selDay(tkey());
 /* a day in the home calendar opens the Planner on that day, hour by hour */
 A.pickDay = el => { const k = el.dataset.k; U.sel = k; U.calM = k.slice(0, 7); U.pv = 'month'; pop($('.n', el)); setTimeout(() => go('planner').then(() => openDay(k)), reduced() ? 0 : 140); };
 function slideIn(el, dir) { if (el && !reduced()) el.animate([{ opacity: 0, transform: `translateX(${dir * 24}px)`, filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 460, easing: CB }); }
@@ -249,9 +259,10 @@ function slideIn(el, dir) { if (el && !reduced()) el.animate([{ opacity: 0, tran
 /* ---------- goals (shared by Today + Planner) ---------- */
 const RULES = d => [['once', L('Once', 'Una vez')], ['daily', L('Every day', 'Cada día')], ['weekdays', L('Weekdays', 'Entre semana')], ['w' + d.getDay(), L('Every ', 'Cada ') + fd(d, { weekday: 'long' })]];
 const ruleName = r => r === 'daily' ? L('every day', 'cada día') : r === 'weekdays' ? L('on weekdays', 'entre semana') : r?.[0] === 'w' ? L('every ', 'cada ') + dayName(+r.slice(1)) : '';
-function goalList(key) {
+function goalList(key, quiet) {
   const gs = goalsFor(key).sort((a, b) => a.done - b.done);
-  if (!gs.length) return `<div class="empty">${ic('target', 28)}${key === tkey() ? L('Nothing planned for today yet.', 'Aún no hay nada planificado para hoy.') : L(`Nothing planned for ${esc(relDay(key))} yet.`, `Aún no hay nada para: ${esc(relDay(key))}.`)}<br>${L('Add a goal below — or pick another date to plan ahead.', 'Añade una meta abajo o elige otra fecha para planificar.')}</div>`;
+  if (!gs.length && quiet) return '';
+  if (!gs.length) return `<div class="empty">${ic('target', 28)}${key === tkey() ? L('Nothing planned for today yet.', 'Aún no hay nada planificado para hoy.') : L(`Nothing planned for ${esc(relDay(key))} yet.`, `Aún no hay nada para: ${esc(relDay(key))}.`)}<br>${L('Add a task or an appointment below.', 'Añade una tarea o una cita abajo.')}</div>`;
   return `<div class="goals">${gs.map(g => `<div class="gl${g.done ? ' done' : ''}" data-flip="${g.id}">
     <button class="ck${g.done ? ' on' : ''}" data-a="gToggle" data-k="${key}" data-id="${g.id}" aria-label="${g.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 14, '', 3)}</button>
     ${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tx" data-a="openTaskEl" data-id="${g.id}" data-k="${key}" role="button" tabindex="0">${esc(g.text)}</span>
@@ -291,8 +302,8 @@ P.goals = () => {
 };
 const goalParts = () => ['goals', 'cal', 'pday', 'mgrid', 'agenda', 'rings'];
 function regoal(focusSel) { flip(document.body, () => refresh(...goalParts())); if (focusSel) pop($(focusSel)); }
-A.selShift = el => { U.sel = ymd(addDays(pd(U.sel || tkey()), +el.dataset.d)); U.calM = U.sel.slice(0, 7); refresh('goals', 'cal', 'pday', 'mgrid'); slideIn($('[data-part="goals"] .goals, [data-part="goals"] .empty'), +el.dataset.d); };
-A.selToday = () => { U.sel = tkey(); U.calM = ymk(today()); refresh('goals', 'cal'); };
+A.selShift = el => { selDay(ymd(addDays(pd(U.sel || tkey()), +el.dataset.d)), +el.dataset.d); slideIn($('[data-part="goals"] .goals, [data-part="goals"] .empty'), +el.dataset.d); };
+A.selToday = () => selDay(tkey());
 A.gToggle = el => { const k = el.dataset.k, g = goalsFor(k).find(x => x.id === el.dataset.id); if (!g) return; setGoalCount(k, g.id, g.done ? 0 : g.target); regoal(`[data-id="${g.id}"].ck`); if (!g.done && goalsFor(k).every(x => x.done)) confetti($(`[data-id="${g.id}"].ck`)), toast(L('Every goal done. Nice work!', 'Todas las metas hechas. ¡Bien hecho!'), 'spark'); };
 A.gBump = el => { const k = el.dataset.k, g = goalsFor(k).find(x => x.id === el.dataset.id); if (!g) return; setGoalCount(k, g.id, g.count + 1); regoal(`[data-a="gBump"][data-id="${g.id}"]`); };
 A.gDel = el => { snapshot(); const k = el.dataset.k, g = goalsFor(k).find(x => x.id === el.dataset.id); delGoal(k, el.dataset.id); regoal(); toast(g?.rec ? L('Repeating goal stopped from this day', 'La meta repetida termina en este día') : L('Goal deleted', 'Meta borrada'), 'trash', { undo: true }); };
@@ -421,7 +432,7 @@ P.gymweek = () => {
 A.logWorkout = () => workoutModal();
 
 /* ---------- coming up ---------- */
-A.upDay = el => go('planner').then(() => { U.sel = el.dataset.k; U.calM = el.dataset.k.slice(0, 7); refresh('mgrid', 'pday', 'mgoals'); openDay(el.dataset.k); });
+A.upDay = el => go('planner').then(() => { selDay(el.dataset.k); openDay(el.dataset.k); });
 A.planAhead = () => goalModal({ date: ymd(addDays(today(), 1)) });
 
 /* ---------- today's note (extra widget) ---------- */
