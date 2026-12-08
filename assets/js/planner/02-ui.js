@@ -124,7 +124,10 @@ function refresh(...names) {
       const t = document.createElement('template'); t.innerHTML = P[n]().trim();
       const oldRings = $$('[data-ring]', el).map(c => c.getAttribute('stroke-dashoffset'));
       const sx = $$('.hscroll', el).map(e => e.scrollLeft);
-      const nu = t.content.firstElementChild; if (el.dataset.w) { decorateWidget(nu, el.dataset.w); nu.style.gridRowEnd = el.style.gridRowEnd; } el.replaceWith(nu); $$('.hscroll', nu).forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; }); if (nu.classList.contains('ph')) decoratePh(nu.parentElement); initSegs(nu, segs, false); mountDraws(nu, false);
+      // an add bar you're typing in keeps its text, focus and caret when its card is redrawn (the minute refresh, a tick elsewhere)
+      const typed = $$('input[data-inp]', el).filter(i => i.value || i === document.activeElement).map(i => [i.dataset.inp, i.value, i === document.activeElement, i.selectionStart]);
+      const nu = t.content.firstElementChild; if (el.dataset.w) { decorateWidget(nu, el.dataset.w); nu.style.gridRowEnd = el.style.gridRowEnd; } el.replaceWith(nu); $$('.hscroll', nu).forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; });
+      for (const [n, v, f, at] of typed) { const i = $(`input[data-inp="${n}"]`, nu); if (!i) continue; i.value = v; if (v) IN[n]?.(i); if (f) { i.focus({ preventScroll: true }); try { i.setSelectionRange(at, at); } catch { } } } if (nu.classList.contains('ph')) decoratePh(nu.parentElement); initSegs(nu, segs, false); mountDraws(nu, false);
       // progress rings glide from their old value to the new one
       if (!reduced()) $$('[data-ring]', nu).forEach((c, i) => { const o = oldRings[i], v = c.getAttribute('stroke-dashoffset'); if (o != null && o !== v) c.animate([{ strokeDashoffset: o }, { strokeDashoffset: v }], { duration: 750, easing: CB }); });
     }

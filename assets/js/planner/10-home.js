@@ -57,12 +57,13 @@ const WIDGETS = {
   weight: { p: 'bw', tone: '#FF375F', ic: 'scale', n: ['Bodyweight', 'Peso corporal'], d: ['The trend of your weigh-ins', 'La tendencia de tus pesajes'], size: 'm', sizes: ['m', 'l'] },
 };
 /* a calm first screen that fits the kind of day (v3, Dec 2026). Work day: up next, then appointments, tickets in progress
-   and tasks, habits below. Day off: your plan for today on top, habits, then the rest. Each kind of day keeps its own
-   layout, customised on its own; everything else is one tap away in "Add widget". Older layouts start from these. */
+   and tasks, habits below. Day off: up next, then the tasks and appointments, habits, then the rest. Each kind of day
+   keeps its own layout, customised on its own; everything else is one tap away in "Add widget". Older layouts start
+   from these. (v19: Up next is the same card on both days, so the day off has the Tasks widget for ticking things off.) */
 const HOME_V = 3;
 const HOME_DEFAULT = {
   work: [['now', 'xl'], ['rings', 'm'], ['events', 'm'], ['work', 'm'], ['tasks', 'm'], ['habits', 'f'], ['gym', 'm'], ['money', 'm'], ['quote', 'f']],
-  free: [['now', 'xl'], ['rings', 'm'], ['habits', 'f'], ['events', 'm'], ['gym', 'm'], ['money', 'm'], ['quote', 'f']],
+  free: [['now', 'xl'], ['rings', 'm'], ['tasks', 'l'], ['events', 'm'], ['habits', 'f'], ['gym', 'm'], ['money', 'm'], ['quote', 'f']],
 };
 const wn = id => L(...WIDGETS[id].n);
 const homeMode = () => dayMode(tkey());

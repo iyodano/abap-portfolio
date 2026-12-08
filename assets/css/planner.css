@@ -742,7 +742,7 @@ button.lnk{background:none;border:0;padding:0;cursor:pointer;font:inherit;font-s
 .hgrid>[data-w=rings] .td-top,.hgrid>[data-w=habits] .hbs,.hgrid>[data-w=quote] .quote,.hgrid>[data-w=weight] .fig{margin-block:auto}
 .hgrid>[data-w=clock] .dt,.hgrid>[data-w=tasks] .tk-l,.hgrid>[data-w=month] .goals,.hgrid>[data-w=year] .goals,
 .hgrid>:is([data-w=money],[data-w=savings])>:has(+ .catrows),.hgrid>[data-w=gym]>:has(+ .lastwo),
-.hgrid>[data-w=now]>:has(+ form.pq),.hgrid>[data-w=now]>.nw-top:has(+ .dstrip){margin-bottom:auto}
+.hgrid>[data-w=now]>.nw-top:has(+ .dstrip){margin-bottom:auto}
 .hgrid>[data-w=weather] .wx{flex:1}
 .hgrid>[data-w=note] textarea{flex:1}
 /* compact (v14): a little less air between and inside the cards on bigger screens */
@@ -1365,9 +1365,19 @@ form:has(.pqp.on){margin-bottom:22px}
 .pr .mt{display:flex;align-items:center;gap:5px;color:var(--ink3);font-size:12.5px;font-variant-numeric:tabular-nums}
 .pr .ck{width:20px;height:20px;flex:none}
 .pr.ev{cursor:pointer}
-.pr.ev .bar{width:3px;height:20px;border-radius:2px;background:var(--c);flex:none;box-shadow:0 0 8px color-mix(in srgb,var(--c) 60%,transparent)}
-.pr.ev .tt{font-weight:550}
 .pr.past{opacity:.45}
+/* Your agenda (v19): an appointment is a block of its colour, as in the Appointments widget; its time sits in the same
+   column as the tasks' times (past the tick box) and every block is the same height, so the list reads at a glance */
+.pr.pev{align-items:flex-start;padding-left:36px}
+.pr.pev:hover{background:none}
+.pr.pev .tm{padding-top:9px}
+.pev-b{flex:1;min-width:0;display:grid;gap:2px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--c) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 42%,transparent);transition:filter .2s}
+.pev-b b{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pev-b small{display:flex;align-items:center;gap:5px;font-size:12.5px;color:color-mix(in srgb,var(--c) 40%,var(--ink2));font-variant-numeric:tabular-nums}
+.pr.pev:hover .pev-b{filter:brightness(1.2)}
+.pr.pev:focus-visible{outline:none}.pr.pev:focus-visible .pev-b{box-shadow:inset 0 0 0 2px var(--c)}
+.pr.pev-now .pev-b{background:color-mix(in srgb,var(--c) 26%,transparent);box-shadow:inset 0 0 0 1.5px var(--c),0 10px 26px -14px var(--c)}
+.pr.pev-now .tm{color:#ff7a72}
 .pr.dn .tt{color:var(--ink3);text-decoration:line-through}
 .pnow{display:flex;align-items:center;gap:8px;margin:2px 0;pointer-events:none}
 .pnow b{font-size:11px;font-weight:700;color:#fff;background:#ff453a;padding:1px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
@@ -1558,7 +1568,9 @@ button.pk-tt:hover{background:var(--fill)}
 /* up next + the day as a strip of hours */
 .nowc{display:flex;flex-direction:column;gap:18px;container:nowc / inline-size}
 .nw-top{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-start;justify-content:space-between}
-.nw-h{display:grid;gap:5px;min-width:0;flex:1 1 240px;border-radius:14px;outline-offset:4px}
+.nw-l{display:grid;gap:14px;min-width:0;flex:1 1 240px;align-content:start}
+.nw-h{display:grid;gap:5px;min-width:0;border-radius:14px;outline-offset:4px}
+.nw-l .hq{max-width:560px}
 .nw-h[data-a]{cursor:pointer}
 .nw-e{font-size:12.5px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,#fff)}
 .nowc.nlive .nw-e{color:#ff8a80}
@@ -1768,32 +1780,7 @@ button.pk-tt:hover{background:var(--fill)}
 .dmc:active{transform:scale(.96)}
 .dmc>.i:last-child{opacity:.7}
 .hgrid>[hidden]{display:none!important}
-/* a day off: your plan for today */
-.nowc.planh{gap:14px}
-.nowc.planh .tk-bar{height:6px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden;margin:-4px 0 0}
-.pl-l{display:flex;flex-direction:column}
-.pl-r{display:flex;align-items:center;gap:4px;min-height:56px;border-radius:14px;padding-right:6px;transition:background .2s}
-.pl-r:hover{background:rgba(255,255,255,.035)}
-.pl-r .tck{width:52px;height:52px}
-.pl-r .tbx{width:28px;height:28px;border-radius:9px}
-.pl-r.dn .tbx{background:var(--acc);box-shadow:inset 0 0 0 2px var(--acc),0 4px 14px -4px rgba(var(--acc-rgb),.8)}
-.pl-r.dn .tbx .i{opacity:1;transform:none}
-.pl-b{flex:1;min-width:0;display:grid;gap:5px;padding:8px 0;cursor:pointer}
-.pl-b b{font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.01em;overflow-wrap:anywhere}
-.pl-r.dn .pl-b b{color:var(--ink3);text-decoration:line-through;text-decoration-color:rgba(235,235,245,.3);font-weight:500}
-.pl-p{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.pl-p small{font-size:12.5px;color:var(--ink3)}
-.pips{display:flex;gap:4px}
-.pips i{width:22px;height:6px;border-radius:4px;background:rgba(255,255,255,.1);transition:background .3s,box-shadow .3s}
-.pips i.on{background:var(--acc);box-shadow:0 0 8px rgba(var(--acc-rgb),.55)}
-.pbar{width:120px;height:6px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
-.pbar i{display:block;height:100%;background:var(--acc);border-radius:inherit}
-.pl-when{flex:none;min-width:44px;height:36px;padding:0 10px;border-radius:12px;display:grid;place-items:center;color:var(--ink3);font-size:13px;font-family:var(--mono);transition:background .2s,color .2s}
-.pl-when:hover{background:var(--fill);color:var(--ink)}
-.pl-when.on{color:var(--acc);background:rgba(var(--acc-rgb),.1)}
-.pl-r.late .pl-when.on{color:#ff7a72;background:rgba(255,69,58,.1)}
 .eve{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-radius:14px;background:rgba(125,122,255,.1);box-shadow:inset 0 0 0 1px rgba(125,122,255,.28);color:#B9B8F5;font-size:13.5px}
 .eve .btn{margin-left:auto}
 .tasks2 .eve{margin-top:8px}
 .hq{margin:0}
-@media (max-width:760px){.pl-b b{font-size:16px}.pips i{width:16px}}

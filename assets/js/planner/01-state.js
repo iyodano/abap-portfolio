@@ -168,6 +168,13 @@ function migrate(o) {
   const d = DEF(); const out = Object.assign(d, o);
   for (const k of ['profile', 'work', 'gym', 'quotes', 'focus', 'seq']) out[k] = Object.assign(DEF()[k], o[k] || {});
   if (out.home && !Array.isArray(out.home.w) && !Array.isArray(out.home.work) && !Array.isArray(out.home.free)) out.home = null;   // v3 keeps one layout per kind of day
+  // v19: on a day off, Up next no longer lists the day's tasks, so a day-off layout with no list of tasks gets the Tasks widget
+  // right after it, once (removing it afterwards sticks)
+  if (out.home && Array.isArray(out.home.free) && !out.home.tk19) {
+    const f = out.home.free, i = f.findIndex(w => w.id === 'now');
+    if (i >= 0 && !f.some(w => ['tasks', 'plan', 'agenda', 'upcoming', 'goals'].includes(w.id))) f.splice(f[i + 1]?.id === 'rings' ? i + 2 : i + 1, 0, { id: 'tasks', size: 'l' });
+    out.home.tk19 = 1;
+  }
   if (!Array.isArray(out.work.labels)) out.work.labels = [];
   if (!Array.isArray(out.gym.types) || !out.gym.types.length) out.gym.types = GYM_DEF();
   out.gym.plan = Object.assign(DEF().gym.plan, o.gym?.plan || {});    // older saves may have only some days planned

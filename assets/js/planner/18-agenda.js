@@ -217,7 +217,12 @@ function nextUp(days) {
   return { cur, nx };
 }
 function planRow(k, x, ev, past) {
-  if (ev) { const dur = toMin(x.e) - toMin(x.s); return `<div class="pr ev${past ? ' past' : ''}" style="--c:${x.c || EVCOLS[0]}" data-a="openEvEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0"><span class="tm">${x.s}</span><i class="bar"></i><span class="tt">${esc(x.t)}</span><span class="mt">${durName(dur)}${x.al != null ? ic('bell', 12) : ''}${isRep(x) ? ic('repeat', 12) : ''}</span></div>`; }
+  /* an appointment is a block of its colour, as in the Appointments widget, so it stands out from the tasks at a glance;
+     its time lines up with the tasks' times, and every block is the same height so the list stays easy to scan (v19) */
+  if (ev) {
+    const dur = Math.max(5, toMin(x.e) - toMin(x.s)), nm0 = nowMin(), isT = k === tkey(), live = isT && !past && toMin(x.s) <= nm0 && toMin(x.e) > nm0, when = evWhen(k, x, nm0, isT);
+    return `<div class="pr ev pev${past ? ' past' : ''}${live ? ' pev-now' : ''}" style="--c:${x.c || EVCOLS[0]}" data-a="openEvEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0"><span class="tm">${x.s}</span><span class="pev-b"><b>${esc(x.t)}</b><small>${durName(dur)}${when ? ' · ' + when : ''}${x.al != null ? ic('bell', 12) : ''}${isRep(x) ? ic('repeat', 12) : ''}</small></span></div>`;
+  }
   const late = !ev && !x.done && x.s && k === tkey() && toMin(x.s) < nowMin();                // its time has passed and it isn't done yet
   return `<div class="pr task${x.done ? ' dn' : ''}${late ? ' late' : ''}"${late ? ` title="${L('Its time has passed', 'Ya ha pasado su hora')}"` : ''}><button class="ck${x.done ? ' on' : ''}" data-a="tkTog" data-id="${x.id}" data-k="${k}" aria-label="${x.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 12, '', 3)}</button>${x.s ? `<span class="tm">${x.s}</span>` : ''}<span class="tt" data-a="openTaskEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0">${esc(x.text)}</span><span class="mt">${x.target > 1 ? `${x.count}/${x.target}${x.u ? ' ' + esc(x.u) : ''}` : ''}${x.note ? ic('note', 12) : ''}${x.al != null && x.s ? ic('bell', 12) : ''}${x.rec ? ic('repeat', 12) : ''}</span></div>`;
 }

@@ -1,6 +1,6 @@
 /* ================= TODAY — the redesigned home =================
    One shape for each kind of thing: habits are circles that fill, tasks are boxes you tick, appointments are blocks of time.
-   Widgets here: Up next (with the day as a strip of hours), Your day (one score, the last 14 days, the perfect day), Habits,
+   Widgets here: Up next (with an add bar and the day as a strip of hours), Your day (one score, the last 14 days, the perfect day), Habits,
    Tasks and Appointments. Closing something should feel good: a ring that fills while you hold, a burst of sparks,
    a rising chord and, on Android, a buzz. Sound and vibration can be switched off in Settings. */
 
@@ -302,50 +302,15 @@ function stripHTML(k) {
     <div class="ds-h">${ticks.map(m => `<span style="left:${X(m)}">${toHM(m)}</span>`).join('')}${k === tkey() && nm0 > lo && nm0 < hi ? `<span class="now" style="left:${X(nm0)}">${toHM(nm0)}</span>` : ''}</div>
   </div>`;
 }
-/* ---------- a free day: your plan for today is the star ---------- */
-function heroRow(k, x) {
-  const multi = x.target > 1, late = !x.done && x.s && toMin(x.s) < nowMin();
-  const box = multi && !x.done ? `<span class="tpc" style="--f:${(x.count / x.target).toFixed(2)}"></span>` : ic('check', 16, '', 3.2);
-  const pips = multi ? (x.target <= 12 ? `<span class="pips">${Array.from({ length: x.target }, (_, i) => `<i class="${i < x.count ? 'on' : ''}"></i>`).join('')}</span>` : `<span class="pbar"><i style="width:${(Math.min(1, x.count / x.target) * 100).toFixed(1)}%"></i></span>`) : '';
-  return `<div class="pl-r${x.done ? ' dn' : ''}${late ? ' late' : ''}">
-    <button class="tck" data-a="${multi ? 'tkInc' : 'tkTog'}" data-id="${x.id}" data-k="${k}" aria-pressed="${x.done}" aria-label="${esc(x.text)}: ${x.done ? L('done, tap to undo', 'hecho, toca para deshacer') : multi ? L(`${x.count} of ${x.target}, tap to add one`, `${x.count} de ${x.target}, toca para sumar uno`) : L('mark as done', 'marcar como hecho')}"><span class="tbx">${box}</span></button>
-    <span class="pl-b" data-a="openTaskEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0"><b>${esc(x.text)}</b>${multi ? `<span class="pl-p">${pips}<small>${L(`${x.count} of ${x.target}`, `${x.count} de ${x.target}`)}${x.u ? ' ' + esc(x.u) : ''}</small></span>` : ''}</span>
-    <button class="pl-when${x.s ? ' on' : ''}" data-a="tkWhen" data-id="${x.id}" data-k="${k}" aria-label="${x.s ? L(`At ${x.s}. Change the time`, `A las ${x.s}. Cambiar la hora`) : L('Give it a time', 'Ponerle hora')}">${x.s ? x.s : ic('clock', 16)}</button>
-  </div>`;
-}
 const eveBar = () => { const n = pendToday().length; return nowMin() >= 20 * 60 && n ? `<div class="eve">${ic('moon', 15, '', 2)}<span>${L(`${n} still to do today`, `Te ${n === 1 ? 'queda 1 cosa' : `quedan ${n} cosas`} de hoy`)}</span><button class="btn sm ghost" data-a="pendTomorrow">${L('Move to tomorrow', 'Pasar a mañana')}</button></div>` : ''; };
-function planHero(k) {
-  const ts = tasksOn(k), g = gymOn(k), od = overdueTasks(), at = x => x.s ? toMin(x.s) : -1;
-  const pend = [...ts.filter(t => !t.done).map(t => ({ m: at(t), h: () => heroRow(k, t) })), ...(g && !g.done ? [{ m: at(g), h: () => tkGymRow(k, g) }] : [])].sort((a, b) => a.m - b.m);
-  const done = [...(g?.done ? [() => tkGymRow(k, g)] : []), ...ts.filter(t => t.done).sort((a, b) => (b.task?.doneAt || 0) - (a.task?.doneAt || 0)).map(t => () => heroRow(k, t))];
-  const total = ts.length + (g ? 1 : 0), nd = done.length, hLeft = habsOn(k).filter(h => !habDone(k, h)).length, showAll = U.tkAll || nd <= 3;
-  const fr = total ? (sum(ts, t => Math.min(1, t.count / t.target)) + (g?.done ? 1 : 0)) / total : 0;     // 1 of 2 episodes counts as half
-  const timed = evOn(k).length || ts.some(t => t.s) || g?.s;
-  return `<div class="card nowc planh" data-part="now" style="--c:var(--acc)">
-    <div class="nw-top"><div class="nw-h"><span class="nw-e">${L('Your plan for today', 'Tu plan de hoy')}${total ? ` · ${L(`${nd} of ${total} done`, `${nd} de ${total} hecha${total === 1 ? '' : 's'}`)}` : ''}</span>
-      <b class="nw-t">${!total ? L('What do you feel like doing today?', '¿Qué te apetece hacer hoy?') : nd === total ? L('All done. Enjoy the rest of the day', 'Todo hecho. Disfruta del resto del día') : pend.length === 1 ? L('One thing left', 'Te queda una cosa') : L(`${pend.length} things to go`, `Te quedan ${pend.length} cosas`)}</b></div>
-      <div class="nw-n">${hLeft ? `<button class="nw-k h" data-a="nwGo" data-to="habits"><b>${hLeft}</b><span>${L(`habit${hLeft === 1 ? '' : 's'} to close`, `hábito${hLeft === 1 ? '' : 's'} por cerrar`)}</span></button>` : ''}</div></div>
-    ${total ? `<div class="tk-bar"><i style="width:${(fr * 100).toFixed(1)}%"></i></div>` : ''}
-    ${od.length ? `<div class="tk-od"><span>${L(`Overdue · ${od.length}`, `Atrasadas · ${od.length}`)}</span><button class="btn sm ghost" data-a="tkToday">${L('Move to today', 'Pasar a hoy')}</button></div><div class="pl-l">${od.slice(0, 3).map(t => heroRow(t.d, taskAt(t, t.d))).join('')}</div>` : ''}
-    <div class="pl-l">${pend.map(x => x.h()).join('')}${(showAll ? done : done.slice(0, 2)).map(f => f()).join('')}
-      ${showAll ? (U.tkAll && nd > 3 ? `<button class="tk-more" data-a="tkAll">${L('Show fewer', 'Ver menos')}</button>` : '') : `<button class="tk-more" data-a="tkAll">${L(`${nd - 2} more done`, `${nd - 2} hechas más`)}</button>`}</div>
-    ${eveBar()}
-    <form class="pq hq" data-f="hqQuick"><input name="q" data-inp="hqQ" placeholder="${L('Add to the plan: “watch two episodes”, “SAP practice at 5”…', 'Añadir al plan: «ver dos caps de GOT», «práctica SAP a las 5»…')}" autocomplete="off" aria-label="${L('Add to today’s plan', 'Añadir al plan de hoy')}"><button class="btn sm ic pri" aria-label="${L('Add', 'Añadir')}">${ic('plus', 15, '', 2.4)}</button><div class="pqp" id="hqQP"></div></form>
-    ${timed ? stripHTML(k) : ''}
-  </div>`;
-}
+/* the add bar in Up next: "two episodes", "SAP practice at 5"… straight into today */
 IN.hqQ = el => { const p = $('#hqQP'); if (!p) return; const v = el.value.trim(); p.textContent = v ? quickDesc(parseQuick(v)) : ''; p.classList.toggle('on', !!v); };
 F.hqQuick = (f, v) => { const q = v.q?.trim(); if (!q) return; const p = parseQuick(q); if (!p.t) { f.q.focus(); return; } const r = saveItem(p); if (!r) return; f.q.value = ''; agendaRefresh(); savedToast(r); setTimeout(() => $('[data-f="hqQuick"] [name=q]')?.focus(), 0); };
-/* loose or at a time, whatever the mood: part of the day, an exact time (the full form) or no time */
-A.tkWhen = el => {
-  const t = S.tasks.find(x => x.id === el.dataset.id), k = el.dataset.k; if (!t) return;
-  if (isRep(t)) return openTask(t.id, k);
-  const set = s => { snapshot(); t.s = s; t.fired = null; if (!s) t.al = null; save(); agendaRefresh(); toast(s ? L(`${t.t} · at ${s}`, `${t.t} · a las ${s}`) : L(`${t.t} · no time`, `${t.t} · sin hora`), 'clock', { undo: true }); };
-  const slots = [[L('In the morning', 'Por la mañana'), '10:00', 'sun'], [L('At midday', 'Al mediodía'), '13:00', 'sun'], [L('In the afternoon', 'Por la tarde'), '17:00', 'clock'], [L('In the evening', 'Por la noche'), '21:00', 'moon']];
-  menu(el, [...slots.map(([n, h, i]) => ({ ic: i, t: `${n} · ${h}`, on: t.s === h, fn: () => set(h) })), { ic: 'edit', t: L('Exact time…', 'Hora exacta…'), fn: () => openTask(t.id, k) }, ...(t.s ? [{ ic: 'x', t: L('No time', 'Sin hora'), fn: () => set('') }] : [])]);
-};
+/* Up next (v19): the same card on a work day and a day off — what's now or next, the two counters, a bar to add to
+   the plan and the day as a strip of hours. The day off used to swap it for a big list of the day's tasks; the
+   Tasks widget and Your agenda already have that list. */
 P.now = () => {
-  const k = tkey(); if (dayMode(k) === 'free') return planHero(k);
+  const k = tkey();
   const { cur: cu, nx } = nextUp(agendaDays(2)), ts = tasksOn(k), g = gymOn(k);
   const tLeft = ts.filter(t => !t.done).length + (g && !g.done ? 1 : 0), hLeft = habsOn(k).filter(h => !habDone(k, h)).length;
   const it = cu || nx, col = it ? (it.ev ? it.it.c || EVCOLS[0] : 'var(--acc)') : 'var(--acc)';
@@ -354,7 +319,8 @@ P.now = () => {
   const sub = cu ? `${cu.it.s} – ${cu.it.e}` : nx ? `${nx.k !== k ? cap(relDay(nx.k)) + ', ' : ''}${nx.it.s}${nx.ev ? ' – ' + nx.it.e : ''}` : tLeft ? L(`${tLeft} task${tLeft === 1 ? '' : 's'} to do whenever you can`, `${tLeft} tarea${tLeft === 1 ? '' : 's'} para cuando puedas`) : L('Enjoy the free time', 'Disfruta del tiempo libre');
   const open = it ? (it.ev ? (it.it.id ? `data-a="openEvEl" data-id="${it.it.id}" data-k="${it.k}"` : `data-a="gymMenu" data-k="${it.k}"`) : `data-a="openTaskEl" data-id="${it.it.id}" data-k="${it.k}"`) : '';
   return `<div class="card nowc${cu ? ' nlive' : ''}" data-part="now" style="--c:${col}">
-    <div class="nw-top"><div class="nw-h"${open ? ` ${open} role="button" tabindex="0"` : ''}><span class="nw-e">${eye}</span><b class="nw-t">${esc(title)}</b><span class="nw-s">${esc(sub)}</span></div>
+    <div class="nw-top"><div class="nw-l"><div class="nw-h"${open ? ` ${open} role="button" tabindex="0"` : ''}><span class="nw-e">${eye}</span><b class="nw-t">${esc(title)}</b><span class="nw-s">${esc(sub)}</span></div>
+      <form class="pq hq" data-f="hqQuick"><input name="q" data-inp="hqQ" placeholder="${L('Add to the plan: “call the bank at 5”, “watch two episodes”…', 'Añadir al plan: «llamar al banco a las 5», «ver dos caps de GOT»…')}" autocomplete="off" aria-label="${L('Add to today’s plan', 'Añadir al plan de hoy')}"><button class="btn sm ic pri" aria-label="${L('Add', 'Añadir')}">${ic('plus', 15, '', 2.4)}</button><div class="pqp" id="hqQP"></div></form></div>
       <div class="nw-n"><button class="nw-k t" data-a="nwGo" data-to="tasks"><b>${tLeft}</b><span>${L(`task${tLeft === 1 ? '' : 's'} to do`, `tarea${tLeft === 1 ? '' : 's'} por hacer`)}</span></button><button class="nw-k h" data-a="nwGo" data-to="habits"><b>${hLeft}</b><span>${L(`habit${hLeft === 1 ? '' : 's'} to close`, `hábito${hLeft === 1 ? '' : 's'} por cerrar`)}</span></button></div></div>
     ${stripHTML(k)}
   </div>`;
@@ -412,9 +378,14 @@ F.tkQuick = (f, v) => { const q = v.q?.trim(); if (!q) return; const p = parseQu
 /* ---------- appointments: blocks of time ---------- */
 function evBlock(k, e, nm0, isT) {
   const dur = Math.max(5, toMin(e.e) - toMin(e.s)), live = isT && toMin(e.s) <= nm0 && toMin(e.e) > nm0;
-  const when = live ? L(`now · until ${e.e}`, `ahora · hasta las ${e.e}`) : isT ? untilTxt(atTime(k, e.s) - Date.now()) : '';
+  const when = evWhen(k, e, nm0, isT);
   return `<button class="evb${live ? ' elive' : ''}" style="--c:${e.c || EVCOLS[0]};--h:${Math.round(clamp(44 + (dur - 30) * .35, 44, 92))}px" data-a="openEvEl" data-id="${e.id}" data-k="${k}">
     <span class="et">${e.s}</span><span class="eb"><b>${esc(e.t)}</b><small>${durName(dur)}${when ? ' · ' + when : ''}${isRep(e) ? ic('repeat', 12) : ''}</small></span></button>`;
+}
+/* "in 20 min", "now · until 13:00", nothing once it's over or on another day */
+function evWhen(k, e, nm0, isT) {
+  if (!isT || toMin(e.e) <= nm0) return '';
+  return toMin(e.s) <= nm0 ? L(`now · until ${e.e}`, `ahora · hasta las ${e.e}`) : untilTxt(atTime(k, e.s) - Date.now());
 }
 P.evs = () => {
   const T = tkey(), nm0 = nowMin(), tod = evOn(T), left = tod.filter(e => toMin(e.e) > nm0), past = tod.length - left.length;
