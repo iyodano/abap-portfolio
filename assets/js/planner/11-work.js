@@ -82,6 +82,10 @@ function dueChip(t) {
   const n = daysBetween(today(), pd(t.due)), late = t.status !== 'done' && n < 0, soon = t.status !== 'done' && n <= 1;
   return `<span class="chip ${late ? 'red' : soon ? 'orange' : ''}">${ic('cal', 12)}${late ? L('Overdue · ', 'Vencido · ') : L('Due ', 'Vence: ')}${esc(relDay(t.due))}</span>`;
 }
+function planChip(t) {
+  if (!t.plan?.d || !t.plan.s || t.status === 'done' || t.plan.d < tkey()) return '';
+  return `<span class="chip tkpc" style="--c:${labById(t.lab)?.c || TKP_COL}" title="${L('Planned in your agenda', 'Planificado en tu agenda')}">${ic('cal', 12)}${esc(relDay(t.plan.d))} ${t.plan.s}</span>`;
+}
 function tkCard(t, compact) {
   const p = PRI[t.priority], ty = TYPES[t.type], cl = t.checklist || [], cd = cl.filter(c => c.done).length;
   const last = (t.log || []).slice(-1)[0];
@@ -94,7 +98,7 @@ function tkCard(t, compact) {
     blocked: `<span class="when">${ic('ban', 13)} ${L('blocked', 'bloqueado')} ${last ? ago(last.t) : ''}</span><span class="sp"></span>${nb}<button class="btn sm" data-a="tkStart" data-id="${t.id}">${ic('play', 13)}${L('Resume', 'Reanudar')}</button>`,
     done: `<span class="when">${ic('check', 13)} ${t.doneAt ? (ymd(new Date(t.doneAt)) === tkey() ? L('today ', 'hoy ') + fTime(t.doneAt) : relDay(ymd(new Date(t.doneAt)))) : ''} · ${dur(t.spent || 0)}</span><span class="sp"></span>${nb}<button class="btn sm ghost" data-a="tkReopen" data-id="${t.id}">${L('Reopen', 'Reabrir')}</button>`,
   }[t.status];
-  const meta = [dueChip(t), ...(t.tags || []).slice(0, compact ? 1 : 3).map(g => `<span class="chip">#${esc(g)}</span>`)].filter(Boolean).join('');
+  const meta = [planChip(t), dueChip(t), ...(t.tags || []).slice(0, compact ? 1 : 3).map(g => `<span class="chip">#${esc(g)}</span>`)].filter(Boolean).join('');
   const lb = labById(t.lab);
   return `<article class="tk ${t.status}${lb ? ' lab' : ''}" style="--pc:${p.c}${lb ? `;--lc:${lb.c}` : ''}" data-drag="${t.id}" data-flip="${t.id}" data-a="openTk2" data-id="${t.id}" tabindex="0" aria-label="${esc(tcode(t))} ${esc(t.title)}">
     <div class="th"><span class="code">${esc(tcode(t))}</span>${lb ? `<span class="lbp">${esc(lb.n)}</span>` : `<span class="ty">${ic(ty.ic, 13)}${nm(ty)}</span>`}<span class="pri" title="${L(`${p.n} priority`, `Prioridad ${p.es.toLowerCase()}`)}"><i></i>${p.s}${compact ? '' : ' · ' + nm(p)}</span></div>
@@ -107,7 +111,7 @@ function tkCard(t, compact) {
     <div class="ft">${foot}</div>
   </article>`;
 }
-function rework(msg, icn) { save(); flip(document.body, () => refresh('wbody', 'wkpi', 'whead', 'worknow')); if (msg) toast(msg, icn); }
+function rework(msg, icn) { save(); flip(document.body, () => refresh('wbody', 'wkpi', 'whead', 'worknow', 'agenda', 'now', 'pday', 'mgrid')); if (msg) toast(msg, icn); }
 A.wView = el => { S.work.view = el.dataset.v; save(); A.segPick(el); setTimeout(() => { refresh('wbody'); enter($('[data-part="wbody"]')); }, 120); };
 A.wLab = el => { S.work.lab = el.dataset.v; save(); $$('.lfil button[data-v]').forEach(b => b.classList.toggle('on', b === el)); flip(document.body, () => refresh('wbody')); };
 CH.wSort = el => { S.work.sort = el.value; save(); flip(document.body, () => refresh('wbody')); };
@@ -166,6 +170,10 @@ function sheetHTML() {
     <div class="fld"><span>${L('Type', 'Tipo')}</span>${seg('segTkT', 'type', Object.entries(TYPES).map(([k, v]) => [k, ic(v.ic, 14) + nm(v)]))}</div>
     <div class="grid2"><label class="f">${L('Reference', 'Referencia')}<input class="in" id="tkRef" value="${esc(t.ref || '')}" placeholder="${TYPES[t.type].p}-${t.num}" data-inp="tkF" data-f="ref"></label>
       <label class="f">${L('Due date', 'Vencimiento')}<input class="in" type="date" id="tkDue" value="${t.due || ''}" data-ch="tkF" data-f="due" data-pk-clear></label></div>
+    <div class="fld" id="tkPlanF"><span>${L('In your agenda', 'En tu agenda')}${t.plan ? `<button type="button" class="lnk" data-a="tkPlanOff" style="margin-left:auto">${ic('x', 13)}${L('Take it out', 'Quitarlo')}</button>` : ''}</span>
+      ${t.plan ? `<div class="tkpl"><label class="f">${L('Day', 'Día')}<input class="in" type="date" id="tkPlD" value="${t.plan.d}" data-ch="tkPlan" data-f="d"></label><label class="f">${L('From', 'De')}<input class="in" type="time" id="tkPlS" value="${t.plan.s}" data-ch="tkPlan" data-f="s"></label><label class="f">${L('To', 'A')}<input class="in" type="time" id="tkPlE" value="${tkPlanEnd(t.plan)}" data-ch="tkPlan" data-f="e"></label></div>
+        <small class="faint tkplh">${ic('cal', 12)}${L(`Shows in your agenda ${relDay(t.plan.d).toLowerCase()} at ${t.plan.s}, with its code and title`, `Sale en tu agenda ${relDay(t.plan.d).toLowerCase()} a las ${t.plan.s}, con su código y su título`)}</small>`
+      : `<button type="button" class="btn sm tkpadd" data-a="tkPlanOn">${ic('cal', 15)}${L('Plan it for a day and a time', 'Planificarlo para un día y una hora')}</button>`}</div>
     <label class="f">${L('Tags', 'Etiquetas')}<input class="in" id="tkTags" value="${esc((t.tags || []).join(', '))}" placeholder="${L('billing, auth, client-x', 'facturación, auth, cliente-x')}" data-ch="tkF" data-f="tags"></label>
     <div class="fld"><span>${L('Checklist', 'Pasos')}${cl.length ? ` · ${cd}/${cl.length}` : ''}</span>
       ${cl.length ? `<div class="bar thin" style="margin-bottom:4px"><i style="width:${cd / cl.length * 100}%"></i></div>` : ''}
@@ -179,7 +187,7 @@ function sheetHTML() {
       : `<button class="btn ghost danger" data-a="tkDelete">${ic('trash', 16)}${L('Delete', 'Borrar')}</button><span style="flex:1"></span><button class="btn pri" data-a="closeSheet">${L('Done', 'Listo')}</button>`}</div>`;
 }
 let shT;
-function shChanged(redraw) { if (!SH) return; if (!SH.isNew) { save(); clearTimeout(shT); shT = setTimeout(() => flip(document.body, () => refresh('wbody', 'wkpi', 'whead', 'worknow')), 250); } if (redraw) drawSheet(); }
+function shChanged(redraw) { if (!SH) return; if (!SH.isNew) { save(); clearTimeout(shT); shT = setTimeout(() => flip(document.body, () => refresh('wbody', 'wkpi', 'whead', 'worknow', 'agenda', 'now', 'pday', 'mgrid')), 250); } if (redraw) drawSheet(); }
 IN.tkF = el => { if (!SH) return; SH.t[el.dataset.f] = el.value; shChanged(false); };
 CH.tkF = el => { if (!SH) return; const f = el.dataset.f; SH.t[f] = f === 'tags' ? el.value.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean) : el.value; shChanged(false); };
 A.tkSeg = el => {
@@ -188,6 +196,22 @@ A.tkSeg = el => {
   else if (f === 'priority') t.priority = +v;
   else if (f === 'type') { if (SH.isNew || !t.ref) { if (t.type !== v) { S.seq[v] = (S.seq[v] || 0) + 1; t.num = S.seq[v]; } } t.type = v; }
   A.segPick(el); setTimeout(() => shChanged(true), 380);
+};
+/* plan a ticket for a day and a time: it shows in Your agenda, Up next and the planner (v20). The first tap suggests the
+   next full hour today, or tomorrow at 9 from 5 pm on ("tonight I plan tomorrow"); then you adjust it. */
+function tkPlanDefault() {
+  const m = nowMin(); if (m < 17 * 60) { const s = Math.max(9 * 60, Math.ceil((m + 1) / 60) * 60); return { d: tkey(), s: toHM(s), e: toHM(Math.min(s + 60, 1439)) }; }
+  return { d: ymd(addDays(today(), 1)), s: '09:00', e: '10:00' };
+}
+const tkPlanChanged = () => { shChanged(true); if (!SH?.isNew) agendaRefresh(); };
+A.tkPlanOn = () => { if (!SH) return; SH.t.plan = tkPlanDefault(); tkPlanChanged(); setTimeout(() => { const f = $('#tkPlanF'); f?.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }, 60); };
+A.tkPlanOff = () => { if (!SH) return; delete SH.t.plan; tkPlanChanged(); };
+CH.tkPlan = el => {
+  if (!SH?.t.plan) return; const p = SH.t.plan, f = el.dataset.f, v = el.value;
+  if (f === 'd') { if (!v) { delete SH.t.plan; return tkPlanChanged(); } p.d = v; }
+  else if (f === 's') { if (!v) return; const len = Math.max(15, toMin(tkPlanEnd(p)) - toMin(p.s)); p.s = v; p.e = toHM(Math.min(toMin(v) + len, 1439)); }   // moving the start keeps the length
+  else { p.e = v && toMin(v) > toMin(p.s) ? v : toHM(Math.min(toMin(p.s) + 60, 1439)); }
+  tkPlanChanged();
 };
 A.tkClTog = el => { const c = SH.t.checklist[+el.dataset.i]; c.done = !c.done; shChanged(true); pop($(`[data-a="tkClTog"][data-i="${el.dataset.i}"]`)); };
 A.tkClDel = el => { SH.t.checklist.splice(+el.dataset.i, 1); shChanged(true); };
@@ -204,6 +228,7 @@ A.tkCreate = () => {
 A.tkDelete = () => { const t = SH.t; snapshot(); S.tickets = S.tickets.filter(x => x !== t); SH = null; closeSheet(); setTimeout(() => { rework(); toast(L(`${tcode(t)} deleted`, `${tcode(t)} borrado`), 'trash', { undo: true }); }, 150); };
 A.tkMenu = el => menu(el, [
   { ic: 'plus', t: L('Duplicate', 'Duplicar'), fn: () => { const src = JSON.parse(JSON.stringify(SH.t)); delete src.num; delete src.ref; const c = newTicket({ ...src, id: uid(), status: 'todo', spent: 0, timerStart: null, doneAt: null, startedAt: null, createdAt: Date.now(), log: [{ t: Date.now(), s: 'created' }], title: SH.t.title + L(' (copy)', ' (copia)') }); S.tickets.push(c); save(); closeSheet(); setTimeout(() => rework(L(`Duplicated as ${tcode(c)}`, `Duplicado como ${tcode(c)}`), 'plus'), 200); } },
+  { ic: 'cal', t: SH.t.plan ? L('Change when you plan it', 'Cambiar cuándo lo planificas') : L('Plan it in your agenda', 'Planificarlo en tu agenda'), fn: () => { if (!SH.t.plan) A.tkPlanOn(); else { const f = $('#tkPlanF'); f?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); setTimeout(() => $('#tkPlD')?.focus(), 250); } } },
   { ic: 'file', t: L('Copy code & title', 'Copiar código y título'), fn: () => { navigator.clipboard?.writeText(`${tcode(SH.t)} — ${SH.t.title}`).then(() => toast(L('Copied to clipboard', 'Copiado al portapapeles')), () => toast(L('Clipboard not available', 'Portapapeles no disponible'), 'info')); } },
   '-',
   { ic: 'trash', t: L('Delete ticket', 'Borrar ticket'), fn: () => A.tkDelete() },
@@ -273,80 +298,18 @@ A.labDel = el => { labSync(); const id = el.closest('.lrow').dataset.id; U.labDr
 A.labAddRow = () => { labSync(); const used = new Set(U.labDraft.map(l => l.c)); U.labDraft.push({ id: uid(), n: '', c: LCOLS.find(c => !used.has(c)) || LCOLS[0] }); $('#labRows').innerHTML = labRows(); $('#labRows .lrow:last-child input').focus(); };
 
 /* ---------- ticket notes: a big plain-text editor for code, steps, links ---------- */
-const NOTES_MAX = 900000; // the whole ticket list syncs as one document of up to ~900 KB
-let NT = null; // { id, back, timer }
-const nWrapOn = () => { try { return localStorage.getItem('dp.nwrap') === '1'; } catch { return false; } };
+/* a ticket's notes open in the code editor (07-code.js): wrapped by default, pasted SAP code cleaned, ABAP colours on request */
 function openNotes(id, back = false) {
   const t = tkById(id); if (!t) return;
-  closeOverlays(); NT = { id, back };
-  const lb = labById(t.lab), wrap = nWrapOn();
-  const n = document.createElement('div'); n.id = 'notes'; n.className = 'glass' + (wrap ? ' wrap' : ''); n.setAttribute('role', 'dialog'); n.setAttribute('aria-modal', 'true');
-  if (lb) n.style.setProperty('--lc', lb.c);
-  n.innerHTML = `<div class="nh"><span class="code">${esc(tcode(t))}</span>${lb ? `<span class="lbp">${esc(lb.n)}</span>` : ''}<b class="nt">${esc(t.title) || L('Untitled', 'Sin título')}</b>
+  const lb = labById(t.lab), wrap = nWrapOn(), abap = cePref('dp.nabap', false);
+  codeEditor({ kind: 'ticket', id, back, text: t.notes || '', abap, colour: lb?.c, label: L('Notes', 'Notas'),
+    placeholder: L('Paste code, steps, links, anything about this ticket… It saves as you type.', 'Pega código, pasos, enlaces, lo que sea de este ticket… Se guarda mientras escribes.'),
+    head: `<span class="code">${esc(tcode(t))}</span>${lb ? `<span class="lbp">${esc(lb.n)}</span>` : ''}<b class="ntl">${esc(t.title) || L('Untitled', 'Sin título')}</b>
       <span class="nsv faint" id="nSaved"></span>
+      <button class="btn sm ghost" data-a="nAbap" aria-pressed="${abap}" title="${L('ABAP colours, as in the SAP editor', 'Colores ABAP, como en el editor de SAP')}">${ic('code', 15)}<span>ABAP</span></button>
       <button class="btn sm ghost" data-a="nWrap" aria-pressed="${wrap}" title="${L('Wrap long lines', 'Ajustar líneas largas')}">${ic('queue', 15)}<span>${L('Wrap', 'Ajustar')}</span></button>
       <button class="btn sm ghost" data-a="nCopy" title="${L('Copy everything', 'Copiarlo todo')}">${ic('file', 15)}<span>${L('Copy', 'Copiar')}</span></button>
-      <button class="btn sm ic ghost" data-a="nClose" aria-label="${L('Close', 'Cerrar')}">${ic('x', 18)}</button></div>
-    <div class="nb"><div class="ngut" aria-hidden="true"><div id="nGut"></div></div>
-      <textarea id="nTa" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="${wrap ? 'soft' : 'off'}" aria-label="${L('Notes', 'Notas')}" placeholder="${L('Paste code, steps, links, anything about this ticket… It saves as you type.', 'Pega código, pasos, enlaces, lo que sea de este ticket… Se guarda mientras escribes.')}"></textarea></div>
-    <div class="nf"><span id="nCount"></span><span id="nWarn"></span><span class="sp"></span><span class="nhint">${L('Tab indents · Esc closes', 'Tab sangra · Esc cierra')}</span></div>`;
-  document.body.appendChild(n); scrim(closeNotes);
-  const ta = $('#nTa', n); ta.value = t.notes || '';
-  ta.addEventListener('input', nInput); ta.addEventListener('scroll', nScroll); ta.addEventListener('keydown', nKeys);
-  nGutter(true); nCount();
-  if (!reduced()) n.animate([{ opacity: 0, transform: 'translateY(16px) scale(.97)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 420, easing: CB });
-  setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.scrollTop = ta.scrollHeight; nScroll(); }, 60);
-}
-function nGutter(force) {
-  const ta = $('#nTa'), g = $('#nGut'); if (!ta || !g) return;
-  const n = ta.value.split('\n').length;
-  if (force || +g.dataset.n !== n) { g.dataset.n = n; g.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
-}
-function nScroll() { const ta = $('#nTa'), g = $('#nGut'); if (ta && g) g.style.transform = `translateY(${-ta.scrollTop}px)`; }
-function nCount() {
-  const ta = $('#nTa'); if (!ta) return; const v = ta.value, lines = v ? v.split('\n').length : 0;
-  $('#nCount').textContent = L(`${lines} line${lines === 1 ? '' : 's'} · ${num(v.length)} characters`, `${lines} línea${lines === 1 ? '' : 's'} · ${num(v.length)} caracteres`);
-  const used = JSON.stringify(S.tickets).length / NOTES_MAX, w = $('#nWarn');
-  w.className = used > .9 ? 'down' : 'faint';
-  w.textContent = used > .6 ? L(` · ticket space ${Math.round(used * 100)}% used`, ` · espacio de tickets al ${Math.round(used * 100)} %`) : '';
-}
-function nSave() {
-  const t = NT && tkById(NT.id), ta = $('#nTa'); if (!t || !ta) return;
-  if ((t.notes || '') === ta.value) return;
-  t.notes = ta.value; save(); nCount();
-  const sv = $('#nSaved'); if (sv) { sv.textContent = L('Saved', 'Guardado'); clearTimeout(sv._t); sv._t = setTimeout(() => { sv.textContent = ''; }, 1600); }
-}
-function nInput() { nGutter(); nScroll(); clearTimeout(NT?.timer); if (NT) NT.timer = setTimeout(nSave, 350); }
-const nType = (ta, text) => { if (!document.execCommand('insertText', false, text)) ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end'); };
-function nKeys(e) {
-  const ta = e.currentTarget, { selectionStart: a, selectionEnd: b, value: v } = ta;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); clearTimeout(NT?.timer); nSave(); const sv = $('#nSaved'); if (sv && !sv.textContent) { sv.textContent = L('Saved', 'Guardado'); setTimeout(() => { sv.textContent = ''; }, 1400); } return; }
-  if (e.key === 'Tab') {
-    e.preventDefault();
-    if (a === b && !e.shiftKey) { nType(ta, '  '); }
-    else {
-      const ls = v.lastIndexOf('\n', a - 1) + 1, block = v.slice(ls, b);
-      const out = block.split('\n').map(l => e.shiftKey ? l.replace(/^ {1,2}|^\t/, '') : '  ' + l).join('\n');
-      ta.setSelectionRange(ls, b); nType(ta, out); ta.setSelectionRange(ls, ls + out.length);
-    }
-    nInput(); return;
-  }
-  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && a === b) {
-    const ls = v.lastIndexOf('\n', a - 1) + 1, ind = (v.slice(ls, a).match(/^[ \t]*/) || [''])[0];
-    if (ind) { e.preventDefault(); nType(ta, '\n' + ind); nInput(); }
-  }
-}
-function closeNotes() {
-  const n = $('#notes'); if (!n) return;
-  clearTimeout(NT?.timer); nSave(); const back = NT?.back && NT.id; NT = null;
-  n.id = ''; unscrim();
-  const done = () => { n.remove(); if (cur === 'work') flip(document.body, () => refresh('wbody')); if (back) setTimeout(() => openTicket(back), 60); };
-  if (reduced()) return done();
-  n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px) scale(.98)' }], { duration: 180, easing: 'ease-in' }).finished.then(done);
+      <button class="btn sm ic ghost" data-a="nClose" aria-label="${L('Close', 'Cerrar')}">${ic('x', 18)}</button>` });
 }
 A.tkNotes = el => openNotes(el.dataset.id);
 A.tkNotesSheet = () => { if (!SH || SH.isNew) return; const id = SH.t.id; SH = null; closeSheet(); setTimeout(() => openNotes(id, true), 120); };
-A.nClose = () => closeNotes();
-A.nWrap = el => { const on = !nWrapOn(); try { localStorage.setItem('dp.nwrap', on ? '1' : '0'); } catch { } const n = $('#notes'); n.classList.toggle('wrap', on); $('#nTa').setAttribute('wrap', on ? 'soft' : 'off'); el.setAttribute('aria-pressed', on); nScroll(); };
-A.nCopy = () => { const v = $('#nTa')?.value || ''; navigator.clipboard?.writeText(v).then(() => toast(L('Notes copied', 'Notas copiadas'), 'file'), () => toast(L('Clipboard not available', 'Portapapeles no disponible'), 'info')); };
-addEventListener('beforeunload', () => { if (NT) { nSave(); try { writeLocal(); } catch { } } });

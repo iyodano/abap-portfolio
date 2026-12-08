@@ -287,7 +287,8 @@ P.rings = () => {
 function stripHTML(k) {
   const nm0 = nowMin(), g = gymOn(k);
   const blocks = [...evOn(k).map(e => ({ a: 'openEvEl', id: e.id, t: e.t, s: toMin(e.s), e: Math.max(toMin(e.e), toMin(e.s) + 15), c: e.c || EVCOLS[0] })),
-    ...(g?.s ? [{ a: 'gymMenu', t: wt(g.type), full: g.text, gym: 1, s: toMin(g.s), e: toMin(g.s) + g.dur, c: g.c, dn: g.done }] : [])].sort((x, y) => x.s - y.s);
+    ...(g?.s ? [{ a: 'gymMenu', t: wt(g.type), full: g.text, gym: 1, s: toMin(g.s), e: toMin(g.s) + g.dur, c: g.c, dn: g.done }] : []),
+    ...tkPlansOn(k).map(p => ({ a: 'openTk2', id: p.id, t: p.tk.title || p.code, full: `${p.code} · ${p.tk.title}`, tk: 1, s: toMin(p.s), e: Math.max(toMin(p.e), toMin(p.s) + 15), c: p.c, dn: p.done }))].sort((x, y) => x.s - y.s);
   const pins = tasksOn(k).filter(t => t.s).map(t => ({ id: t.id, t: t.text, s: toMin(t.s), dn: t.done }));
   const all = [...blocks.map(b => [b.s, b.e]), ...pins.map(p => [p.s, p.s + 30])];
   const lo = Math.max(0, Math.min(420, ...all.map(x => Math.floor(x[0] / 60) * 60))), hi = Math.min(1440, Math.max(1380, ...all.map(x => Math.ceil(x[1] / 60) * 60))), W = hi - lo;
@@ -296,7 +297,7 @@ function stripHTML(k) {
   const nl = Math.max(1, lanes.length), lh = 100 / nl;
   const ticks = []; for (let m = Math.ceil(lo / 120) * 120; m <= hi - 60; m += 120) if (Math.abs(m - nm0) > 50) ticks.push(m);
   return `<div class="dstrip" data-a="dayOpen" data-k="${k}" title="${L('See it hour by hour', 'Verlo por horas')}">
-    <div class="ds-t">${blocks.map(b => `<button class="dsb${b.dn ? ' dn' : ''}" style="left:${X(b.s)};width:max(6px,calc(${X(b.e)} - ${X(b.s)}));top:calc(${b.l * lh}% + 7px);height:calc(${lh}% - ${nl > 1 ? 9 : 14}px);--c:${b.c}" data-a="${b.a}" ${b.id ? `data-id="${b.id}"` : ''} data-k="${k}" aria-label="${esc(b.full || b.t)}, ${toHM(b.s)}–${toHM(b.e)}" title="${esc(b.full || b.t)} · ${toHM(b.s)}–${toHM(b.e)}">${b.gym ? ic('gym', 12) : ''}<span>${esc(b.t)}</span></button>`).join('')}
+    <div class="ds-t">${blocks.map(b => `<button class="dsb${b.dn ? ' dn' : ''}" style="left:${X(b.s)};width:max(6px,calc(${X(b.e)} - ${X(b.s)}));top:calc(${b.l * lh}% + 7px);height:calc(${lh}% - ${nl > 1 ? 9 : 14}px);--c:${b.c}" data-a="${b.a}" ${b.id ? `data-id="${b.id}"` : ''} data-k="${k}" aria-label="${esc(b.full || b.t)}, ${toHM(b.s)}–${toHM(b.e)}" title="${esc(b.full || b.t)} · ${toHM(b.s)}–${toHM(b.e)}">${b.gym ? ic('gym', 12) : b.tk ? ic('ticket', 12) : ''}<span>${esc(b.t)}</span></button>`).join('')}
       ${pins.map(p => `<button class="dsp${p.dn ? ' dn' : ''}" style="left:${X(p.s)}" data-a="openTaskEl" data-id="${p.id}" data-k="${k}" aria-label="${esc(p.t)}, ${toHM(p.s)}" title="${toHM(p.s)} · ${esc(p.t)}"></button>`).join('')}
       ${k === tkey() && nm0 > lo ? `<i class="ds-past" style="width:${X(nm0)}"></i>${nm0 < hi ? `<i class="ds-now" style="left:${X(nm0)}"></i>` : ''}` : ''}</div>
     <div class="ds-h">${ticks.map(m => `<span style="left:${X(m)}">${toHM(m)}</span>`).join('')}${k === tkey() && nm0 > lo && nm0 < hi ? `<span class="now" style="left:${X(nm0)}">${toHM(nm0)}</span>` : ''}</div>
@@ -316,8 +317,8 @@ P.now = () => {
   const it = cu || nx, col = it ? (it.ev ? it.it.c || EVCOLS[0] : 'var(--acc)') : 'var(--acc)';
   const eye = cu ? L(`Now · until ${cu.it.e}`, `Ahora · hasta las ${cu.it.e}`) : nx ? `${L('Next up', 'Lo siguiente')} · ${untilTxt(nx.a - Date.now())}` : L('The rest of today', 'El resto de hoy');
   const title = it ? (it.ev ? it.it.t : it.it.text) : L('Nothing else with a time today', 'Nada más con hora hoy');
-  const sub = cu ? `${cu.it.s} – ${cu.it.e}` : nx ? `${nx.k !== k ? cap(relDay(nx.k)) + ', ' : ''}${nx.it.s}${nx.ev ? ' – ' + nx.it.e : ''}` : tLeft ? L(`${tLeft} task${tLeft === 1 ? '' : 's'} to do whenever you can`, `${tLeft} tarea${tLeft === 1 ? '' : 's'} para cuando puedas`) : L('Enjoy the free time', 'Disfruta del tiempo libre');
-  const open = it ? (it.ev ? (it.it.id ? `data-a="openEvEl" data-id="${it.it.id}" data-k="${it.k}"` : `data-a="gymMenu" data-k="${it.k}"`) : `data-a="openTaskEl" data-id="${it.it.id}" data-k="${it.k}"`) : '';
+  const sub = (it?.tk ? it.it.code + ' · ' : '') + (cu ? `${cu.it.s} – ${cu.it.e}` : nx ? `${nx.k !== k ? cap(relDay(nx.k)) + ', ' : ''}${nx.it.s}${nx.ev ? ' – ' + nx.it.e : ''}` : tLeft ? L(`${tLeft} task${tLeft === 1 ? '' : 's'} to do whenever you can`, `${tLeft} tarea${tLeft === 1 ? '' : 's'} para cuando puedas`) : L('Enjoy the free time', 'Disfruta del tiempo libre'));
+  const open = it ? it.tk ? `data-a="openTk2" data-id="${it.it.id}"` : (it.ev ? (it.it.id ? `data-a="openEvEl" data-id="${it.it.id}" data-k="${it.k}"` : `data-a="gymMenu" data-k="${it.k}"`) : `data-a="openTaskEl" data-id="${it.it.id}" data-k="${it.k}"`) : '';
   return `<div class="card nowc${cu ? ' nlive' : ''}" data-part="now" style="--c:${col}">
     <div class="nw-top"><div class="nw-l"><div class="nw-h"${open ? ` ${open} role="button" tabindex="0"` : ''}><span class="nw-e">${eye}</span><b class="nw-t">${esc(title)}</b><span class="nw-s">${esc(sub)}</span></div>
       <form class="pq hq" data-f="hqQuick"><input name="q" data-inp="hqQ" placeholder="${L('Add to the plan: “call the bank at 5”, “watch two episodes”…', 'Añadir al plan: «llamar al banco a las 5», «ver dos caps de GOT»…')}" autocomplete="off" aria-label="${L('Add to today’s plan', 'Añadir al plan de hoy')}"><button class="btn sm ic pri" aria-label="${L('Add', 'Añadir')}">${ic('plus', 15, '', 2.4)}</button><div class="pqp" id="hqQP"></div></form></div>

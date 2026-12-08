@@ -590,6 +590,8 @@ button.lnk{background:none;border:0;padding:0;cursor:pointer;font:inherit;font-s
 .gi.ev::before{background:var(--c);box-shadow:0 0 6px var(--c)}
 .gi.due{--t:#0A84FF;color:#9fd0ff}
 .gi.due::before{border-radius:3px;background:#0A84FF}
+.gi.ptk{--t:var(--c);background:rgba(18,19,26,.6);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent),inset 3px 0 0 var(--c)}
+.gi.ptk svg{color:var(--c)}
 .gi.dn2{--t:#8E8E93;color:var(--ink3);background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);text-decoration:line-through}
 .gi.dn2::before{background:var(--ink3);box-shadow:none}
 .gi.gym.dn2{opacity:.6}
@@ -956,16 +958,37 @@ html{transition:--ptone .6s var(--ease)}
 #notes .nh{display:flex;align-items:center;gap:10px;padding:14px 12px 12px 18px;border-bottom:1px solid rgba(255,255,255,.07);flex:none}
 #notes .code{font:600 13px var(--mono);color:var(--ink2)}
 #notes .lbp{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:7px;font-size:12px;font-weight:650;white-space:nowrap;color:color-mix(in srgb,var(--lc) 58%,white);background:color-mix(in srgb,var(--lc) 22%,transparent)}
-#notes .nt{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#notes .ntl{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#notes input.ntl{height:34px;padding:0 10px;margin-left:-10px;border:0;border-radius:9px;background:none;color:var(--ink);outline:none;font-family:inherit}
+#notes input.ntl:hover{background:rgba(255,255,255,.04)}#notes input.ntl:focus{background:rgba(255,255,255,.06)}
+#notes input.ntl::placeholder{color:var(--ink3);font-weight:500}
+#notes .code{display:inline-flex;align-items:center;gap:6px}
 #notes .nsv{font-size:12.5px;color:var(--acc)}
 #notes [aria-pressed=true]{color:var(--ink);background:var(--fill2)}
-#notes .nb{flex:1;min-height:0;display:flex;background:rgba(0,0,0,.32)}
-#notes .ngut{flex:none;width:52px;overflow:hidden;padding:16px 10px 16px 0;text-align:right;font:13.5px/1.6 var(--mono);color:var(--ink4);user-select:none;border-right:1px solid rgba(255,255,255,.05)}
-#notes .ngut div{white-space:pre;will-change:transform}
-#notes textarea{flex:1;min-width:0;height:100%;resize:none;border:0;outline:none;background:none;padding:16px 18px;font:13.5px/1.6 var(--mono);color:var(--ink);tab-size:2;white-space:pre;overflow:auto;caret-color:var(--acc)}
-#notes textarea::placeholder{color:var(--ink3);font-family:var(--font)}
-#notes.wrap textarea{white-space:pre-wrap;overflow-wrap:anywhere}
-#notes.wrap .ngut{display:none}
+/* the code editor (07-code.js): one scrolling box holding the line numbers and the text; the textarea lies over a
+   coloured copy of its own text, so both must share font, padding, tabs and wrapping exactly */
+#notes .nb{flex:1;min-height:0;overflow:auto;position:relative;background:#0b0c10;overscroll-behavior:contain;--ce-g:52px;--ce-f:13.5px/1.6 var(--mono)}
+.ce-in{display:flex;min-height:100%;min-width:100%;width:max-content}
+#notes.wrap .ce-in{width:100%}
+.ce-gut{position:sticky;left:0;z-index:2;flex:none;width:var(--ce-g);padding:16px 10px 16px 0;text-align:right;font:var(--ce-f);color:var(--ink4);user-select:none;background:#0b0c10;border-right:1px solid rgba(255,255,255,.06)}
+.ce-gut div{white-space:pre}
+#notes.wrap .ce-gut div{visibility:hidden}               /* wrapped: each line carries its own number (below) */
+.ce-ed{position:relative;z-index:1;flex:1;min-width:0}
+#notes.wrap .ce-ed{z-index:3}
+.ce-hl,.ce-ta{margin:0;padding:16px 18px;font:var(--ce-f);tab-size:2;white-space:pre;overflow-wrap:normal;word-break:normal;letter-spacing:normal;font-variant-ligatures:none}
+#notes.wrap .ce-hl,#notes.wrap .ce-ta{white-space:pre-wrap;overflow-wrap:anywhere}
+.ce-hl{color:var(--ink);pointer-events:none;min-height:100%;counter-reset:ln}
+.ce-hl .cl{min-height:1.6em}
+#notes.wrap .ce-hl .cl{position:relative;counter-increment:ln}
+#notes.wrap .ce-hl .cl::before{content:counter(ln);position:absolute;right:calc(100% + 18px + 10px);width:40px;text-align:right;color:var(--ink4);font-style:normal}
+.ce-ta{position:absolute;inset:0;width:100%;height:100%;resize:none;border:0;outline:none;background:none;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--acc);overflow:hidden}
+.ce-ta::placeholder{color:var(--ink3);-webkit-text-fill-color:var(--ink3);font-family:var(--font)}
+.ce-ta::selection{background:rgba(var(--acc-rgb),.32)}
+/* ABAP colours, as in the SAP GUI ABAP Editor (keywords blue, literals green, comments grey), tuned for a dark page */
+.hk{color:#58a6ff}
+.hs{color:#62d48e}
+.hc{color:#8c93a1;font-style:italic}
+.hp{color:#8c93a1}
 #notes .nf{display:flex;align-items:center;gap:6px;padding:9px 18px;font-size:12.5px;color:var(--ink3);border-top:1px solid rgba(255,255,255,.07);flex:none;font-variant-numeric:tabular-nums}
 #notes .nf .sp{flex:1}
 @media (max-width:760px){
@@ -973,8 +996,13 @@ html{transition:--ptone .6s var(--ease)}
   #notes .nh{padding-top:max(14px,env(safe-area-inset-top))}
   #notes .nh .btn span,#notes .nhint,#notes .lbp{display:none}
   #notes .nh .btn{width:34px;padding:0}
-  #notes .ngut{width:40px;padding:14px 7px 14px 0;font-size:12.5px}
-  #notes textarea{font-size:12.5px;padding:14px 12px}
+  #notes .nh{flex-wrap:wrap;row-gap:4px}
+  #notes .ntl{order:9;flex:1 1 100%}            /* the title gets its own row under the buttons */
+  #notes input.ntl{margin-left:-10px;width:calc(100% + 10px)}
+  #notes .nb{--ce-g:40px;--ce-f:12.5px/1.6 var(--mono)}
+  .ce-gut{padding:14px 7px 14px 0}
+  .ce-hl,.ce-ta{padding:14px 12px}
+  #notes.wrap .ce-hl .cl::before{right:calc(100% + 12px + 7px);width:30px}
 }
 
 /* =====================================================================
@@ -1180,6 +1208,17 @@ body:has(#bg.cy) .ph h1,body:has(#bg.cy) .ph p,body:has(#bg.cy) .sec-h,body:has(
 .pnwr:hover{background:rgba(255,255,255,.05)}
 .pnwr .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ink4)}
 .pnwr .dot.c{background:var(--nc);box-shadow:0 0 8px color-mix(in srgb,var(--nc) 70%,transparent)}
+.pnwr .dot.cd{width:auto;height:auto;background:none;color:#58a6ff;display:inline-flex}
+/* code notes (v20): a dark code block with the first lines in ABAP colours */
+.nt.ncd{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015)),#0b0c10}
+.ncdh{display:flex;align-items:center;gap:7px;min-width:0;color:#58a6ff}
+.ncdh h4{flex:1;min-width:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ncdl{flex:none;font:600 10.5px var(--mono);letter-spacing:.04em;padding:2px 6px;border-radius:6px;color:#58a6ff;background:rgba(88,166,255,.12)}
+.ncdb{margin:2px -14px 0;padding:8px 14px;font:11.5px/1.55 var(--mono);color:var(--ink);white-space:pre;overflow:hidden;max-height:21.7em;tab-size:2;
+  -webkit-mask:linear-gradient(90deg,#000 85%,transparent),linear-gradient(180deg,#000 75%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,#000 85%,transparent),linear-gradient(180deg,#000 75%,transparent);mask-composite:intersect}
+.ncdb .cl{min-height:1.55em}
+.nt .ncopy{opacity:0;transition:opacity .2s}.nt:hover .ncopy{opacity:1}
+@media (max-width:760px){.nt .ncopy{opacity:1}.ncdb{margin:2px -12px 0;padding:8px 12px}}
 .pnwr .tt{flex:1;min-width:0;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lrow.gone{display:none}
 @media (max-width:1280px){.ngrid{columns:3 200px}}
@@ -1378,6 +1417,23 @@ form:has(.pqp.on){margin-bottom:22px}
 .pr.pev:focus-visible{outline:none}.pr.pev:focus-visible .pev-b{box-shadow:inset 0 0 0 2px var(--c)}
 .pr.pev-now .pev-b{background:color-mix(in srgb,var(--c) 26%,transparent);box-shadow:inset 0 0 0 1.5px var(--c),0 10px 26px -14px var(--c)}
 .pr.pev-now .tm{color:#ff7a72}
+/* Your agenda (v20): a planned ticket is a ticket stub — dark, a stripe and the code in the ticket's colour — so it reads
+   apart from appointments (filled blocks) and tasks (tick boxes); same height as an appointment block */
+.pr.ptk{align-items:flex-start;padding-left:36px}
+.pr.ptk:hover{background:none}
+.pr.ptk .tm{padding-top:9px}
+.ptk-b{flex:1;min-width:0;position:relative;display:grid;gap:2px;padding:8px 12px 8px 15px;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);transition:background .2s}
+.ptk-b::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c);box-shadow:0 0 10px var(--c)}
+.ptk-b b{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:14.5px;font-weight:600}
+.ptk-c{flex:none;font:650 12px var(--mono);letter-spacing:.02em;color:color-mix(in srgb,var(--c) 70%,#fff)}
+.ptk-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptk-b small{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.ptk-b small svg{color:color-mix(in srgb,var(--c) 70%,#fff)}
+.pr.ptk:hover .ptk-b{background:rgba(255,255,255,.06)}
+.pr.ptk:focus-visible{outline:none}.pr.ptk:focus-visible .ptk-b{box-shadow:inset 0 0 0 2px var(--c)}
+.pr.ptk.pev-now .ptk-b{box-shadow:inset 0 0 0 1.5px var(--c),0 10px 26px -14px var(--c)}
+.pr.ptk.pev-now .tm{color:#ff7a72}
+.pr.ptk.dn .ptk-t{text-decoration:line-through;color:var(--ink3)}
 .pr.dn .tt{color:var(--ink3);text-decoration:line-through}
 .pnow{display:flex;align-items:center;gap:8px;margin:2px 0;pointer-events:none}
 .pnow b{font-size:11px;font-weight:700;color:#fff;background:#ff453a;padding:1px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
@@ -1477,6 +1533,16 @@ button.pk-tt:hover{background:var(--fill)}
 .pr.gym .ck.on,.dvg.gym .ck.on{background:var(--c);box-shadow:none;color:#0b0b0f}
 .pr.gym.dn .tt,.dvg.gym.done .tx{opacity:.55}
 .pdi.gym.dn{opacity:.6}
+.pdi.ptk{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}.pdi.ptk svg{color:var(--c);flex:none}.pdi.ptk.dn{opacity:.6}
+.pdi .pdc{font:650 12px var(--mono);color:color-mix(in srgb,var(--c) 70%,#fff);flex:none}
+.tle.tkp{background:rgba(18,19,26,.94);box-shadow:inset 4px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
+.tle.tkp.dn{opacity:.55}
+/* the ticket sheet: "In your agenda" */
+.tkpl{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tkplh{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.tkpadd{justify-self:start}
+.chip.tkpc{color:color-mix(in srgb,var(--c) 70%,#fff);background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 35%,transparent)}
+@media (max-width:760px){.tkpl{grid-template-columns:1fr 1fr}.tkpl label:first-child{grid-column:1/-1}}
 .tle.gym b{display:flex;align-items:center;gap:5px;color:color-mix(in srgb,var(--c) 45%,#fff)}
 .tle.gym.dn{opacity:.6}
 .plan .pd{grid-template-columns:44px minmax(0,1fr) 96px}

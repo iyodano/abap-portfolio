@@ -20,7 +20,7 @@ P.nhead = () => {
   const n = S.pnotes.length, p = S.pnotes.filter(x => x.pin).length;
   return `<div class="ph" data-part="nhead"><div><h1 data-reveal>${L('Notes', 'Notas')}</h1>
     <p>${L(`${n} note${n === 1 ? '' : 's'}${p ? ` · ${p} pinned` : ''} · tap the bell on one to be reminded of it`, `${n} nota${n === 1 ? '' : 's'}${p ? ` · ${p} fijada${p === 1 ? '' : 's'}` : ''} · pulsa la campana de una para que te la recuerde`)}</p></div>
-    <div class="acts"><button class="btn pri" data-a="pnNewBtn">${ic('plus', 17, '', 2.2)}${L('Note', 'Nota')}</button></div></div>`;
+    <div class="acts"><button class="btn" data-a="pnCodeNew" title="${L('A note for code, with ABAP colours', 'Una nota para código, con colores ABAP')}">${ic('code', 17)}${L('Code', 'Código')}</button><button class="btn pri" data-a="pnNewBtn">${ic('plus', 17, '', 2.2)}${L('Note', 'Nota')}</button></div></div>`;
 };
 
 /* ---------- note cards ---------- */
@@ -32,7 +32,16 @@ function noteBody(b, id) {
   }).join('');
 }
 const remChip = n => { const t = noteTask(n); if (!t) return ''; const over = !isRep(t) && (t.d < tkey() || (t.d === tkey() && t.s && toMin(t.s) <= nowMin())); return `<button class="nrem${over ? ' over' : ''}" data-a="openTaskEl" data-id="${t.id}" data-k="${t.d}" title="${L('Edit the reminder', 'Cambiar el aviso')}">${ic(t.s ? 'bell' : 'check', 12)}<span>${remWhen(n)}</span>${isRep(t) ? ic('repeat', 12) : ''}</button>`; };
-const noteCard = n => `<article class="nt${n.c ? ' col' : ''}" style="${n.c ? `--nc:${n.c}` : ''}" data-a="pnOpen" data-id="${n.id}" data-flip="n-${n.id}" tabindex="0" role="button" aria-label="${esc(ntitle(n))}">
+/* a code note (v20, n.k === 'code'): the first lines in ABAP colours, a copy button; it opens in the code editor */
+const isCode = n => n.k === 'code';
+const codeCard = n => { const ls = (n.b || '').split('\n'), shown = ls.slice(0, 14);
+  return `<article class="nt ncd" data-a="pnOpen" data-id="${n.id}" data-flip="n-${n.id}" tabindex="0" role="button" aria-label="${esc(ntitle(n))}">
+  <div class="ncdh">${ic('code', 14)}<h4>${esc(n.t || L('Code', 'Código'))}</h4><span class="ncdl">ABAP</span></div>
+  ${n.b ? `<pre class="ncdb">${shown.map(l => `<div class="cl">${codeLine(l, true)}</div>`).join('')}</pre>` : `<div class="faint" style="font-size:13px">${L('Empty', 'Vacía')}</div>`}
+  <div class="nfo"><span>${L(`${ls.length} line${ls.length === 1 ? '' : 's'}`, `${ls.length} línea${ls.length === 1 ? '' : 's'}`)} · ${ago(n.at)}</span><span class="sp"></span>
+    <button class="btn sm ic ghost ncopy" data-a="pnCopy" data-id="${n.id}" title="${L('Copy the code', 'Copiar el código')}" aria-label="${L('Copy the code', 'Copiar el código')}">${ic('file', 15)}</button>
+    <button class="btn sm ic ghost npin${n.pin ? ' on' : ''}" data-a="pnPin" data-id="${n.id}" aria-label="${n.pin ? L('Unpin', 'Desfijar') : L('Pin', 'Fijar')}" title="${n.pin ? L('Unpin', 'Desfijar') : L('Pin to the top', 'Fijar arriba')}">${ic('pin', 15)}</button></div></article>`; };
+const noteCard = n => isCode(n) ? codeCard(n) : `<article class="nt${n.c ? ' col' : ''}" style="${n.c ? `--nc:${n.c}` : ''}" data-a="pnOpen" data-id="${n.id}" data-flip="n-${n.id}" tabindex="0" role="button" aria-label="${esc(ntitle(n))}">
   ${n.t ? `<h4>${esc(n.t)}</h4>` : ''}${n.b ? `<div class="nbd">${noteBody(n.b, n.id)}</div>` : ''}
   ${hasRem(n) ? `<div class="nwr">${remChip(n)}<button class="btn sm ic ghost nok" data-a="tkTog" data-id="${noteTask(n).id}" data-k="${noteTask(n).d}" title="${L('Done', 'Hecho')}" aria-label="${L('Done', 'Hecho')}">${ic('check', 14, '', 2.4)}</button></div>` : ''}
   <div class="nfo"><span>${ago(n.at)}</span><span class="sp"></span>
@@ -46,7 +55,7 @@ P.pnotes = () => {
   return `<div class="ncol" data-part="pnotes">
     <form class="card nquick" data-f="pnQuick"><input name="t" placeholder="${L('Title', 'Título')}" maxlength="120" autocomplete="off" aria-label="${L('Title', 'Título')}">
       <textarea name="b" id="pnQB" rows="2" placeholder="${L('Take a note…  (start a line with “- [ ]” for a checklist)', 'Escribe una nota…  (empieza una línea con «- [ ]» para hacer una lista)')}" data-inp="pnQB" aria-label="${L('Note', 'Nota')}"></textarea>
-      <div class="row"><span class="faint hide-m" style="font-size:12.5px;margin-left:auto">${L('Ctrl+Enter to add', 'Ctrl+Enter para añadir')}</span><button class="btn sm pri">${ic('plus', 15, '', 2.2)}${L('Add', 'Añadir')}</button></div></form>
+      <div class="row"><button type="button" class="btn sm ghost" data-a="pnCodeNew">${ic('code', 15)}${L('Code note', 'Nota de código')}</button><span class="faint hide-m" style="font-size:12.5px;margin-left:auto">${L('Ctrl+Enter to add', 'Ctrl+Enter para añadir')}</span><button class="btn sm pri">${ic('plus', 15, '', 2.2)}${L('Add', 'Añadir')}</button></div></form>
     ${S.pnotes.length > 3 ? `<div class="nsearch">${ic('search', 16)}<input id="nSearch" data-inp="nSearch" value="${esc(U.nq || '')}" placeholder="${L('Search your notes…', 'Buscar en tus notas…')}" aria-label="${L('Search notes', 'Buscar notas')}"></div>` : ''}
     ${grid(L('Pinned', 'Fijadas'), 'pin', pins)}${grid(pins.length ? L('Others', 'Otras') : L('Notes', 'Notas'), '', others)}
     ${!list.length ? `<div class="card"><div class="empty">${ic('note', 30)}${q ? L('No notes match your search.', 'Ninguna nota coincide con la búsqueda.') : L('Your notes live here — ideas, lists, anything. Tap the bell on any note to be reminded of it.', 'Aquí viven tus notas: ideas, listas, lo que sea. Pulsa la campana de cualquier nota para que te la recuerde.')}</div></div>` : ''}
@@ -63,6 +72,8 @@ F.pnQuick = (f, d) => {
 A.pnNewBtn = () => A.pnNew();
 A.pnNew = () => { const n = newNote(); S.pnotes.push(n); openPNote(n.id, true); };
 A.pnOpen = el => openPNote(el.dataset.id);
+A.pnCodeNew = () => { const n = newNote({ k: 'code' }); S.pnotes.push(n); openCodeNote(n.id); };
+A.pnCopy = el => { const n = S.pnotes.find(x => x.id === el.dataset.id); if (!n) return; navigator.clipboard?.writeText(n.b || '').then(() => { toast(L('Code copied', 'Código copiado'), 'file'); pop(el); }, () => toast(L('Clipboard not available', 'Portapapeles no disponible'), 'info')); };
 A.pnPin = el => { const n = S.pnotes.find(x => x.id === el.dataset.id); if (!n) return; n.pin = !n.pin; save(); flip(document.body, () => refresh('pnotes', 'pnw')); };
 A.pnCk = el => {
   const n = S.pnotes.find(x => x.id === el.dataset.id); if (!n) return;
@@ -74,6 +85,7 @@ function notesRefresh(anim) { const f = () => refresh('pnotes', 'nhead', 'pnw');
 /* ---------- the note editor (with its reminder row) ---------- */
 function openPNote(id, fresh) {
   const n = S.pnotes.find(x => x.id === id); if (!n) return;
+  if (isCode(n)) return openCodeNote(id);
   closeOverlays(); U.pnEd = id;
   const m = document.createElement('div'); m.id = 'modal'; m.className = 'glass wide pned' + (n.c ? ' col' : ''); m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', L('Note', 'Nota'));
   if (n.c) m.style.setProperty('--nc', n.c);
@@ -105,6 +117,26 @@ A.edRemTog = () => { const n = pnCur(); if (!n) return; closeModal(); setTimeout
 A.pnCol = el => { const n = pnCur(); if (!n) return; n.c = el.dataset.c; save(); const m = $('#modal'); m.classList.toggle('col', !!n.c); n.c ? m.style.setProperty('--nc', n.c) : m.style.removeProperty('--nc'); $$('.ncols button', m).forEach(b => { b.classList.toggle('on', b === el); b.setAttribute('aria-checked', b === el); }); pop(el); };
 A.pnPinEd = el => { const n = pnCur(); if (!n) return; n.pin = !n.pin; save(); el.classList.toggle('on', n.pin); el.setAttribute('aria-pressed', n.pin); pop(el); };
 A.pnDel = () => { const n = pnCur(); if (!n) return; snapshot(); S.pnotes = S.pnotes.filter(x => x !== n); S.tasks.forEach(t => { if (t.note === n.id) delete t.note; }); U.pnEd = null; save(); closeModal(); toast(L('Note deleted', 'Nota borrada'), 'trash', { undo: true }); };
+
+/* ---------- a code note opens in the code editor (07-code.js), always with ABAP colours ---------- */
+function openCodeNote(id) {
+  const n = S.pnotes.find(x => x.id === id); if (!n) return;
+  const wrap = nWrapOn();
+  codeEditor({ kind: 'note', id, text: n.b, abap: true, label: L('Code', 'Código'),
+    placeholder: L('Paste or write ABAP code… It saves as you type.', 'Pega o escribe código ABAP… Se guarda mientras escribes.'),
+    head: `<span class="code">${ic('code', 15)}ABAP</span><input class="ntl" id="nTitle" data-inp="nTitle" value="${esc(n.t)}" placeholder="${L('Title (optional)', 'Título (opcional)')}" maxlength="120" autocomplete="off" aria-label="${L('Title', 'Título')}">
+      <span class="nsv faint" id="nSaved"></span>
+      <button class="btn sm ghost" data-a="nWrap" aria-pressed="${wrap}" title="${L('Wrap long lines', 'Ajustar líneas largas')}">${ic('queue', 15)}<span>${L('Wrap', 'Ajustar')}</span></button>
+      <button class="btn sm ghost" data-a="nCopy" title="${L('Copy the code', 'Copiar el código')}">${ic('file', 15)}<span>${L('Copy', 'Copiar')}</span></button>
+      <button class="btn sm ic ghost${n.pin ? ' on' : ''}" data-a="nPin" aria-pressed="${n.pin}" aria-label="${L('Pin', 'Fijar')}" title="${L('Pin to the top', 'Fijar arriba')}">${ic('pin', 16)}</button>
+      <button class="btn sm ic ghost danger" data-a="nDel" aria-label="${L('Delete note', 'Borrar nota')}" title="${L('Delete note', 'Borrar nota')}">${ic('trash', 16)}</button>
+      <button class="btn sm ic ghost" data-a="nClose" aria-label="${L('Close', 'Cerrar')}">${ic('x', 18)}</button>` });
+}
+const codeNote = () => NT?.kind === 'note' && S.pnotes.find(x => x.id === NT.id);
+IN.nTitle = el => { const n = codeNote(); if (!n) return; n.t = el.value; n.at = Date.now(); clearTimeout(NT.tt); NT.tt = setTimeout(() => { save(); const sv = $('#nSaved'); if (sv) { sv.textContent = L('Saved', 'Guardado'); clearTimeout(sv._t); sv._t = setTimeout(() => { sv.textContent = ''; }, 1400); } }, 350); };
+addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'nTitle') { e.preventDefault(); $('#nTa')?.focus(); } });
+A.nPin = el => { const n = codeNote(); if (!n) return; n.pin = !n.pin; save(); el.classList.toggle('on', n.pin); el.setAttribute('aria-pressed', n.pin); pop(el); };
+A.nDel = () => { const n = codeNote(); if (!n) return; snapshot(); clearTimeout(NT.timer); clearTimeout(NT.tt); NT.drop = true; S.pnotes = S.pnotes.filter(x => x !== n); save(); closeNotes(); toast(L('Note deleted', 'Nota borrada'), 'trash', { undo: true }); };
 
 /* ---------- the bell: a task made from this note (title, day, time, alert) ---------- */
 function remSetFor(n) {
@@ -149,7 +181,7 @@ A.notifHelp = () => modal(L('Reminder alerts', 'Avisos de recordatorios'), `<div
 /* ---------- Today widget: pinned notes first, then the latest ---------- */
 P.pnw = () => {
   const list = [...S.pnotes].sort((a, b) => b.pin - a.pin || b.at - a.at).slice(0, 5);
-  const row = n => `<div class="pnwr" data-a="pnOpen" data-id="${n.id}" role="button" tabindex="0" style="${n.c ? `--nc:${n.c}` : ''}"><i class="dot${n.c ? ' c' : ''}"></i><span class="tt">${esc(ntitle(n))}</span>${hasRem(n) ? remChip(n) : n.pin ? `<span class="faint" style="font-size:12px">${ic('pin', 12)}</span>` : `<span class="faint" style="font-size:12px">${ago(n.at)}</span>`}</div>`;
+  const row = n => `<div class="pnwr" data-a="pnOpen" data-id="${n.id}" role="button" tabindex="0" style="${n.c ? `--nc:${n.c}` : ''}">${isCode(n) ? `<i class="dot cd">${ic('code', 12)}</i>` : `<i class="dot${n.c ? ' c' : ''}"></i>`}<span class="tt">${esc(ntitle(n))}</span>${hasRem(n) ? remChip(n) : n.pin ? `<span class="faint" style="font-size:12px">${ic('pin', 12)}</span>` : `<span class="faint" style="font-size:12px">${ago(n.at)}</span>`}</div>`;
   return `<div class="card col-flex" data-part="pnw"><div class="ch"><h3>${ic('note', 17)}${L('Notes', 'Notas')}</h3><span class="r"><a class="lnk" href="#notes" data-go="notes">${L('All', 'Todas')} ${ic('right', 14)}</a></span></div>
     ${list.length ? `<div class="pnwl">${list.map(row).join('')}</div>` : `<div class="empty" style="padding:12px 6px">${L('Ideas, lists, anything — jot it down here.', 'Ideas, listas, lo que sea: apúntalo aquí.')}</div>`}
     <form data-f="pnwQuick" class="rq mini push"><input class="in sm" name="t" placeholder="${L('New note…', 'Nueva nota…')}" maxlength="140" autocomplete="off" aria-label="${L('New note', 'Nueva nota')}"><button class="btn sm ic pri" aria-label="${L('Add note', 'Añadir nota')}">${ic('plus', 15, '', 2.4)}</button></form>
