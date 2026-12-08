@@ -287,17 +287,16 @@ P.rings = () => {
 function stripHTML(k) {
   const nm0 = nowMin(), g = gymOn(k);
   const blocks = [...evOn(k).map(e => ({ a: 'openEvEl', id: e.id, t: e.t, s: toMin(e.s), e: Math.max(toMin(e.e), toMin(e.s) + 15), c: e.c || EVCOLS[0] })),
-    ...(g?.s ? [{ a: 'gymMenu', t: g.text, s: toMin(g.s), e: toMin(g.s) + g.dur, c: g.c, dn: g.done }] : [])].sort((x, y) => x.s - y.s);
+    ...(g?.s ? [{ a: 'gymMenu', t: wt(g.type), full: g.text, gym: 1, s: toMin(g.s), e: toMin(g.s) + g.dur, c: g.c, dn: g.done }] : [])].sort((x, y) => x.s - y.s);
   const pins = tasksOn(k).filter(t => t.s).map(t => ({ id: t.id, t: t.text, s: toMin(t.s), dn: t.done }));
   const all = [...blocks.map(b => [b.s, b.e]), ...pins.map(p => [p.s, p.s + 30])];
   const lo = Math.max(0, Math.min(420, ...all.map(x => Math.floor(x[0] / 60) * 60))), hi = Math.min(1440, Math.max(1380, ...all.map(x => Math.ceil(x[1] / 60) * 60))), W = hi - lo;
   const X = m => `${((clamp(m, lo, hi) - lo) / W * 100).toFixed(2)}%`;
   const lanes = []; for (const b of blocks) { let l = lanes.findIndex(end => end <= b.s); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = b.e; b.l = l; }
   const nl = Math.max(1, lanes.length), lh = 100 / nl;
-  blocks.forEach((b, i) => { const nx = blocks.slice(i + 1).find(o => o.l === b.l); b.room = ((nx ? nx.s : hi) - b.s) / W * 100; });
   const ticks = []; for (let m = Math.ceil(lo / 120) * 120; m <= hi - 60; m += 120) if (Math.abs(m - nm0) > 50) ticks.push(m);
   return `<div class="dstrip" data-a="dayOpen" data-k="${k}" title="${L('See it hour by hour', 'Verlo por horas')}">
-    <div class="ds-t">${blocks.map(b => `<button class="dsb${b.dn ? ' dn' : ''}" style="left:${X(b.s)};width:max(6px,calc(${X(b.e)} - ${X(b.s)}));top:calc(${b.l * lh}% + 7px);height:calc(${lh}% - ${nl > 1 ? 9 : 14}px);--c:${b.c};--lw:${b.room.toFixed(2)}" data-a="${b.a}" ${b.id ? `data-id="${b.id}"` : ''} data-k="${k}" aria-label="${esc(b.t)}, ${toHM(b.s)}–${toHM(b.e)}"><span>${esc(b.t)}</span></button>`).join('')}
+    <div class="ds-t">${blocks.map(b => `<button class="dsb${b.dn ? ' dn' : ''}" style="left:${X(b.s)};width:max(6px,calc(${X(b.e)} - ${X(b.s)}));top:calc(${b.l * lh}% + 7px);height:calc(${lh}% - ${nl > 1 ? 9 : 14}px);--c:${b.c}" data-a="${b.a}" ${b.id ? `data-id="${b.id}"` : ''} data-k="${k}" aria-label="${esc(b.full || b.t)}, ${toHM(b.s)}–${toHM(b.e)}" title="${esc(b.full || b.t)} · ${toHM(b.s)}–${toHM(b.e)}">${b.gym ? ic('gym', 12) : ''}<span>${esc(b.t)}</span></button>`).join('')}
       ${pins.map(p => `<button class="dsp${p.dn ? ' dn' : ''}" style="left:${X(p.s)}" data-a="openTaskEl" data-id="${p.id}" data-k="${k}" aria-label="${esc(p.t)}, ${toHM(p.s)}" title="${toHM(p.s)} · ${esc(p.t)}"></button>`).join('')}
       ${k === tkey() && nm0 > lo ? `<i class="ds-past" style="width:${X(nm0)}"></i>${nm0 < hi ? `<i class="ds-now" style="left:${X(nm0)}"></i>` : ''}` : ''}</div>
     <div class="ds-h">${ticks.map(m => `<span style="left:${X(m)}">${toHM(m)}</span>`).join('')}${k === tkey() && nm0 > lo && nm0 < hi ? `<span class="now" style="left:${X(nm0)}">${toHM(nm0)}</span>` : ''}</div>
@@ -421,8 +420,7 @@ P.evs = () => {
   const T = tkey(), nm0 = nowMin(), tod = evOn(T), left = tod.filter(e => toMin(e.e) > nm0), past = tod.length - left.length;
   const flood = e => e.rep === 'daily' || e.rep === 'weekdays', ahead = [];
   for (let i = 1; i <= 7 && ahead.length < 4; i++) { const k = ymd(addDays(today(), i)), es = evOn(k).filter(e => i === 1 || !flood(e)); if (es.length) ahead.push({ k, es: es.slice(0, 4 - ahead.reduce((a, x) => a + x.es.length, 0)) }); }
-  const quiet = dayMode(T) === 'free' && !tod.length && !evOn(ymd(addDays(today(), 1))).length && !U.hEdit;
-  return `<div class="card col-flex evs2" data-part="evs"${quiet ? ' hidden' : ''}>
+  return `<div class="card col-flex evs2" data-part="evs">
     <div class="ch"><h3>${ic('cal', 17)}${L('Appointments', 'Citas')}</h3><span class="r"><button class="btn sm ic ghost" data-a="evAdd" aria-label="${L('New appointment', 'Nueva cita')}">${ic('plus', 15, '', 2.2)}</button><a class="lnk" href="#planner" data-go="planner">${L('Week', 'Semana')} ${ic('right', 14)}</a></span></div>
     <div class="ev-l">${left.length ? left.map(e => evBlock(T, e, nm0, true)).join('') : `<div class="ev-none">${tod.length ? L('No more appointments today', 'No quedan más citas hoy') : L('No appointments today', 'Sin citas hoy')}</div>`}
       ${past ? `<div class="ev-past">${L(`${past} already over today`, `${past} ya pasaron hoy`)}</div>` : ''}
@@ -444,4 +442,4 @@ Object.assign(WIDGETS, {
   tasks: { p: 'tasks', tone: '#30D158', ic: 'check', n: ['Tasks', 'Tareas'], d: ['Today’s tasks to tick off, the gym included, and a bar to add more', 'Las tareas de hoy para marcar, gym incluido, y una barra para añadir'], size: 'm', sizes: ['m', 'l', 'xl'] },
   events: { p: 'evs', tone: '#0A84FF', ic: 'cal', n: ['Appointments', 'Citas'], d: ['Today’s appointments as blocks of time, then the next days', 'Las citas de hoy como bloques de tiempo y después los próximos días'], size: 'm', sizes: ['m', 'l'] },
 });
-setInterval(() => { if (cur === 'home' && !HOLD.st && !document.hidden) { refresh('now', 'evs'); if (!$('[data-f="tkQuick"] [name=q]:focus')) refresh('tasks'); } }, 60000);
+setInterval(() => { if (cur === 'home' && !HOLD.st && !DR.st && !document.hidden) { refresh('now', 'evs'); if (!$('[data-f="tkQuick"] [name=q]:focus')) refresh('tasks'); } }, 60000);

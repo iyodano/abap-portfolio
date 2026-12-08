@@ -264,7 +264,7 @@ P.agenda = () => {
 };
 IN.planQ = el => { const p = $('#planQP'); if (!p) return; const v = el.value.trim(); p.textContent = v ? quickDesc(parseQuick(v)) : ''; p.classList.toggle('on', !!v); };
 F.planQuick = (f, v) => { const q = v.q?.trim(); if (!q) return; const p = parseQuick(q); if (!p.t) { f.q.focus(); return; } const r = saveItem(p); if (!r) return; f.q.value = ''; agendaRefresh(); savedToast(r); setTimeout(() => $('[data-f="planQuick"] [name=q]')?.focus(), 0); };
-setInterval(() => { if (cur === 'home' && $('[data-part="agenda"]') && !$('[data-part="agenda"] [name=q]:focus')) refresh('agenda'); }, 60000);
+setInterval(() => { if (cur === 'home' && !DR.st && $('[data-part="agenda"]') && !$('[data-part="agenda"] [name=q]:focus')) refresh('agenda'); }, 60000);
 
 /* ---------- the day view (side sheet) ---------- */
 const HPX = () => innerWidth < 760 ? 44 : 52;                     // pixels per hour

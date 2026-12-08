@@ -304,59 +304,72 @@ const MROW = 2;
 const HL = { raf: 0, sig: '' };
 const masonryRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!HL.raf) HL.raf = requestAnimationFrame(() => { HL.raf = 0; masonry(); }); }) : null;
 /* the width a widget asks for, in twelfths, as the screen allows (same steps as the CSS) */
-function wantSpan(el) {
-  const z = (el.className.match(/\bw-(s|m|l|xl|f)\b/) || [])[1] || 'm', vw = innerWidth;
+/* how many of the 12 columns a widget of each size takes at this screen width */
+function spanOf(z, vw = innerWidth) {
   if (vw <= 760) return 12;
-  if (vw <= 980) return { s: 6, m: 6, l: 12, xl: 12, f: 12 }[z];
-  if (vw <= 1280) return { s: 6, m: 6, l: 6, xl: 12, f: 12 }[z];
-  return { s: 3, m: 4, l: 6, xl: 8, f: 12 }[z];
+  if (vw <= 980) return { s: 6, m: 6, l: 12, xl: 12, f: 12 }[z] || 6;
+  if (vw <= 1100) return { s: 4, m: 4, l: 6, xl: 8, f: 12 }[z] || 4;
+  return { s: 3, m: 4, l: 6, xl: 8, f: 12 }[z] || 4;
 }
+const wantSpan = el => spanOf((el.className.match(/\bw-(s|m|l|xl|f)\b/) || [])[1] || 'm');
+/* a row of several widgets fills the width keeping their proportions (4 + 6 → 5 + 7) */
+function fillRow(sp, C) {
+  const t = sp.reduce((a, b) => a + b, 0), raw = sp.map(x => x * C / t), out = raw.map(Math.floor); let left = C - out.reduce((a, b) => a + b, 0);
+  raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
+  return out;
+}
+/* The home grid (v18). Predictable on purpose: widgets go in rows in the order you put them, never reordered.
+   1. A row takes the next widgets while they fit in 12 columns.
+   2. Several widgets in a row share it out in proportion to their sizes, so there's no gap; a widget alone in its row keeps
+      its own size (in edit mode the free space beside it is a slot you can drop a widget into or add one to).
+   3. If one widget in the row is much taller, the very next widgets that are as wide as a shorter column go under it, in order.
+   4. Every column ends on the row's bottom line: the extra height is shared by the widgets in it. */
 function bandLayout(g) {
-  const els = $$(':scope > *', g).filter(e => !e.hidden && !e.classList.contains('dragghost') && getComputedStyle(e).display !== 'none');
+  const els = $$(':scope > *', g).filter(e => !e.hidden && !e.classList.contains('dragghost') && !e.classList.contains('wfree') && getComputedStyle(e).display !== 'none');
   if (!els.length) return;
   const C = 12, gap = parseFloat(getComputedStyle(g).columnGap) || 16, gR = Math.round(gap / MROW);
+  g.style.minHeight = g.offsetHeight + 'px';               // hold the page's height while measuring, or the browser pulls the scroll up
   g.classList.add('mz');                                   // measuring: widgets as tall as their content
   const hc = new Map(), hAt = (it, s) => { const k = it.el; let m = hc.get(k); if (!m) hc.set(k, m = {}); if (m[s] == null) { it.el.style.gridColumn = `1 / span ${s}`; it.el.style.gridRow = 'auto'; m[s] = Math.ceil(it.el.offsetHeight / MROW); } return m[s]; };
-  const rest = els.map(el => ({ el, span: wantSpan(el) })), place = [];
-  let y = 0;
-  while (rest.length) {
-    /* 1. the band: in order, then whatever of the next few still fits the width */
-    const row = [rest.shift()]; let w = row[0].span;
-    while (w < C) { const k = rest.findIndex((it, i) => i < 4 && it.span <= C - w); if (k < 0) break; row.push(rest.splice(k, 1)[0]); w += row.at(-1).span; }
-    while (w < C) { row.reduce((a, it) => it.span < a.span ? it : a).span++; w++; }      // fill the width, narrowest first
-    let x = 0; const cols = row.map(it => { const c = { x, span: it.span, items: [it], h: hAt(it, it.span) }; x += it.span; return c; });
-    /* 2. even it out: stack the next widgets (as wide as the column or narrower, then widened) under any column,
-       one move at a time, while that leaves less empty space in the band */
-    // squared, so one card stretched a lot counts worse than two stretched a little
-    const empty = (hs, H) => cols.reduce((a, c, j) => a + (H - hs[j]) ** 2 * c.span, 0);
-    for (let guard = 0; guard < 16 && cols.length > 1; guard++) {
-      const hs = cols.map(c => c.h), H = Math.max(...hs), cur = empty(hs, H);
-      if ((H - Math.min(...hs)) * MROW < 24) break;
-      let best = null;
-      cols.forEach((c, j) => rest.forEach((it, i) => {
-        if (i >= 6 || it.span > c.span) return;
-        const nh = c.h + gR + hAt(it, c.span), hs2 = hs.map((h, q) => q === j ? nh : h), H2 = Math.max(H, nh), area = empty(hs2, H2);
-        const score = area * (1 + (it.span < c.span ? .15 : 0) + i * .04);           // keep widths and order when it's close
-        if (area < cur && (!best || score < best.score)) best = { c, i, nh, score };
-      }));
-      if (!best) break;
-      const it = rest.splice(best.i, 1)[0]; it.span = best.c.span; best.c.items.push(it); best.c.h = best.nh;
+  const items = els.map(el => ({ el, span: wantSpan(el) })), place = [], free = [];
+  const empty = cols => { const H = Math.max(...cols.map(c => c.h)); return cols.reduce((a, c) => a + (H - c.h) ** 2 * c.span, 0); };
+  let y = 0, i = 0;
+  while (i < items.length) {
+    const row = [items[i++]]; let w = row[0].span;
+    while (i < items.length && w + items[i].span <= C) { w += items[i].span; row.push(items[i++]); }
+    const spans = row.length > 1 && w < C ? fillRow(row.map(r => r.span), C) : row.map(r => r.span);
+    let x = 0; const cols = row.map((it, j) => { const c = { x, span: spans[j], base: it.span, items: [it], h: hAt(it, spans[j]) }; x += spans[j]; return c; });
+    while (i < items.length && cols.length > 1) {
+      const it = items[i], H = Math.max(...cols.map(c => c.h)), cur = empty(cols);
+      const fit = cols.filter(c => c.base === it.span).map(c => ({ c, nh: c.h + gR + hAt(it, c.span) })).filter(o => o.nh <= H + 8 / MROW || empty(cols.map(q => q === o.c ? { ...q, h: o.nh } : q)) < cur * .6)
+        .sort((a, b) => a.c.h - b.c.h || a.c.x - b.c.x)[0];
+      if (!fit) break;
+      fit.c.items.push(it); fit.c.h = fit.nh; i++;
     }
-    /* 3. every column ends on the band's bottom: the extra is shared by its widgets */
     const H = Math.max(...cols.map(c => c.h));
     for (const c of cols) {
       let extra = H - c.h, top = y; const n = c.items.length;
-      c.items.forEach((it, i) => { const add = Math.floor(extra / (n - i)); extra -= add; const h = hAt(it, c.span) + add; place.push([it.el, c.x, c.span, top, h]); top += h + gR; });
+      c.items.forEach((it, k) => { const add = Math.floor(extra / (n - k)); extra -= add; const h = hAt(it, c.span) + add; place.push([it.el, c.x, c.span, top, h]); top += h + gR; });
     }
+    if (x < C) free.push({ x, span: C - x, top: y, h: H, after: row[row.length - 1].el });
     y += H + gR;
   }
   g.classList.remove('mz');
   for (const [el, x, sp, top, h] of place) { el.style.gridColumn = `${x + 1} / span ${sp}`; el.style.gridRow = `${top + 1} / span ${h}`; }
+  g.style.minHeight = '';
+  // edit mode: the free space beside a widget that's alone in its row is a slot (reused, so the observer isn't woken)
+  const slots = $$(':scope > .wfree', g), want = g.classList.contains('editing') ? free : [];
+  want.forEach((f, k) => {
+    let el = slots[k];
+    if (!el) { el = document.createElement('button'); el.type = 'button'; el.className = 'wfree'; el.dataset.a = 'wAdd'; el.innerHTML = `${ic('plus', 18, '', 2.2)}<span>${L('Free space · add a widget', 'Espacio libre · añade un widget')}</span>`; g.appendChild(el); }
+    el.style.gridColumn = `${f.x + 1} / span ${f.span}`; el.style.gridRow = `${f.top + 1} / span ${Math.max(f.h, 40)}`; el.dataset.after = f.after.dataset.w || '';
+  });
+  slots.slice(want.length).forEach(el => el.remove());
 }
 function masonry() {
   $$('.hgrid').forEach(g => {
     if (masonryRO && !g._mro) { g._mro = 1; masonryRO.observe(g); }
-    $$(':scope > *', g).forEach(el => { if (masonryRO && !el._mro) { el._mro = 1; masonryRO.observe(el); } });
+    $$(':scope > *:not(.wfree)', g).forEach(el => { if (masonryRO && !el._mro) { el._mro = 1; masonryRO.observe(el); } });
     bandLayout(g);
   });
   // the Planner's day column follows you down the month, but only when all of it fits on screen
@@ -425,15 +438,62 @@ function dragMove(st, ev) {
   if (st.home.dataset.group === 'days') { st.over = over; return daySlot(st, over); }
   const items = $$(':scope > [data-drag]', over).filter(i => i !== st.card);
   let before = null; const lw = over.clientWidth;
-  if (over.classList.contains('hgrid')) {                  // masonry: reading order isn't top-to-bottom, so go by the widget under the pointer
-    const hit = items.find(it => { const r = layoutRect(it); return ev.clientX >= r.left && ev.clientX <= r.left + r.width && ev.clientY >= r.top && ev.clientY <= r.top + r.height; });
-    if (!hit) { if (!items.length || ev.clientY > Math.max(...items.map(i => { const r = layoutRect(i); return r.top + r.height; }))) before = null; else return; }
-    else { const r = layoutRect(hit), first = r.width > lw * .7 ? ev.clientY < r.top + r.height / 2 : ev.clientX < r.left + r.width / 2; before = first ? hit : hit.nextElementSibling === st.card ? st.card.nextElementSibling : hit.nextElementSibling; }
-    return moveTo(st, over, before);
-  }
+  if (over.classList.contains('hgrid')) return homeIns(st, over, ev);
   // side by side items: left half goes before; an item that fills the row (phones, wide widgets): top half goes before
   for (const it of items) { const r = layoutRect(it); if (ev.clientY < r.top) { before = it; break; } if (ev.clientY <= r.top + r.height && (r.width > lw * .7 ? ev.clientY < r.top + r.height / 2 : ev.clientX < r.left + r.width / 2)) { before = it; break; } }
   moveTo(st, over, before);
+}
+/* The home grid while dragging (v18): nothing reflows under the pointer — the widget's place stays dimmed and a glowing
+   line (or a lit free slot) shows where it will go; the rows rearrange once, on drop. Reflowing live made the targets
+   jump away from the pointer, so a widget often ended up somewhere else. */
+function homeIns(st, g, ev) {
+  const inR = r => ev.clientX >= r.left && ev.clientX <= r.left + r.width && ev.clientY >= r.top && ev.clientY <= r.top + r.height;
+  const all = $$(':scope > [data-drag]', g), items = all.filter(i => i !== st.card), nextOf = el => { let n = el.nextElementSibling; while (n && (n === st.card || !n.dataset.drag)) n = n.nextElementSibling; return n; };
+  const G = g.getBoundingClientRect(), gap = parseFloat(getComputedStyle(g).columnGap) || 16;
+  let ins = null;
+  const fr = $$(':scope > .wfree', g).find(f => inR(f.getBoundingClientRect()));
+  if (fr) { const a = $(`:scope > [data-w="${fr.dataset.after}"]`, g); if (a) ins = { before: nextOf(a), slot: fr }; }
+  else {
+    const hit = items.find(it => inR(layoutRect(it)));
+    if (hit) {
+      const r = layoutRect(hit), flat = r.width > g.clientWidth * .7, first = flat ? ev.clientY < r.top + r.height / 2 : ev.clientX < r.left + r.width / 2;
+      ins = { before: first ? hit : nextOf(hit), line: flat ? { x: r.left, y: (first ? r.top : r.top + r.height) - 2 + (first ? -gap / 2 : gap / 2), w: r.width, h: 4 } : { x: (first ? r.left - gap / 2 : r.left + r.width + gap / 2) - 2, y: r.top, w: 4, h: r.height } };
+    } else {
+      const bottom = Math.max(...all.map(i => { const r = layoutRect(i); return r.top + r.height; }));
+      if (ev.clientY > bottom) ins = { before: null, line: { x: G.left, y: bottom + gap / 2 - 2, w: G.width, h: 4 } };
+      else return;                                           // between widgets: keep what was shown
+    }
+  }
+  // dropping it next to itself changes nothing: no marker
+  const order = all.map(e => e.dataset.drag), now = order.join(), next = order.filter(x => x !== st.id); next.splice(ins.before ? next.indexOf(ins.before.dataset.drag) : next.length, 0, st.id);
+  if (next.join() === now) ins = null;
+  st.ins = ins; st.order = ins ? next : null;
+  $$(':scope > .wfree.hot', g).forEach(f => f !== ins?.slot && f.classList.remove('hot')); ins?.slot?.classList.add('hot');
+  let m = st.mark;
+  if (!ins?.line) { if (m) m.style.opacity = '0'; return; }
+  if (!m) { m = st.mark = document.createElement('div'); m.className = 'wins'; g.appendChild(m); }
+  Object.assign(m.style, { left: ins.line.x - G.left + 'px', top: ins.line.y - G.top + 'px', width: ins.line.w + 'px', height: ins.line.h + 'px', opacity: '1' });
+}
+/* dropped on the home grid: the rows rearrange (sliding), and the widget flies straight to its new place */
+function dropHome(st) {
+  const g = st.g, list = st.home;
+  st.mark?.remove(); $$('.wfree.hot', list).forEach(f => f.classList.remove('hot'));
+  document.body.classList.remove('dragging'); st.lists.forEach(l => l.classList.remove('over'));
+  DR.st = null; DR.just = true; setTimeout(() => DR.just = false, 50);
+  if (!st.order) {                                          // nowhere new: back to its place
+    const r = st.card.getBoundingClientRect(), back = () => { g.remove(); st.card.classList.remove('dph'); };
+    if (reduced()) return back();
+    return g.animate([{ transform: g.style.transform, scale: st.lift, rotate: g.style.rotate || '0deg' }, { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg' }], { duration: 300, easing: CB, fill: 'forwards' }).onfinish = back;
+  }
+  DROP.home(st.id, list.dataset.list, st.order);
+  const me = $(`.hgrid > [data-w="${st.id}"]`);
+  if (!me || reduced()) { g.remove(); return; }
+  const r = layoutRect(me); me.style.transition = 'none'; me.style.opacity = '0';
+  g.animate([{ transform: g.style.transform, scale: st.lift, rotate: g.style.rotate || '0deg', width: g.style.width, height: g.style.height },
+    { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg', width: r.width + 'px', height: r.height + 'px' }],
+    { duration: 440, easing: 'cubic-bezier(.2,1.15,.35,1)', fill: 'forwards' }).onfinish = () => {
+    me.style.opacity = ''; g.remove(); requestAnimationFrame(() => requestAnimationFrame(() => { me.style.transition = ''; }));
+  };
 }
 /* where a chip lands in a day of the month, the same order the month uses: gym without a time, tasks without a time,
    then everything with a time by the clock, then what's done, then deliveries */
@@ -461,14 +521,14 @@ function moveTo(st, over, before) {
   const conts = new Set([over, st.card.parentElement]);
   const first = new Map(); conts.forEach(cn => $$(':scope > [data-drag]', cn).forEach(i => first.set(i, i.getBoundingClientRect())));
   over.insertBefore(st.card, before);
-  if (over.classList.contains('hgrid')) bandLayout(over);
   if (reduced()) return;
   first.forEach((f, i) => { const l = i.getBoundingClientRect(); const dx = f.left - l.left, dy = f.top - l.top; if (Math.abs(dx) + Math.abs(dy) > 1) i.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 320, easing: CB }); });
 }
 function dragDrop(st) {
-  st.vy = 0; st.dropping = true; cancelAnimationFrame(st.raf);
+  st.vy = 0; st.dropping = true; cancelAnimationFrame(st.raf); clearTimeout(st.lt);
   const days = st.home.dataset.group === 'days', list = days ? (st.over || st.home) : st.card.parentElement, ids = $$(':scope > [data-drag]', list).map(e => e.dataset.drag);
   if (days && !reduced()) return dropDay(st, list, ids);
+  if (st.home.classList.contains('hgrid')) return dropHome(st);
   if (days) st.slot?.remove();
   const r = st.card.getBoundingClientRect();
   const fin = () => {

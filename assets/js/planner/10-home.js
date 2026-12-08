@@ -92,11 +92,20 @@ function decorateWidget(el, id) {
     el.insertAdjacentHTML('beforeend', `<div class="wshade"></div>
       <button class="wdel" data-a="wDel" data-w="${id}" aria-label="${L('Remove', 'Quitar')} ${esc(wn(id))}">${ic('minus', 14, '', 3)}</button>
       <div class="wbar"><span class="wgrip">${ic('grip', 16)}</span><span class="wname">${esc(wn(id))}</span>
-      <span class="wsz" role="group" aria-label="${L('Width', 'Ancho')}">${def.sizes.map(z => `<button type="button" data-a="wSize" data-w="${id}" data-s="${z}" class="${z === size ? 'on' : ''}" title="${L(...WSZ_NAME[z])}" aria-label="${L(...WSZ_NAME[z])}" aria-pressed="${z === size}">${wszIcon(z)}</button>`).join('')}</span></div>`);
+      ${sizeBtns(id, def, size)}</div>`);
   } else delete el.dataset.drag;
   return el;
 }
 const rehome = () => flip(document.body, () => render(false));
+/* the width buttons a widget offers: one per width that actually looks different on this screen, so every tap shows */
+function sizeBtns(id, def, size) {
+  const by = new Map(); def.sizes.forEach(z => { const sp = spanOf(z), cur = by.get(sp); if (!cur || z === size) by.set(sp, z); });
+  const zs = [...by.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]), on = by.get(spanOf(size));
+  if (zs.length < 2) return '';
+  return `<span class="wsz" role="group" aria-label="${L('Width', 'Ancho')}">${zs.map(z => `<button type="button" data-a="wSize" data-w="${id}" data-s="${z}" class="${z === on ? 'on' : ''}" title="${L(...WSZ_NAME[z])}" aria-label="${L(...WSZ_NAME[z])}" aria-pressed="${z === on}">${wszIcon(z)}</button>`).join('')}</span>`;
+}
+/* when the window crosses a width where the sizes change, redraw the edit controls */
+{ let bk = [spanOf('s'), spanOf('l'), spanOf('xl')].join(); addEventListener('resize', () => { const nb = [spanOf('s'), spanOf('l'), spanOf('xl')].join(); if (nb !== bk) { bk = nb; if (cur === 'home' && U.hEdit && !DR.st) render(false); } }); }
 /* 'Done' lands exactly where 'Customize' was, so a double click can't reset anything */
 A.hEdit = el => { const a = el?.closest?.('.acts'); U.hActs = a ? { w: Math.round(a.getBoundingClientRect().width), b: Math.round(el.getBoundingClientRect().width) } : null; U.hEdit = true; rehome(); };
 A.hDone = () => { U.hEdit = false; rehome(); toast(L('Home screen saved', 'Pantalla principal guardada'), 'check'); };
@@ -106,7 +115,8 @@ A.wReset = el => {
   if (!el?.classList.contains('sure')) { el?.classList.add('sure'); if (el) { el.lastChild.textContent = L('Tap again to reset', 'Pulsa otra vez para restablecer'); clearTimeout(U.wrT); U.wrT = setTimeout(() => { if (el.isConnected) { el.classList.remove('sure'); el.lastChild.textContent = L('Reset layout', 'Restablecer diseño'); } }, 3000); } return; }
   snapshot(); setHome(null); rehome(); toast(L('Default layout restored', 'Diseño por defecto restaurado'), 'reset', { undo: true });
 };
-A.wAdd = () => {
+A.wAdd = el => {
+  U.addAfter = el?.dataset?.after || null;
   const on = new Set(homeW().map(w => w.id)), off = Object.keys(WIDGETS).filter(id => !on.has(id));
   modal(L('Add a widget', 'Añadir un widget'), off.length
     ? `<div class="wgal">${off.map(id => `<div class="wg"><span class="wg-ic">${ic(WIDGETS[id].ic, 20)}</span><div class="wg-t"><b>${esc(wn(id))}</b><small>${esc(L(...WIDGETS[id].d))}</small></div><button type="button" class="btn sm ok" data-a="wAddOne" data-w="${id}">${ic('plus', 14, '', 2.4)}${L('Add', 'Añadir')}</button></div>`).join('')}</div>`
@@ -114,7 +124,8 @@ A.wAdd = () => {
     { submit: L('Done', 'Listo'), wide: true, onSubmit: () => { } });
 };
 A.wAddOne = el => {
-  const id = el.dataset.w; setHome([...homeW(), { id, size: WIDGETS[id].size }]); closeModal();
+  const id = el.dataset.w, l = homeW(), at = U.addAfter ? l.findIndex(w => w.id === U.addAfter) : -1; U.addAfter = null;
+  l.splice(at < 0 ? l.length : at + 1, 0, { id, size: WIDGETS[id].size }); setHome(l); closeModal();
   if (!U.hEdit && cur === 'home') U.hEdit = true;
   rehome(); if (id === 'weather' && !WX) loadWeather();
   setTimeout(() => { const c = $(`[data-w="${id}"]`); c?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); pop(c); }, 120);
