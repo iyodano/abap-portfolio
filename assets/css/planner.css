@@ -597,6 +597,8 @@ button.lnk{background:none;border:0;padding:0;cursor:pointer;font:inherit;font-s
 /* while dragging: a dashed slot where it will land, a cell that leans in, a ghost that glows in its own colour */
 .mc .gi.dph{background:transparent;box-shadow:none;outline:1.5px dashed color-mix(in srgb,var(--t) 75%,transparent);outline-offset:-1.5px;color:transparent;filter:none;transform:none}
 .mc .gi.dph>*,.mc .gi.dph::before{visibility:hidden}
+.mc .gi.gone{height:0;margin-top:-4px;padding-top:0;padding-bottom:0;opacity:0;box-shadow:none;transition:height .22s var(--ease),margin .22s var(--ease),opacity .15s}
+.gslot{flex:none;border-radius:8px;--t:var(--acc);background:color-mix(in srgb,var(--t) 9%,transparent);outline:1.5px dashed color-mix(in srgb,var(--t) 75%,transparent);outline-offset:-1.5px;pointer-events:none}
 .mc.over{transform:scale(1.015)}
 .dragghost.gi{opacity:1;filter:brightness(1.15);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 45%,transparent),0 14px 26px -10px rgba(0,0,0,.85),0 0 22px -6px color-mix(in srgb,var(--t) 75%,transparent)!important}
 @media (max-width:760px){
@@ -604,6 +606,7 @@ button.lnk{background:none;border:0;padding:0;cursor:pointer;font:inherit;font-s
   .mc .gi.dn2{background:var(--ink4);opacity:1}
   .mc .gi::before,.mc .gi>*{display:none}
   .mc .gi.dph{background:transparent}
+  .gslot{border-radius:3px;outline-width:1px}
 }
 
 /* ---------- responsive ---------- */
@@ -1661,6 +1664,22 @@ button.pk-tt:hover{background:var(--fill)}
 .hed-i{color:var(--c)}
 .hed-r .in{height:38px;min-width:0}
 .hed-mv{display:flex;gap:2px}
+.hed-r .hed-d{grid-row:2;grid-column:3/-1;margin-top:-2px}
+/* the days a habit is on (v17): seven small toggles in the week's order and what they add up to */
+.hdays{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hdays-t{font-size:12.5px;font-weight:550;color:var(--ink2)}
+.hdays-b{display:flex;gap:4px}
+.hdays-b button{width:28px;height:28px;border-radius:50%;font-size:11.5px;font-weight:650;color:var(--ink3);background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--stroke);transition:background .2s,color .2s,box-shadow .2s,transform .2s var(--ease)}
+.hdays-b button:hover{transform:scale(1.08)}
+.hdays-b button.on{color:#0b0b0f;background:var(--c,var(--acc));box-shadow:0 0 10px color-mix(in srgb,var(--c,var(--acc)) 45%,transparent)}
+.hdx .hdays{margin-bottom:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px var(--stroke)}
+.hd-d.off:not(.on){background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);color:var(--ink4)}
+.hb-off{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;font-size:12.5px;color:var(--ink3);line-height:1.5}
+.hb-off .i{flex:none;margin-top:2px}
+.hb-off button{color:var(--ink2);font-weight:550;text-decoration:underline;text-decoration-color:var(--stroke2);text-underline-offset:3px}
+.hb-off button:hover{color:var(--ink)}
+.hb-off small{font-size:12px;color:var(--ink3)}
+.hb-none{padding:18px 8px}
 
 /* tasks: boxes you tick */
 .tasks2 .tk-bar{height:6px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden;margin:-4px 0 8px}
@@ -1720,7 +1739,7 @@ button.pk-tt:hover{background:var(--fill)}
   .hb-st,.hb-s{font-size:12px}
   .nw-k b{font-size:22px}
   .hed-r{display:flex;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--stroke)}
-  .hed-n{flex:1 1 150px}.hed-t{width:64px}.hed-u{flex:1 1 90px}.hed-mv{margin-left:auto}
+  .hed-n{flex:1 1 150px}.hed-t{width:64px}.hed-u{flex:1 1 90px}.hed-mv{margin-left:auto}.hed-r .hed-d{flex:1 1 100%;order:9;margin:0}
 }
 @media (max-width:370px){.hab2 .hbs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 

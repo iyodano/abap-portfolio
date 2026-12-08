@@ -27,6 +27,7 @@ const EVW = /\b(reunion(es)?|cita|meeting|llamada|videollamada|conference call|d
 const NUMW = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, quince: 15, veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50, cien: 100, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
 /* things you count, so "2 caps" becomes a task done twice and not "2 o'clock" */
 const QUNITS = ['caps?', 'capitulos?', 'episodios?', 'eps?', 'temporadas?', 'paginas?', 'pags?', 'conceptos?', 'temas?', 'lecciones', 'leccion', 'clases?', 'ejercicios?', 'problemas?', 'pomodoros?', 'videos?', 'articulos?', 'libros?', 'vasos?', 'series', 'repeticiones', 'reps', 'kms?', 'kilometros?', 'llamadas?', 'correos?', 'emails?', 'mails?', 'preguntas?', 'tarjetas?', 'flashcards?', 'palabras?', 'tickets?', 'bloques?', 'partidas?', 'canciones?', 'apuntes', 'resumenes', 'chapters?', 'episodes?', 'pages?', 'concepts?', 'topics?', 'lessons?', 'exercises?', 'problems?', 'articles?', 'books?', 'glasses?', 'sets?', 'calls?', 'questions?', 'cards?', 'words?', 'blocks?', 'songs?', 'games?'].join('|');
+const QFILL_NO = ['about', 'for', 'with', 'from', 'to', 'at', 'on', 'in', 'of', 'and', 'or', 'by', 'sobre', 'para', 'con', 'de', 'del', 'en', 'y', 'o', 'a', 'al', 'por', 'sin', 'the', 'el', 'la', 'los', 'las'].join('|');
 function parseQuick(raw, { defDate } = {}) {
   const src = String(raw || ''); let n = '';
   for (let i = 0; i < src.length; i++) { const m = src[i].normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); n += m.length === 1 ? m : '·'; }
@@ -40,7 +41,9 @@ function parseQuick(raw, { defDate } = {}) {
   take(/\s?!+\s*$/g, () => { r.al = 0; });
   take(/(?:^|\s)[x×]\s?(\d{1,3})(?=\s|$)/g, m => { r.target = clamp(+m[1], 1, 999); });
   /* counts said in words: "ver dos caps de GOT", "aprender 3 conceptos", "leer 20 páginas" (the words stay in the title, the unit goes to the count) */
-  take(new RegExp(`\\b(\\d{1,3}|${Object.keys(NUMW).join('|')})\\s+(${QUNITS})\\b`, 'g'), m => {
+  /* up to two words may sit in between: "learn 2 SAP concepts", "read two more Mistborn chapters", "3 nuevos conceptos" (not "about", "de"…) */
+  const FILL = `(?:(?!(?:${QFILL_NO})\\s)[a-z0-9+#.\\-]+\\s+){0,2}`;
+  take(new RegExp(`\\b(\\d{1,3}|${Object.keys(NUMW).join('|')})\\s+${FILL}(${QUNITS})\\b`, 'g'), m => {
     const v = /^\d/.test(m[1]) ? +m[1] : NUMW[m[1]]; if (!v || v < 2 || r.target > 1) return false;
     const a = m.index + m[0].length - m[2].length; r.target = clamp(v, 2, 999); r.unit = src.slice(a, a + m[2].length).toLowerCase(); return false;
   });

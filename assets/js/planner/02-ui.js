@@ -409,7 +409,8 @@ function dragStart(st) {
     };
     st.raf = requestAnimationFrame(follow);
   }
-  c.classList.add('dph'); document.body.classList.add('dragging');
+  if (st.home.dataset.group === 'days') { st.h = r.height; c.classList.add('gone'); } else c.classList.add('dph');
+  document.body.classList.add('dragging');
   st.lists = $$('[data-list]').filter(l => l.dataset.group === st.home.dataset.group);
   st.lastMove = 0;
 }
@@ -421,6 +422,7 @@ function dragMove(st, ev) {
   const over = st.lists.find(l => { const r = l.getBoundingClientRect(); return ev.clientX >= r.left - 8 && ev.clientX <= r.right + 8 && ev.clientY >= r.top - 14 && ev.clientY <= r.bottom + 14; });
   st.lists.forEach(l => l.classList.toggle('over', l === over && over !== st.home));
   if (!over) return;
+  if (st.home.dataset.group === 'days') { st.over = over; return daySlot(st, over); }
   const items = $$(':scope > [data-drag]', over).filter(i => i !== st.card);
   let before = null; const lw = over.clientWidth;
   if (over.classList.contains('hgrid')) {                  // masonry: reading order isn't top-to-bottom, so go by the widget under the pointer
@@ -432,6 +434,25 @@ function dragMove(st, ev) {
   // side by side items: left half goes before; an item that fills the row (phones, wide widgets): top half goes before
   for (const it of items) { const r = layoutRect(it); if (ev.clientY < r.top) { before = it; break; } if (ev.clientY <= r.top + r.height && (r.width > lw * .7 ? ev.clientY < r.top + r.height / 2 : ev.clientX < r.left + r.width / 2)) { before = it; break; } }
   moveTo(st, over, before);
+}
+/* where a chip lands in a day of the month, the same order the month uses: gym without a time, tasks without a time,
+   then everything with a time by the clock, then what's done, then deliveries */
+const chipRank = g => { const t = (g.title || '').match(/^(\d\d:\d\d)/); return g.classList.contains('due') ? [4, ''] : g.classList.contains('dn2') ? [3, ''] : t ? [2, t[1]] : g.classList.contains('gym') ? [0, ''] : [1, '']; };
+const rankCmp = (a, b) => a[0] - b[0] || a[1].localeCompare(b[1]);
+function daySlot(st, over) {
+  const me = chipRank(st.card), gis = $$(':scope > .gi', over).filter(g => g !== st.card);
+  const nxt = gis.find(g => rankCmp(chipRank(g), me) > 0) || (gis.length ? gis[gis.length - 1].nextElementSibling : $('.dn', over)?.nextElementSibling) || null;
+  let slot = st.slot;
+  if (slot && slot.parentElement === over && slot.nextElementSibling === nxt) return;
+  const cells = new Set([over, slot?.parentElement].filter(Boolean)), first = new Map();
+  cells.forEach(c => $$(':scope > .gi, :scope > .more', c).forEach(e => first.set(e, e.getBoundingClientRect().top)));
+  const fresh = !slot || slot.parentElement !== over;
+  if (slot && fresh) { slot.remove(); slot = null; }
+  if (!slot) { slot = document.createElement('div'); slot.className = 'gslot'; slot.style.setProperty('--t', getComputedStyle(st.card).getPropertyValue('--t')); slot.style.height = st.h + 'px'; }
+  over.insertBefore(slot, nxt); st.slot = slot;
+  if (reduced()) return;
+  first.forEach((t, e) => { if (!e.isConnected) return; const d = t - e.getBoundingClientRect().top; if (Math.abs(d) > .5) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 260, easing: CB }); });
+  if (fresh) slot.animate([{ height: '0px', opacity: 0, marginTop: '-4px' }, { height: st.h + 'px', opacity: 1, marginTop: '0px' }], { duration: 220, easing: CB });
 }
 function moveTo(st, over, before) {
   const same = st.card.parentElement === over && (before ? st.card.nextElementSibling === before : !$$(':scope > [data-drag]', over).some(i => i !== st.card && (st.card.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING)));
@@ -446,11 +467,12 @@ function moveTo(st, over, before) {
 }
 function dragDrop(st) {
   st.vy = 0; st.dropping = true; cancelAnimationFrame(st.raf);
-  const list = st.card.parentElement, ids = $$(':scope > [data-drag]', list).map(e => e.dataset.drag);
-  if (list.dataset.group === 'days' && !reduced()) return dropDay(st, list, ids);
+  const days = st.home.dataset.group === 'days', list = days ? (st.over || st.home) : st.card.parentElement, ids = $$(':scope > [data-drag]', list).map(e => e.dataset.drag);
+  if (days && !reduced()) return dropDay(st, list, ids);
+  if (days) st.slot?.remove();
   const r = st.card.getBoundingClientRect();
   const fin = () => {
-    st.g.remove(); st.card.classList.remove('dph'); document.body.classList.remove('dragging');
+    st.g.remove(); st.card.classList.remove('dph', 'gone'); document.body.classList.remove('dragging');
     st.lists.forEach(l => l.classList.remove('over')); DR.st = null; DR.just = true; setTimeout(() => DR.just = false, 50);
     DROP[list.dataset.group]?.(st.id, list.dataset.list, ids);
   };
@@ -477,7 +499,7 @@ function dropDay(st, list, ids) {
   g.animate([{ transform: g.style.transform, scale: st.lift, rotate: g.style.rotate || '0deg', width: g.style.width, height: g.style.height },
     { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg', width: r.width + 'px', height: r.height + 'px' }],
     { duration: 460, easing: 'cubic-bezier(.2,1.3,.35,1)', fill: 'forwards' }).onfinish = () => {
-    g.remove(); me.style.opacity = ''; me.style.transition = '';
+    me.style.opacity = ''; g.remove(); requestAnimationFrame(() => requestAnimationFrame(() => { me.style.transition = ''; }));   // no fade: the ghost hands over in the same frame
     me.animate([{ filter: 'brightness(1.7)', scale: 1.06 }, { filter: 'none', scale: 1 }], { duration: 360, easing: CB });
   };
 }

@@ -63,23 +63,32 @@ function orbRing(h, k) {
 function habCell(h, k) {
   const t = habT(h), v = habV(k, h), done = habDone(k, h), qty = t > 1, c = habCol(h), st = habitStreak(h), fix = !done && canFix(h), u = unitOf(h);
   const sub = qty ? (done ? (v > t ? L(`${v} ${u} · ${v - t} extra!`, `${v} ${u} · ¡${v - t} de más!`) : L(`${t} ${u} · closed`, `${t} ${u} · cerrado`)) : v ? L(`${t - v} ${u} to go`, `faltan ${t - v} ${u}`) : `${t} ${u}`).replace(/\s+/g, ' ') : '';
-  const streak = done ? (st > 1 ? L(`${st} days in a row!`, `¡${st} días seguidos!`) : L('Streak started!', '¡Racha empezada!')) : st ? L(`${st}-day streak`, `racha de ${st} día${st === 1 ? '' : 's'}`) : L('start today', 'empieza hoy');
+  const streak = habStreakTxt(h, st, done);
   const center = done ? ic('check', 38, 'ok', 2.8) : qty ? `<b class="ct">${v}</b><small>${L('of', 'de')} ${t}</small>` : ic(habIc(h), 32, '', 1.8);
   const label = qty ? L(`${h.n}: ${v} of ${t} ${u}. Tap to add one`, `${h.n}: ${v} de ${t} ${u}. Toca para sumar uno`) : done ? L(`${h.n}, done. Tap to undo`, `${h.n}, hecho. Toca para deshacer`) : L(`${h.n}. Press and hold to complete`, `${h.n}. Mantén pulsado para completarlo`);
   return `<div class="hb${done ? ' on' : ''}${qty ? ' q' : ''}" style="--c:${c}" data-h="${h.id}">
     <button class="orb" ${qty ? 'data-a="habAdd" data-n="1"' : 'data-a="habTap" data-hold="1"'} data-h="${h.id}" aria-label="${esc(label)}" aria-pressed="${done}"><svg viewBox="0 0 120 120" aria-hidden="true">${orbRing(h, k)}</svg><span class="oc">${center}</span></button>
     <button class="hb-n" data-a="habOpen" data-h="${h.id}" title="${L('History and streaks', 'Historial y rachas')}">${esc(h.n)}</button>
     ${sub ? `<small class="hb-s">${esc(sub)}</small>` : ''}
-    ${fix ? `<button class="hb-fix" data-a="habFix" data-h="${h.id}" title="${L(`Use one of this month’s passes (${fixesLeft()} left)`, `Usa un comodín del mes (te quedan ${fixesLeft()})`)}">${ic('repeat', 13, '', 2.2)}${L('Mend yesterday', 'Reparar ayer')}</button>` : `<span class="hb-st">${ic('flame', 13, '', 2.2)}<span>${streak}</span></span>`}
+    ${fix ? `<button class="hb-fix" data-a="habFix" data-h="${h.id}" title="${L(`Use one of this month’s passes (${fixesLeft()} left)`, `Usa un comodín del mes (te quedan ${fixesLeft()})`)}">${ic('repeat', 13, '', 2.2)}${habFixTxt(h)}</button>` : `<span class="hb-st">${ic('flame', 13, '', 2.2)}<span>${streak}</span></span>`}
     ${qty ? `<span class="hb-q"><button class="btn sm ghost" data-a="habAdd" data-h="${h.id}" data-n="-1" aria-label="${L(`One less: ${h.n}`, `Uno menos: ${h.n}`)}">−1</button>${t >= 10 ? `<button class="btn sm ghost" data-a="habAdd" data-h="${h.id}" data-n="5" aria-label="${L(`Five more: ${h.n}`, `Cinco más: ${h.n}`)}">+5</button>` : ''}</span>` : ''}
   </div>`;
 }
+/* "5 days in a row", "4 Saturdays in a row", "3 times in a row" */
+function habStreakTxt(h, st, done) {
+  const one = !habEvery(h) && h.days.length === 1 ? dayNames(h.days[0]) : '';
+  if (done) return st > 1 ? (habEvery(h) ? L(`${st} days in a row!`, `¡${st} días seguidos!`) : one ? L(`${st} ${one} in a row!`, `¡${st} ${one} seguidos!`) : L(`${st} times in a row!`, `¡${st} veces seguidas!`)) : L('Streak started!', '¡Racha empezada!');
+  if (!st) return L('start today', 'empieza hoy');
+  return habEvery(h) ? L(`${st}-day streak`, `racha de ${st} día${st === 1 ? '' : 's'}`) : one ? L(`streak of ${st} ${st === 1 ? dayName(h.days[0]) : one}`, `racha de ${st} ${st === 1 ? dayName(h.days[0]) : one}`) : L(`streak of ${st}`, `racha de ${st} ${st === 1 ? 'vez' : 'veces'}`);
+}
+/* "Mend yesterday", or the last day it was on: "Mend Wednesday" */
+const habFixTxt = h => { const p = habPrev(h, tkey()); return p === ymd(addDays(today(), -1)) ? L('Mend yesterday', 'Reparar ayer') : L(`Mend ${dayName(pd(p).getDay())}`, `Reparar el ${dayName(pd(p).getDay())}`); };
 const yearTotal = h => { const y = String(today().getFullYear()); return sum(Object.keys(S.habitLog).filter(k => k.startsWith(y)), k => habV(k, h)); };
 /* one line under the circles: how much is left of a counted habit, the perfect day, or how it works */
 function habTip(k) {
   if (perfectDay(k)) return `${ic('spark', 15, '', 2)}<span>${L('Perfect day: habits and plan, all done. See you tomorrow.', 'Día perfecto: hábitos y plan, todo hecho. Mañana más.')}</span>`;
   if (habsAll(k)) return `${ic('check', 15, '', 2)}<span>${L('Every habit closed. Finish today’s plan for a perfect day.', 'Hábitos cerrados. Termina el plan de hoy para un día perfecto.')}</span>`;
-  const q = S.habits.find(h => habT(h) > 1 && !habDone(k, h) && habV(k, h) > 0) || S.habits.find(h => habT(h) > 1 && !habDone(k, h));
+  const on = habsOn(k), q = on.find(h => habT(h) > 1 && !habDone(k, h) && habV(k, h) > 0) || on.find(h => habT(h) > 1 && !habDone(k, h));
   if (q) {
     const left = habT(q) - habV(k, q), u = unitOf(q), pages = habIc(q) === 'book', tot = yearTotal(q);
     const mins = pages ? L(`, about ${Math.max(1, Math.round(left * 1.5))} min`, `, unos ${Math.max(1, Math.round(left * 1.5))} min`) : '';
@@ -88,10 +97,11 @@ function habTip(k) {
   return `${ic('info', 15, '', 2)}<span>${L('Press and hold a circle to close it.', 'Mantén pulsado un círculo para cerrarlo.')}</span>`;
 }
 P.habits = () => {
-  const k = tkey(), n = S.habits.length, d = S.habits.filter(h => habDone(k, h)).length;
+  const k = tkey(), on = habsOn(k), off = S.habits.filter(h => !habOn(h, k)), n = on.length, d = on.filter(h => habDone(k, h)).length;
+  const offLine = off.length ? `<p class="hb-off">${ic('moon', 14, '', 2)}<span>${L('Not today', 'Hoy no tocan')}: ${off.map(h => `<button type="button" data-a="habOpen" data-h="${h.id}">${esc(h.n)}</button> <small>${esc(habDaysTxt(h).toLowerCase())}</small>`).join(' · ')}</span></p>` : '';
   return `<div class="card hab2" data-part="habits">
     <div class="ch"><h3>${ic('flame', 17)}${L('Habits', 'Hábitos')}</h3><span class="r">${n ? `<span class="faint hb-tot">${L(`${d} of ${n} today`, `${d} de ${n} hoy`)}</span>` : ''}<button class="btn sm ghost" data-a="habitsEdit">${ic('edit', 14)}${L('Edit', 'Editar')}</button></span></div>
-    ${n ? `<div class="hbs">${S.habits.map(h => habCell(h, k)).join('')}</div><p class="hb-tip">${habTip(k)}</p>`
+    ${S.habits.length ? `${n ? `<div class="hbs">${on.map(h => habCell(h, k)).join('')}</div><p class="hb-tip">${habTip(k)}</p>` : `<div class="empty hb-none">${ic('moon', 26)}${L('No habits on today. A day off from them.', 'Hoy no toca ningún hábito. Día de descanso.')}</div>`}${offLine}`
       : `<div class="empty">${ic('flame', 30)}${L('No habits yet. Small daily things you want to keep.', 'Aún no hay hábitos: cosas pequeñas que quieres hacer cada día.')}<br><button class="btn sm pri" style="margin-top:12px" data-a="habitsEdit">${ic('plus', 14, '', 2.4)}${L('Add habits', 'Añadir hábitos')}</button></div>`}
   </div>`;
 };
@@ -103,7 +113,7 @@ function celebratePerfect() {
     burst(r, '#FFD60A', true); confetti(r); toast(L('Perfect day! Every habit closed', '¡Día perfecto! Todos los hábitos cerrados'), 'spark');
   }, 420);
 }
-const habsAll = k => S.habits.length > 0 && S.habits.every(h => habDone(k, h));
+const habsAll = k => { const on = habsOn(k); return on.length > 0 && on.every(h => habDone(k, h)); };
 /* after closing a habit: the perfect day, or (habits all closed, plan still open) a nudge */
 function habAfter(k, was, wasAll) {
   if (!was && perfectDay(k)) return celebratePerfect();
@@ -165,8 +175,9 @@ A.habAdd = el => {
 };
 A.habFix = el => {
   const h = habBy(el); if (!h || !canFix(h)) return;
-  snapshot(); const y = ymd(addDays(today(), -1)); (S.habitFix[y] ||= {})[h.id] = 1; save();
+  snapshot(); const y = habPrev(h, tkey()), yest = y === ymd(addDays(today(), -1)), wd = dayName(pd(y).getDay()); (S.habitFix[y] ||= {})[h.id] = 1; save();
   SFX.step(7); habRefresh(h.id); const left = fixesLeft();
+  if (!yest) return toast(L(`${cap(wd)} mended: a streak of ${habitStreak(h)} · ${left} pass${left === 1 ? '' : 'es'} left this month`, `El ${wd} reparado: racha de ${habitStreak(h)} · te ${left === 1 ? 'queda 1 comodín' : `quedan ${left} comodines`} este mes`), 'repeat', { undo: true });
   toast(L(`Yesterday mended: a ${habitStreak(h)}-day streak · ${left} pass${left === 1 ? '' : 'es'} left this month`, `Ayer reparado: racha de ${habitStreak(h)} día${habitStreak(h) === 1 ? '' : 's'} · te ${left === 1 ? 'queda 1 comodín' : `quedan ${left} comodines`} este mes`), 'repeat', { undo: true });
 };
 
@@ -175,11 +186,11 @@ function habDetailBody(h, ym) {
   const [y, m] = ym.split('-').map(Number), cells = monthCells(y, m - 1), T = tkey(), t = habT(h), u = unitOf(h);
   const tot = yearTotal(h), daysDone = Object.keys(S.habitLog).filter(k => k.startsWith(String(today().getFullYear())) && habDone(k, h)).length;
   const stat = (b, s) => `<div><b>${b}</b><span>${s}</span></div>`;
-  return `<div class="hdx-st">${stat(habitStreak(h), L('day streak', 'días de racha'))}${stat(habitBest(h), L('best streak', 'mejor racha'))}${stat(t > 1 ? tot.toLocaleString(LOC) : daysDone, t > 1 ? L(`${u} this year`, `${u} este año`) : L('days this year', 'días este año'))}</div>
+  return `${habDaysRow(h, 'habDaysTog')}<div class="hdx-st">${stat(habitStreak(h), habEvery(h) ? L('day streak', 'días de racha') : h.days.length === 1 ? L(`${dayNames(h.days[0])} in a row`, `${dayNames(h.days[0])} seguidos`) : L('times in a row', 'veces seguidas'))}${stat(habitBest(h), L('best streak', 'mejor racha'))}${stat(t > 1 ? tot.toLocaleString(LOC) : daysDone, t > 1 ? L(`${u} this year`, `${u} este año`) : L('days this year', 'días este año'))}</div>
     <div class="hdx-nav"><button type="button" class="btn sm ic ghost" data-a="habMon" data-h="${h.id}" data-d="-1" aria-label="${L('Previous month', 'Mes anterior')}">${ic('cl', 16)}</button><b>${cap(fd(new Date(y, m - 1, 1), { month: 'long', year: 'numeric' }))}</b><button type="button" class="btn sm ic ghost" data-a="habMon" data-h="${h.id}" data-d="1" aria-label="${L('Next month', 'Mes siguiente')}"${ym >= ymk(today()) ? ' disabled' : ''}>${ic('cr', 16)}</button></div>
     <div class="hcal"><div class="hd">${wdNames().map(w => `<span>${w.slice(0, 2)}</span>`).join('')}</div><div class="gd">${cells.map(d => {
       const k = ymd(d), out = d.getMonth() !== m - 1, fut = k > T, f = habFrac(k, h), fx = habFixed(k, h), dn = habDone(k, h);
-      return `<button type="button" class="hd-d${out ? ' out' : ''}${dn ? ' on' : ''}${fx ? ' fx' : ''}${k === T ? ' t' : ''}" style="--f:${f.toFixed(2)}" data-a="habDay" data-h="${h.id}" data-k="${k}"${fut || out ? ' disabled' : ''} aria-pressed="${dn}" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}${t > 1 ? ` · ${habV(k, h)} / ${t}` : ''}${fx ? ' · ' + L('mended', 'reparado') : ''}">${d.getDate()}</button>`;
+      return `<button type="button" class="hd-d${out ? ' out' : ''}${dn ? ' on' : ''}${fx ? ' fx' : ''}${habOn(h, k) ? '' : ' off'}${k === T ? ' t' : ''}" style="--f:${f.toFixed(2)}" data-a="habDay" data-h="${h.id}" data-k="${k}"${fut || out ? ' disabled' : ''} aria-pressed="${dn}" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}${t > 1 ? ` · ${habV(k, h)} / ${t}` : ''}${fx ? ' · ' + L('mended', 'reparado') : ''}">${d.getDate()}</button>`;
     }).join('')}</div></div>
     <p class="hdx-f">${ic('repeat', 14, '', 2)}<span>${L(`Missed a day? Two passes a month mend it so a slip doesn’t break the streak. ${fixesLeft()} left this month.`, `¿Se te pasó un día? Tienes dos comodines al mes para repararlo sin perder la racha. Te ${fixesLeft() === 1 ? 'queda 1' : `quedan ${fixesLeft()}`} este mes.`)}</span></p>`;
 }
@@ -189,6 +200,18 @@ function habDetail(id) {
   m.classList.add('hdm');
 }
 A.habOpen = el => habDetail(el.dataset.h);
+/* seven toggles, in the week's order, for the days a habit is on */
+function habDaysRow(h, act) {
+  const on = habEvery(h) ? [0, 1, 2, 3, 4, 5, 6] : h.days, Lt = WD_LETTER();
+  return `<div class="hdays"><span class="hdays-t">${esc(habDaysTxt(h))}</span><span class="hdays-b">${weekOrder().map(w => `<button type="button" class="${on.includes(w) ? 'on' : ''}" data-a="${act}" data-h="${h.id}" data-w="${w}" aria-pressed="${on.includes(w)}" aria-label="${esc(cap(dayName(w)))}" title="${esc(cap(dayName(w)))}">${Lt[w]}</button>`).join('')}</span></div>`;
+}
+const daysToggle = (cur, w) => { const s = new Set(cur && cur.length ? cur : [0, 1, 2, 3, 4, 5, 6]); s.has(w) ? s.delete(w) : s.add(w); return s.size && s.size < 7 ? [...s].sort() : undefined; };
+/* in a habit's window: change its days and see it straight away */
+A.habDaysTog = el => {
+  const h = habBy(el); if (!h) return;
+  const d = daysToggle(h.days, +el.dataset.w); if (d) h.days = d; else delete h.days; save();
+  const b = $('#modal .hdx'); if (b) b.innerHTML = habDetailBody(h, U.habYm); refresh(...habParts());
+};
 A.habMon = el => { const h = habBy(el); if (!h) return; U.habYm = ymk(addMonths(pd(U.habYm + '-01'), +el.dataset.d)); const b = $('#modal .hdx'); if (b) { b.innerHTML = habDetailBody(h, U.habYm); slideIn($('.hcal .gd', b), +el.dataset.d); } };
 /* tap a past day to fill it in or clear it (counted habits go to the full amount) */
 A.habDay = el => {
@@ -203,12 +226,13 @@ A.habDay = el => {
 const HAB_COL_N = () => [L('Green', 'Verde'), L('Orange', 'Naranja'), L('Sky', 'Celeste'), L('Purple', 'Morado'), L('Yellow', 'Amarillo'), L('Pink', 'Rosa'), L('Blue', 'Azul'), L('Mint', 'Menta')];
 const HAB_IC_N = () => ({ leaf: L('Leaf', 'Hoja'), gym: L('Weights', 'Pesas'), book: L('Book', 'Libro'), nophone: L('No phone', 'Sin móvil'), sun: L('Sun', 'Sol'), drop: L('Water', 'Agua'), run: L('Run', 'Correr'), stretch: L('Stretch', 'Estirar'), moon: L('Moon', 'Luna'), pen: L('Write', 'Escribir'), heart: L('Heart', 'Corazón'), spark: L('Spark', 'Chispa') });
 function habEdRow(h) {
-  return `<div class="hed-r" data-id="${h.id}" data-c="${h.c || ''}" data-ic="${h.ic || ''}" style="--c:${habCol(h)}">
+  return `<div class="hed-r" data-id="${h.id}" data-c="${h.c || ''}" data-ic="${h.ic || ''}" data-days="${habEvery(h) ? '' : h.days.join(',')}" style="--c:${habCol(h)}">
     <button type="button" class="hed-c" data-a="habEdCol" aria-label="${L('Colour', 'Color')}"><i></i></button>
     <button type="button" class="hed-i" data-a="habEdIc" aria-label="${L('Icon', 'Icono')}">${ic(habIc(h), 18)}</button>
     <input class="in hed-n" data-inp="habEdN" value="${esc(h.n)}" maxlength="40" placeholder="${L('Habit', 'Hábito')}" aria-label="${L('Habit', 'Hábito')}">
     <input class="in hed-t" type="number" min="1" max="999" inputmode="numeric" value="${habT(h)}" aria-label="${L('How much a day (1 = yes/no)', 'Cantidad al día (1 = sí/no)')}" title="${L('How much a day (1 = yes/no)', 'Cantidad al día (1 = sí/no)')}">
     <input class="in hed-u" value="${esc(h.u || '')}" maxlength="16" placeholder="${L('unit', 'unidad')}" aria-label="${L('Unit', 'Unidad')}">
+    ${habDaysRow({ id: h.id, days: h.days }, 'habEdDay').replace('class="hdays"', 'class="hdays hed-d"')}
     <span class="hed-mv"><button type="button" class="btn sm ic ghost" data-a="habEdMv" data-d="-1" aria-label="${L('Move up', 'Subir')}">${ic('cu', 15)}</button><button type="button" class="btn sm ic ghost" data-a="habEdMv" data-d="1" aria-label="${L('Move down', 'Bajar')}">${ic('cd', 15)}</button><button type="button" class="btn sm ic ghost danger" data-a="habEdDel" aria-label="${L('Remove', 'Quitar')}">${ic('trash', 15)}</button></span>
   </div>`;
 }
@@ -217,9 +241,9 @@ A.habitsEdit = () => {
     <div class="hed">${S.habits.map(habEdRow).join('')}</div>
     <button type="button" class="btn sm" data-a="habEdAdd" style="margin-top:8px">${ic('plus', 14, '', 2.4)}${L('Add a habit', 'Añadir hábito')}</button>`, {
     wide: true, onSubmit: (v, f) => {
-      const rows = $$('.hed-r', f).map(r => ({ id: r.dataset.id, n: $('.hed-n', r).value.trim(), t: clamp(parseInt($('.hed-t', r).value) || 1, 1, 999), u: $('.hed-u', r).value.trim(), c: r.dataset.c, ic: r.dataset.ic })).filter(r => r.n).slice(0, 20);
+      const rows = $$('.hed-r', f).map(r => ({ id: r.dataset.id, n: $('.hed-n', r).value.trim(), t: clamp(parseInt($('.hed-t', r).value) || 1, 1, 999), u: $('.hed-u', r).value.trim(), c: r.dataset.c, ic: r.dataset.ic, days: r.dataset.days ? r.dataset.days.split(',').map(Number) : null })).filter(r => r.n).slice(0, 20);
       snapshot();
-      S.habits = rows.map(r => ({ id: r.id, n: r.n, ...(r.t > 1 ? { t: r.t, ...(r.u ? { u: r.u } : {}) } : {}), ...(r.c ? { c: r.c } : {}), ...(r.ic ? { ic: r.ic } : {}) }));
+      S.habits = rows.map(r => ({ id: r.id, n: r.n, ...(r.t > 1 ? { t: r.t, ...(r.u ? { u: r.u } : {}) } : {}), ...(r.c ? { c: r.c } : {}), ...(r.ic ? { ic: r.ic } : {}), ...(r.days && r.days.length && r.days.length < 7 ? { days: r.days } : {}) }));
       save(); render(false); toast(L('Habits saved', 'Hábitos guardados'), 'flame', { undo: true });
     }
   });
@@ -227,6 +251,7 @@ A.habitsEdit = () => {
 A.habEdAdd = () => { const box = $('#modal .hed'); if (!box) return; const t = document.createElement('template'); t.innerHTML = habEdRow({ id: uid(), n: '' }).trim(); const r = t.content.firstElementChild; box.appendChild(r); $('.hed-n', r).focus(); };
 /* the icon and colour follow the name until you pick your own ("Leer" → a book, "Agua" → a drop) */
 IN.habEdN = el => { const r = el.closest('.hed-r'); if (!r || r.dataset.ic) return; const i = habIc({ n: el.value }); $('.hed-i', r).innerHTML = ic(i, 18); if (!r.dataset.c) r.style.setProperty('--c', HAB_IC_COL[i] || HAB_COLS[0]); };
+A.habEdDay = el => { const r = el.closest('.hed-r'); if (!r) return; const d = daysToggle(r.dataset.days ? r.dataset.days.split(',').map(Number) : null, +el.dataset.w); r.dataset.days = d ? d.join(',') : ''; const n = $('.hed-d', r); if (n) n.outerHTML = habDaysRow({ id: r.dataset.id, days: d }, 'habEdDay').replace('class="hdays"', 'class="hdays hed-d"'); };
 A.habEdDel = el => { const r = el.closest('.hed-r'); if (!r) return; r.remove(); };
 A.habEdMv = el => { const r = el.closest('.hed-r'), d = +el.dataset.d, o = d < 0 ? r.previousElementSibling : r.nextElementSibling; if (!o) return; d < 0 ? o.before(r) : o.after(r); $(`[data-a="habEdMv"][data-d="${d}"]`, r)?.focus(); };
 A.habEdCol = el => { const r = el.closest('.hed-r'), N = HAB_COL_N(); menu(el, HAB_COLS.map((c, i) => ({ c, t: N[i], on: r.style.getPropertyValue('--c').trim().toUpperCase() === c, fn: () => { r.dataset.c = c; r.style.setProperty('--c', c); } }))); };
@@ -239,7 +264,8 @@ A.habEdIc = el => {
 function todayScore(k = tkey()) {
   const ts = tasksOn(k), g = gymOn(k), nT = ts.length + (g ? 1 : 0), tf = sum(ts, t => Math.min(1, t.count / t.target)) + (g?.done ? 1 : 0), hf = habDay(k);
   const parts = [hf, nT ? tf / nT : null].filter(x => x != null);
-  return { pct: parts.length ? Math.round(sum(parts, x => x) / parts.length * 100) : 0, hD: S.habits.filter(h => habDone(k, h)).length, hN: S.habits.length, tD: ts.filter(t => t.done).length + (g?.done ? 1 : 0), tN: nT };
+  const on = habsOn(k);
+  return { pct: parts.length ? Math.round(sum(parts, x => x) / parts.length * 100) : 0, hD: on.filter(h => habDone(k, h)).length, hN: on.length, tD: ts.filter(t => t.done).length + (g?.done ? 1 : 0), tN: nT };
 }
 function perfectRun() { let n = 0, d = today(); if (!perfectDay(ymd(d))) d = addDays(d, -1); while (perfectDay(ymd(d)) && n < 3650) { n++; d = addDays(d, -1); } return n; }
 P.rings = () => {
@@ -293,7 +319,7 @@ function planHero(k) {
   const ts = tasksOn(k), g = gymOn(k), od = overdueTasks(), at = x => x.s ? toMin(x.s) : -1;
   const pend = [...ts.filter(t => !t.done).map(t => ({ m: at(t), h: () => heroRow(k, t) })), ...(g && !g.done ? [{ m: at(g), h: () => tkGymRow(k, g) }] : [])].sort((a, b) => a.m - b.m);
   const done = [...(g?.done ? [() => tkGymRow(k, g)] : []), ...ts.filter(t => t.done).sort((a, b) => (b.task?.doneAt || 0) - (a.task?.doneAt || 0)).map(t => () => heroRow(k, t))];
-  const total = ts.length + (g ? 1 : 0), nd = done.length, hLeft = S.habits.filter(h => !habDone(k, h)).length, showAll = U.tkAll || nd <= 3;
+  const total = ts.length + (g ? 1 : 0), nd = done.length, hLeft = habsOn(k).filter(h => !habDone(k, h)).length, showAll = U.tkAll || nd <= 3;
   const fr = total ? (sum(ts, t => Math.min(1, t.count / t.target)) + (g?.done ? 1 : 0)) / total : 0;     // 1 of 2 episodes counts as half
   const timed = evOn(k).length || ts.some(t => t.s) || g?.s;
   return `<div class="card nowc planh" data-part="now" style="--c:var(--acc)">
@@ -322,7 +348,7 @@ A.tkWhen = el => {
 P.now = () => {
   const k = tkey(); if (dayMode(k) === 'free') return planHero(k);
   const { cur: cu, nx } = nextUp(agendaDays(2)), ts = tasksOn(k), g = gymOn(k);
-  const tLeft = ts.filter(t => !t.done).length + (g && !g.done ? 1 : 0), hLeft = S.habits.filter(h => !habDone(k, h)).length;
+  const tLeft = ts.filter(t => !t.done).length + (g && !g.done ? 1 : 0), hLeft = habsOn(k).filter(h => !habDone(k, h)).length;
   const it = cu || nx, col = it ? (it.ev ? it.it.c || EVCOLS[0] : 'var(--acc)') : 'var(--acc)';
   const eye = cu ? L(`Now · until ${cu.it.e}`, `Ahora · hasta las ${cu.it.e}`) : nx ? `${L('Next up', 'Lo siguiente')} · ${untilTxt(nx.a - Date.now())}` : L('The rest of today', 'El resto de hoy');
   const title = it ? (it.ev ? it.it.t : it.it.text) : L('Nothing else with a time today', 'Nada más con hora hoy');

@@ -67,7 +67,8 @@ function accentOf(v) {
 }
 
 /* ================= habits =================
-   S.habits = [{ id, n, t: how much a day (1 = a simple yes/no), u: unit ('pages'), c: colour, ic: icon }]
+   S.habits = [{ id, n, t: how much a day (1 = a simple yes/no), u: unit ('pages'), c: colour, ic: icon,
+                 days: the weekdays it's on, 0 = Sunday (none = every day) }]
    S.habitLog[day][id] = how much was done (1 for a yes/no habit); S.habitFix[day][id] = 1 when a missed day was mended
    with one of the month's two passes, so one slip doesn't break a streak. */
 const HAB_DEF = () => LANG === 'es'
@@ -90,20 +91,42 @@ function habIc(h) {
     : /corr|run|camin|walk|paso|step/.test(n) ? 'run' : /gym|ejerc|exerc|entren|train|pesas|deporte|sport/.test(n) ? 'gym' : /dorm|sleep|cama|bed|noche|night/.test(n) ? 'moon'
     : /escrib|diario|journal|write|nota/.test(n) ? 'pen' : 'spark';
 }
-/* consecutive days done, today counted once it's done (a mended day counts) */
-function habitStreak(h) { let n = 0, d = today(); if (!habDone(ymd(d), h)) d = addDays(d, -1); while (habDone(ymd(d), h) && n < 3650) { n++; d = addDays(d, -1); } return n; }
-function habitBest(h) { let best = 0, run = 0; const keys = Object.keys(S.habitLog).concat(Object.keys(S.habitFix || {})).sort(); if (!keys.length) return 0; for (let d = pd(keys[0]), T = today(); d <= T; d = addDays(d, 1)) { if (habDone(ymd(d), h)) { run++; best = Math.max(best, run); } else run = 0; } return best; }
+/* which days a habit is on (v17): every day, or only some weekdays (Wednesdays, Monday to Friday, Saturdays…) */
+const habEvery = h => !Array.isArray(h.days) || !h.days.length || h.days.length >= 7;
+const habOn = (h, k) => habEvery(h) || h.days.includes(pd(k).getDay());
+const habsOn = (k = tkey()) => S.habits.filter(h => habOn(h, k));
+const WD_LETTER = () => LANG === 'es' ? ['D', 'L', 'M', 'X', 'J', 'V', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const weekOrder = () => { const ws = S.profile?.weekStart ?? 1; return Array.from({ length: 7 }, (_, i) => (ws + i) % 7); };
+/* "Every day", "Monday to Friday", "Weekends", "Wednesdays", "Mon, Wed and Fri" */
+function habDaysTxt(h) {
+  if (habEvery(h)) return L('Every day', 'Cada día');
+  const d = [...h.days].sort((a, b) => weekOrder().indexOf(a) - weekOrder().indexOf(b)), is = (...x) => d.length === x.length && x.every(v => d.includes(v));
+  if (is(1, 2, 3, 4, 5)) return L('Monday to Friday', 'De lunes a viernes');
+  if (is(0, 6)) return L('Weekends', 'Fines de semana');
+  if (d.length === 1) return cap(dayNames(d[0]));
+  const ns = d.map(w => cap(dayName(w, 'short').replace('.', '')));
+  return ns.slice(0, -1).join(', ') + L(' and ', ' y ') + ns[ns.length - 1];
+}
+/* the last day it was on before a given day */
+function habPrev(h, k) { let d = addDays(pd(k), -1); for (let i = 0; i < 7 && !habOn(h, ymd(d)); i++) d = addDays(d, -1); return ymd(d); }
+/* times in a row it was done on its days (days it's off don't count or break it; today counts once it's done) */
+function habitStreak(h) {
+  let n = 0, d = today(); if (!habOn(h, ymd(d)) || !habDone(ymd(d), h)) d = pd(habPrev(h, ymd(d)));
+  while (n < 3650 && habDone(ymd(d), h)) { n++; d = pd(habPrev(h, ymd(d))); }
+  return n;
+}
+function habitBest(h) { let best = 0, run = 0; const keys = Object.keys(S.habitLog).concat(Object.keys(S.habitFix || {})).sort(); if (!keys.length) return 0; for (let d = pd(keys[0]), T = today(); d <= T; d = addDays(d, 1)) { const k = ymd(d); if (!habOn(h, k)) continue; if (habDone(k, h)) { run++; best = Math.max(best, run); } else if (k < ymd(T)) run = 0; } return best; }
 /* two passes a month to mend a missed day */
 const FIX_MAX = 2;
 const fixesUsed = (ym = ymk(today())) => Object.entries(S.habitFix || {}).filter(([k]) => k.startsWith(ym)).reduce((a, [, o]) => a + Object.keys(o || {}).length, 0);
 const fixesLeft = () => Math.max(0, FIX_MAX - fixesUsed());
-/* yesterday slipped but the day before was done: one pass keeps the streak alive */
-function canFix(h) { const y = ymd(addDays(today(), -1)), y2 = ymd(addDays(today(), -2)); return fixesLeft() > 0 && !habDone(y, h) && habDone(y2, h); }
+/* the last day it was on slipped but the one before was done: one pass keeps the streak alive */
+function canFix(h) { const y = habPrev(h, tkey()), y2 = habPrev(h, y); return fixesLeft() > 0 && !habDone(y, h) && habDone(y2, h); }
 /* how complete a day's habits are, 0–1 (null when there are no habits) */
-const habDay = k => S.habits.length ? sum(S.habits, h => habFrac(k, h)) / S.habits.length : null;
+const habDay = k => { const hs = habsOn(k); return hs.length ? sum(hs, h => habFrac(k, h)) / hs.length : null; };
 /* a perfect day: every habit closed and the day's plan (its tasks, the gym session included) done */
 function perfectDay(k) {
-  const hs = S.habits.length ? S.habits.every(h => habDone(k, h)) : null;
+  const on = habsOn(k), hs = on.length ? on.every(h => habDone(k, h)) : null;
   const ts = tasksOn(k), g = gymOn(k), td = ts.length || g ? ts.every(t => t.done) && (!g || g.done) : null;
   return (hs !== null || td !== null) && hs !== false && td !== false;
 }
@@ -422,7 +445,9 @@ function seed() {
   S.notes[K] = L('Client call moved to Tuesday 10:00. Bring the export mock-ups.', 'La llamada con el cliente pasa al martes a las 10:00. Llevar los bocetos de la exportación.');
   // habits
   const hp = [.7, .62, .78, .5, .66, .82];
-  for (let i = 120; i >= 0; i--) { const k = ymd(addDays(T, -i)); S.habitLog[k] = {}; S.habits.forEach((h, j) => { const t = habT(h); if (R() < (i === 0 ? .4 : hp[j])) S.habitLog[k][h.id] = t; else if (t > 1 && R() < .7) S.habitLog[k][h.id] = 1 + Math.floor(R() * (t - 1)); }); }
+  if (S.habits[1]) S.habits[1].days = [1, 3, 5];       // exercise on Monday, Wednesday and Friday
+  if (S.habits[4]) S.habits[4].days = [1, 2, 3, 4, 5];  // wake up early on weekdays
+  for (let i = 120; i >= 0; i--) { const k = ymd(addDays(T, -i)); S.habitLog[k] = {}; S.habits.forEach((h, j) => { if (!habOn(h, k)) return; const t = habT(h); if (R() < (i === 0 ? .4 : hp[j] + (habEvery(h) ? 0 : .15))) S.habitLog[k][h.id] = t; else if (t > 1 && R() < .7) S.habitLog[k][h.id] = 1 + Math.floor(R() * (t - 1)); }); }
   S.habits.forEach(h => { const t = habT(h); if (t > 1) S.habitLog[K][h.id] = Math.round(t * .4); });   // today half-way through the counted ones
   for (let i = 7; i >= 1; i--) S.water[ymd(addDays(T, -i))] = 4 + Math.floor(R() * 5);
   S.water[K] = 5;
