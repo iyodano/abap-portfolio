@@ -77,8 +77,8 @@ function moveModal(goalId) {
     <label class="f${sel === '__new' ? '' : ' hide'}" id="svNewN">${L('Name of the new goal', 'Nombre de la nueva meta')}<input class="in" name="nn" maxlength="60" placeholder="${L('Savings', 'Ahorro')}"></label>
     <div class="faint" id="svLeft" style="font-size:13px">${L('It comes out of what you have available and goes into the goal. It doesn’t count as spending.', 'Sale de lo que tienes disponible y entra en la meta. No cuenta como gasto.')}</div>`, {
     submit: L('Save it', 'Pasar a ahorro'),
-    onSubmit: v => {
-      const a = parseFloat(String(v.amt).replace(',', '.')); if (!(a > 0)) return false;
+    onSubmit: (v, f) => {
+      const a = parseFloat(String(v.amt).replace(',', '.')); if (!(a > 0)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0'));
       snapshot(); let id = v.goal;
       if (id === '__new' || !id) { const g = { id: uid(), n: (v.nn || '').trim() || L('Savings', 'Ahorro'), target: 0, deadline: '', c: SWATCH[S.savings.length % SWATCH.length], hist: [] }; S.savings.push(g); id = g.id; }
       contribute(id, a, false);
@@ -91,8 +91,8 @@ A.svChip = el => { const i = $('#modal [name=amt]'); if (!i) return; i.value = e
 IN.svAmt = el => { const a = parseFloat(String(el.value).replace(',', '.')) || 0, left = availNow() - a, t = $('#svLeft'); if (!t) return; t.innerHTML = a > 0 ? L(`You’ll have <b class="${left < 0 ? 'down' : ''}">${money(left, 2)}</b> available afterwards.`, `Te quedarán <b class="${left < 0 ? 'down' : ''}">${money(left, 2)}</b> disponibles.`) : L('It comes out of what you have available and goes into the goal. It doesn’t count as spending.', 'Sale de lo que tienes disponible y entra en la meta. No cuenta como gasto.'); };
 CH.svGoal = el => $('#svNewN')?.classList.toggle('hide', el.value !== '__new');
 A.svQuick = el => contribute(el.dataset.id, +el.dataset.v);
-F.svAdd = (f, d) => { const v = parseFloat(String(d.amt).replace(',', '.')); if (!(v > 0)) { f.amt.focus(); return; } contribute(f.dataset.id, v); };
-A.svWithdraw = el => { const inp = $(`#svIn-${el.dataset.id}`), v = parseFloat(String(inp.value).replace(',', '.')); if (!(v > 0)) { inp.focus(); inp.placeholder = L('Amount first', 'Pon un importe'); return; } contribute(el.dataset.id, -v); };
+F.svAdd = (f, d) => { const v = parseFloat(String(d.amt).replace(',', '.')); if (!(v > 0)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0')); contribute(f.dataset.id, v); };
+A.svWithdraw = el => { const inp = $(`#svIn-${el.dataset.id}`), v = parseFloat(String(inp.value).replace(',', '.')); if (!(v > 0)) return fieldErr(inp, L('Enter an amount to withdraw', 'Introduce un importe para retirar')); contribute(el.dataset.id, -v); };
 A.svNew = () => savingsModal();
 A.svMenu = el => { const g = S.savings.find(x => x.id === el.dataset.id); menu(el, [{ ic: 'coins', t: L('Save money into it', 'Ahorrar en esta meta'), fn: () => moveModal(g.id) }, { ic: 'edit', t: L('Edit goal', 'Editar meta'), fn: () => savingsModal(g) }, '-', { ic: 'trash', t: L('Delete goal', 'Borrar meta'), fn: () => { snapshot(); const back = sum(S.tx.filter(t => t.type === 'sav' && t.goal === g.id), t => t.amt); S.tx = S.tx.filter(t => !(t.type === 'sav' && t.goal === g.id)); S.savings = S.savings.filter(x => x !== g); save(); flip(document.body, () => refresh(...moneyParts())); toast(back ? L(`${g.n} deleted · ${money(back)} back to available`, `${g.n} borrada · ${money(back)} vuelven a disponible`) : L(`${g.n} deleted`, `${g.n} borrada`), 'trash', { undo: true }); } }]); };
 function savingsModal(g) {
@@ -104,8 +104,9 @@ function savingsModal(g) {
     ${g ? '' : `<label class="f">${dl}<input class="in" type="month" name="deadline" data-pk-clear></label>`}
     <div class="fld"><span>${L('Colour', 'Color')}</span><div class="sw">${SWATCH.map(c => `<button type="button" class="${c === c0 ? 'on' : ''}" style="background:${c}" data-a="swPick" data-c="${c}" aria-label="${L('Colour', 'Color')} ${c}"></button>`).join('')}<input type="hidden" name="c" value="${c0}"></div></div>`,
     {
-      submit: g ? L('Save', 'Guardar') : L('Create goal', 'Crear meta'), onSubmit: v => {
-        const t = parseFloat(String(v.target).replace(',', '.')); if (!v.n.trim() || !(t > 0)) return false;
+      submit: g ? L('Save', 'Guardar') : L('Create goal', 'Crear meta'), onSubmit: (v, f) => {
+        if (!v.n.trim()) return fieldErr(f.n, L('Give the goal a name', 'Ponle un nombre a la meta'));
+        const t = parseFloat(String(v.target).replace(',', '.')); if (!(t > 0)) return fieldErr(f.target, L('Enter a target amount greater than 0', 'Introduce un objetivo mayor que 0'));
         if (g) Object.assign(g, { n: v.n.trim(), target: t, deadline: v.deadline || '', c: v.c });
         else { const st = parseFloat(String(v.start || '0').replace(',', '.')) || 0; S.savings.push({ id: uid(), n: v.n.trim(), target: t, deadline: v.deadline || '', c: v.c, hist: st ? [{ d: tkey(), a: st }] : [] }); }
         save(); if (cur === 'finance' && U.ftab === 'savings') flip(document.body, () => refresh(...svParts())); else refresh('savesnap');

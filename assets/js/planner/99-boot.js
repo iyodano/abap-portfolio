@@ -10,7 +10,11 @@ async function boot() {
   const privacy = location.hash === '#privacy';
   try { const f = sessionStorage.getItem('dp.flash'); if (f) { sessionStorage.removeItem('dp.flash'); setTimeout(() => toast(f, 'check'), 900); } } catch { }
   U.sel = tkey(); U.calM = ymk(today()); lastDay = tkey();
-  addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-a]')) { e.preventDefault(); e.target.click(); } });
+  addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button]') && !e.target.matches('button,a,input,select,textarea')) {
+      e.preventDefault(); e.target.click();
+    }
+  });
   const h = location.hash.slice(1);
   await go(h || 'home', { instant: true });
   if (privacy) A.privacy();

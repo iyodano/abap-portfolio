@@ -138,11 +138,11 @@ function subModal(s, pre) {
     <div class="mnote">${ic('info', 14)}<span id="subHint">${subHint(every, start, !s)}</span></div>
     ${s ? `<div class="fld"><span>${L('History', 'Historial')}</span>${subHistory(s)}</div>` : ''}`, {
     submit: s ? L('Save', 'Guardar') : L('Add', 'Añadir'), extra,
-    onSubmit: v => {
+    onSubmit: (v, f) => {
       const amt = parseAmt(v.amt), n = (v.n || '').trim();
-      if (!n) { $('#modal [name=n]')?.focus(); return false; }
-      if (!(amt > 0)) { $('#modal [name=amt]')?.focus(); return false; }
-      if (!v.start) return false;
+      if (!n) return fieldErr(f.n, L('Write a name', 'Escribe un nombre'));
+      if (!(amt > 0)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0'));
+      if (!v.start) return fieldErr(f.start, L('Pick a date', 'Elige una fecha'));
       snapshot();
       const d = pd(v.start), o = { n, amt: round2(amt), cat: v.kind === 'fix' ? (v.cat || 'bills') : 'subs', every: v.every === 'y' ? 'y' : 'm', day: d.getDate(), mon: d.getMonth(), start: v.start };
       let it = s;

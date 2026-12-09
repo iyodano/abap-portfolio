@@ -26,7 +26,7 @@ PAGES.settings = {
         <div class="sr" style="display:block"><div class="k"><div>${L('Background', 'Fondo')}</div><small>${L('Pure black is easiest on OLED screens. Moving ones pause when motion is reduced.', 'El negro puro es el mejor para pantallas OLED. Los animados se paran si reduces el movimiento.')}</small></div>
           <div class="bgpick" role="radiogroup" aria-label="${L('Background', 'Fondo')}">${BG_ORDER.map(k => `<button type="button" role="radio" aria-checked="${(BGS[p.bg] ? p.bg : 'mountains') === k}" class="bgt${(BGS[p.bg] ? p.bg : 'mountains') === k ? ' on' : ''}" data-a="stBg" data-v="${k}"><i class="bgth th-${k}"></i><span>${L(...BG_NAME[k])}</span></button>`).join('')}</div></div>
         <div class="sr"><div class="k"><div>${L('Home screen', 'Pantalla principal')}</div><small>${L('Add, remove, resize and reorder widgets', 'Añade, quita, redimensiona y ordena widgets')}</small></div><button class="btn" data-a="stHome">${ic('board', 16)}${L('Customize', 'Personalizar')}</button></div>
-        <div class="sr"><div class="k"><div>${L('Keyboard', 'Teclado')}</div><small><span class="kbd">⌘K</span> ${L('search', 'buscar')} · <span class="kbd">N</span> ${L('new', 'nuevo')} · <span class="kbd">1</span>–<span class="kbd">7</span> ${L('pages', 'páginas')} · <span class="kbd">Esc</span> ${L('close', 'cerrar')}</small></div></div>
+        <div class="sr"><div class="k"><div>${L('Keyboard', 'Teclado')}</div><small><span class="kbd">${KBD_K}</span> ${L('search', 'buscar')} · <span class="kbd">N</span> ${L('new', 'nuevo')} · <span class="kbd">1</span>–<span class="kbd">7</span> ${L('pages', 'páginas')} · <span class="kbd">?</span> ${L('help', 'ayuda')} · <span class="kbd">Esc</span> ${L('close', 'cerrar')}</small></div><button class="btn sm ghost" data-a="shortcuts">${L('View all', 'Ver todos')}</button></div>
       </div></div>
       <div class="card s6"><div class="ch"><h3>${ic('file', 17)}${L('Your data', 'Tus datos')}</h3></div><div class="set">
         <div class="sr"><div class="k"><div>${L('Export a backup', 'Exportar una copia')}</div><small>${L('A JSON file with everything', 'Un archivo JSON con todo')}</small></div><button class="btn" data-a="stExport">${ic('down', 16)}${L('Export', 'Exportar')}</button></div>
@@ -36,7 +36,7 @@ PAGES.settings = {
         <div class="sr"><div class="k"><div>${L('Reset everything', 'Borrarlo todo')}</div><small>${MODE === 'cloud' ? L('Empties your planner on every device (your account stays)', 'Vacía tu planner en todos tus dispositivos (la cuenta se mantiene)') : L('Deletes all data in this browser', 'Borra todos los datos de este navegador')}</small></div><button class="btn danger" data-a="stReset">${ic('trash', 16)}${L('Reset', 'Borrar')}</button></div>
       </div></div>
       <div class="card s12"><div class="ch"><h3>${ic('quote', 17)}${L('Your quotes', 'Tus frases')}</h3><span class="faint" style="font-size:13px">${L(`${QUOTES.length} built in · ${S.quotes.custom.length} yours · ${S.quotes.fav.length} favourites`, `${QUOTES.length} incluidas · ${S.quotes.custom.length} tuyas · ${S.quotes.fav.length} favoritas`)}</span></div>
-        <form data-f="qAdd" style="display:grid;gap:10px"><div class="grid2"><input class="in" name="en" placeholder="${L('Quote', 'Frase')}" required maxlength="300" aria-label="${L('Quote', 'Frase')}"><input class="in" name="es" placeholder="${L('Original (optional)', 'Original (opcional)')}" maxlength="300" aria-label="${L('Original', 'Original')}"></div>
+        <form data-f="qAdd" novalidate style="display:grid;gap:10px"><div class="grid2"><input class="in" name="en" placeholder="${L('Quote', 'Frase')}" required maxlength="300" aria-label="${L('Quote', 'Frase')}"><input class="in" name="es" placeholder="${L('Original (optional)', 'Original (opcional)')}" maxlength="300" aria-label="${L('Original', 'Original')}"></div>
           <div class="row"><input class="in" name="a" placeholder="${L('Author', 'Autor')}" maxlength="80" aria-label="${L('Author', 'Autor')}"><input class="in" name="w" placeholder="${L('Work (optional)', 'Obra (opcional)')}" maxlength="80" aria-label="${L('Work', 'Obra')}"><button class="btn pri">${ic('plus', 16, '', 2.2)}${L('Add', 'Añadir')}</button></div></form>
         ${S.quotes.custom.length ? `<div class="ql" style="margin-top:12px">${S.quotes.custom.map((q, i) => `<div><p>“${esc(q.en)}” <small>— ${esc(q.a || L('Unknown', 'Anónimo'))}</small></p><button class="btn sm ic ghost" data-a="qDel" data-i="${i}" aria-label="${L('Delete', 'Borrar')}">${ic('x', 14)}</button></div>`).join('')}</div>` : ''}
       </div>
@@ -58,12 +58,16 @@ CH.stCur = el => { S.profile.currency = el.value; save(); toast(L(`Currency set 
 CH.stWork = el => { S.work.daily = clamp(+el.value || 3, 1, 50); save(); };
 CH.stFocus = el => { S.focus.len[el.dataset.m] = clamp(+el.value || 1, 1, 180); const f = S.focus.cur; if (f && !f.endAt && f.mode === el.dataset.m) f.left = S.focus.len[f.mode] * 60e3; save(); };
 F.geo = async (f, d) => {
-  const q = d.q?.trim(); if (!q) return; const box = $('#geoRes'); box.innerHTML = `<div class="faint" style="font-size:13px;padding:6px 2px">${L('Searching…', 'Buscando…')}</div>`;
+  const q = d.q?.trim(); if (!q) return fieldErr(f.q, L('Type a city name to search', 'Escribe el nombre de una ciudad'));
+  const box = $('#geoRes'), btn = $('button', f);
+  if (btn) { btn.classList.add('busy'); btn.disabled = true; }
+  box.innerHTML = `<div class="faint" style="font-size:13px;padding:6px 2px">${L('Searching…', 'Buscando…')}</div>`;
   try {
     const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${LANG}&format=json`); const j = await r.json();
     U.geo = j.results || [];
     box.innerHTML = U.geo.length ? U.geo.map((g, i) => `<button data-a="geoPick" data-i="${i}"><span>${esc(g.name)}</span><small>${esc([g.admin1, g.country].filter(Boolean).join(', '))}</small></button>`).join('') : `<div class="faint" style="font-size:13px;padding:6px 2px">${L('No places found.', 'No se ha encontrado ningún sitio.')}</div>`;
   } catch { box.innerHTML = `<div class="faint" style="font-size:13px;padding:6px 2px">${L('Can’t reach the search service — are you online?', 'No se puede buscar ahora mismo: ¿tienes conexión?')}</div>`; }
+  finally { if (btn) { btn.classList.remove('busy'); btn.disabled = false; } }
 };
 A.geoPick = el => { const g = U.geo[+el.dataset.i]; Object.assign(S.profile, { city: g.name, region: [g.admin1, g.country].filter(Boolean).join(', '), lat: g.latitude, lon: g.longitude }); save(); WX = null; loadWeather(); render(false); toast(L(`Weather set to ${g.name}`, `Tiempo de ${g.name}`), 'sun'); };
 A.stExport = () => {
@@ -84,7 +88,7 @@ A.stReset = el => {
   if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.innerHTML = `${ic('trash', 16)}${L('Tap again to erase', 'Pulsa otra vez para borrar')}`; el.classList.add('pri'); el.style.background = 'var(--red)'; el.style.color = '#fff'; setTimeout(() => { if (el.isConnected) { el.dataset.sure = ''; render(false); } }, 4000); return; }
   snapshot(); S = DEF(); if (MODE === 'cloud') S.profile.name = ACCOUNT?.name || ''; save(); applyTheme(); shell(); updateRail(true); render(false); toast(L('Everything erased', 'Todo borrado'), 'trash', { undo: true });
 };
-F.qAdd = (f, d) => { if (!d.en?.trim()) return; S.quotes.custom.push({ en: d.en.trim(), es: d.es.trim(), a: d.a.trim() || L('Unknown', 'Anónimo'), w: d.w.trim() }); save(); render(false); toast(L('Quote added to the rotation', 'Frase añadida a la rotación'), 'quote'); };
+F.qAdd = (f, d) => { if (!d.en?.trim()) return fieldErr(f.en, L('Write the quote text first', 'Escribe primero el texto de la frase')); S.quotes.custom.push({ en: d.en.trim(), es: d.es.trim(), a: d.a.trim() || L('Unknown', 'Anónimo'), w: d.w.trim() }); save(); render(false); toast(L('Quote added to the rotation', 'Frase añadida a la rotación'), 'quote'); };
 A.qDel = el => { snapshot(); S.quotes.custom.splice(+el.dataset.i, 1); U.qi = null; save(); render(false); toast(L('Quote removed', 'Frase quitada'), 'trash', { undo: true }); };
 
 P.account = () => {

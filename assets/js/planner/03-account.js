@@ -190,10 +190,12 @@ function welcomeHTML() {
 function showWelcome() {
   let w = $('#welcome'); if (!w) { w = document.createElement('div'); w.id = 'welcome'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'wTitle'); document.body.appendChild(w); }
   w.innerHTML = welcomeHTML(); w.className = 'on';
+  if (typeof pushFocus === 'function') pushFocus(w);
   if (!reduced()) $('.w-card', w).animate([{ opacity: 0, transform: 'translateY(16px) scale(.97)', filter: 'blur(10px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 700, delay: 150, easing: CB, fill: 'backwards' });
+  setTimeout(() => $('.w-btn', w)?.focus({ preventScroll: true }), 80);
 }
 function welcomeUI() { const w = $('#welcome'); if (w && !w.dataset.splash) w.innerHTML = welcomeHTML(); }
-function closeWelcome() { const w = $('#welcome'); if (!w || w.dataset.splash) return; w.classList.remove('on'); setTimeout(() => w.remove(), 450); }
+function closeWelcome() { const w = $('#welcome'); if (!w || w.dataset.splash) return; if (typeof popFocus === 'function') popFocus(w, false); w.classList.remove('on'); setTimeout(() => w.remove(), 450); }
 function splash(on) {
   let w = $('#welcome');
   if (on) { if (!w) { w = document.createElement('div'); w.id = 'welcome'; document.body.appendChild(w); } w.dataset.splash = 1; w.className = 'on'; w.innerHTML = `<div class="w-card glass w-splash"><div class="logo">${ic('logo', 26, '', 2)}</div><p>${L('Opening your planner…', 'Abriendo tu planner…')}</p><div class="w-spin"></div></div>`; }

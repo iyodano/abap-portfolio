@@ -10,7 +10,7 @@ PAGES.home = {
     </div><div class="acts"${U.hEdit && U.hActs ? ` style="min-width:${U.hActs.w}px;justify-content:flex-start"` : ''}>
       ${U.hEdit
         ? `<button class="btn pri" data-a="hDone" style="${U.hActs ? `min-width:${U.hActs.b}px;` : ''}justify-content:center">${ic('check', 16, '', 2.4)}${L('Done', 'Listo')}</button><button class="btn" data-a="wAdd">${ic('plus', 16, '', 2.2)}${L('Add widget', 'Añadir widget')}</button>`
-        : `<button class="btn ghost" data-a="hEdit">${ic('board', 17)}${L('Customize', 'Personalizar')}</button><button class="btn" data-a="planTomorrow">${ic('cal', 17)}${L('Plan tomorrow', 'Planificar mañana')}</button><button class="btn pri" data-a="newMenu">${ic('plus', 17, '', 2.2)}${L('Quick add', 'Añadir')}</button>`}
+        : `<button class="btn ghost" data-a="hEdit">${ic('board', 17)}${L('Customize', 'Personalizar')}</button><button class="btn" data-a="planTomorrow">${ic('cal', 17)}${L('Plan tomorrow', 'Planificar mañana')}</button>`}
     </div></div>
     ${U.hEdit ? `<div class="banner" data-in>${ic('board', 18)}<span>${homeMode() === 'free' ? L('<b>Days off layout.</b> ', '<b>Diseño de los días libres.</b> ') : L('<b>Work days layout.</b> ', '<b>Diseño de los días de trabajo.</b> ')}${L('Drag widgets to reorder them, pick a width at the top right, or tap the red button to remove one.', 'Arrastra los widgets para ordenarlos, elige su ancho arriba a la derecha o pulsa el botón rojo para quitar uno.')}</span><button class="btn sm ghost danger" data-a="wReset" style="margin-left:auto">${ic('reset', 14)}${L('Reset layout', 'Restablecer diseño')}</button></div>` : homeBanner()}
     <div class="g hgrid${U.hEdit ? ' editing' : ''}" data-list="home" data-group="home">${list.map(widgetHTML).join('')}</div>
@@ -19,6 +19,7 @@ PAGES.home = {
   mount() { if (!WX || Date.now() - WX.at > 15 * 60e3 || WX.lat !== S.profile.lat || WX.unit !== S.profile.unit) loadWeather(); },
 };
 A.clearSample = () => clearSample();
+A.hideBanner = () => { try { sessionStorage.setItem('dp.banHide', '1'); } catch { } U.banHide = true; flip(document.body, () => refresh('banner')); };
 A.planTomorrow = () => itemModal({ d: ymd(addDays(today(), 1)) });
 P.banner = () => homeBanner();
 function homeBanner() {
@@ -27,9 +28,12 @@ function homeBanner() {
 }
 function bannerInner() {
   if (MODE === 'cloud') return '';
+  let hidden = U.banHide; if (!hidden) try { hidden = sessionStorage.getItem('dp.banHide') === '1'; } catch { }
+  if (hidden) return '';
   const sign = cloudState !== 'off' ? `<button class="btn sm pri" data-a="signIn">${ic('user', 15)}${L('Sign in with Google', 'Entrar con Google')}</button>` : '';
-  if (S.sample) return `<div class="banner" data-in>${ic('info', 18)}<span>${L('This is a demo with sample data.', 'Esto es una demo con datos de ejemplo.')} ${sign ? L('Sign in to start your own planner — it syncs across your devices.', 'Entra para empezar tu propio planner: se sincroniza entre tus dispositivos.') : L('Clear it whenever you want to start your own.', 'Bórralos cuando quieras empezar el tuyo.')}</span>${sign}<button class="btn sm" data-a="clearSample">${L('Clear sample data', 'Borrar datos de ejemplo')}</button></div>`;
-  return sign ? `<div class="banner" data-in>${ic('cloud', 18)}<span>${L('Demo mode: your planner lives in this browser only. Sign in to keep it in sync on your phone and other computers.', 'Modo demo: tu planner vive solo en este navegador. Entra para tenerlo sincronizado en el móvil y en otros ordenadores.')}</span>${sign}</div>` : '';
+  const dismiss = `<button class="btn sm ic ghost" data-a="hideBanner" aria-label="${L('Hide notice for now', 'Ocultar aviso por ahora')}" title="${L('Hide for now', 'Ocultar por ahora')}">${ic('x', 15)}</button>`;
+  if (S.sample) return `<div class="banner" data-in>${ic('info', 18)}<span>${L('This is a demo with sample data.', 'Esto es una demo con datos de ejemplo.')} ${sign ? L('Sign in to start your own planner — it syncs across your devices.', 'Entra para empezar tu propio planner: se sincroniza entre tus dispositivos.') : L('Clear it whenever you want to start your own.', 'Bórralos cuando quieras empezar el tuyo.')}</span>${sign}<button class="btn sm" data-a="clearSample">${L('Clear sample data', 'Borrar datos de ejemplo')}</button>${dismiss}</div>`;
+  return sign ? `<div class="banner" data-in>${ic('cloud', 18)}<span>${L('Demo mode: your planner lives in this browser only. Sign in to keep it in sync on your phone and other computers.', 'Modo demo: tu planner vive solo en este navegador. Entra para tenerlo sincronizado en el móvil y en otros ordenadores.')}</span>${sign}${dismiss}</div>` : '';
 }
 
 /* ---------- widgets ---------- */
@@ -89,10 +93,12 @@ function decorateWidget(el, id) {
   el.className = (el.className.replace(/\b(s\d+|h-hab|h-up|w-(?:s|m|l|xl|f))\b/g, '').replace(/\s+/g, ' ').trim() + ' w-' + size);
   el.dataset.w = id; el.dataset.flip = 'w-' + id; el.style.setProperty('--tone', def.tone); el.style.setProperty('--tink', toneInk(def.tone));
   if (U.hEdit && cur === 'home') {
+    const list = homeW(), ix = list.findIndex(x => x.id === id);
     el.dataset.drag = id;
     el.insertAdjacentHTML('beforeend', `<div class="wshade"></div>
       <button class="wdel" data-a="wDel" data-w="${id}" aria-label="${L('Remove', 'Quitar')} ${esc(wn(id))}">${ic('minus', 14, '', 3)}</button>
-      <div class="wbar"><span class="wgrip">${ic('grip', 16)}</span><span class="wname">${esc(wn(id))}</span>
+      <div class="wbar"><span class="wgrip" aria-hidden="true">${ic('grip', 16)}</span><span class="wname">${esc(wn(id))}</span>
+      <span class="wmv" role="group" aria-label="${L('Reorder', 'Ordenar')} ${esc(wn(id))}"><button type="button" data-a="wMove" data-w="${id}" data-d="-1" aria-label="${L('Move earlier', 'Mover antes')}: ${esc(wn(id))}" title="${L('Move earlier', 'Mover antes')}"${ix <= 0 ? ' disabled' : ''}>${ic('cu', 14)}</button><button type="button" data-a="wMove" data-w="${id}" data-d="1" aria-label="${L('Move later', 'Mover después')}: ${esc(wn(id))}" title="${L('Move later', 'Mover después')}"${ix < 0 || ix >= list.length - 1 ? ' disabled' : ''}>${ic('cd', 14)}</button></span>
       ${sizeBtns(id, def, size)}</div>`);
   } else delete el.dataset.drag;
   return el;
@@ -112,6 +118,12 @@ A.hEdit = el => { const a = el?.closest?.('.acts'); U.hActs = a ? { w: Math.roun
 A.hDone = () => { U.hEdit = false; rehome(); toast(L('Home screen saved', 'Pantalla principal guardada'), 'check'); };
 A.wDel = el => { snapshot(); setHome(homeW().filter(w => w.id !== el.dataset.w)); rehome(); toast(L(`${wn(el.dataset.w)} removed`, `${wn(el.dataset.w)} quitado`), 'minus', { undo: true }); };
 A.wSize = el => { const l = homeW(), w = l.find(x => x.id === el.dataset.w); if (!w) return; w.size = el.dataset.s; setHome(l); rehome(); };
+A.wMove = el => {
+  const l = homeW(), id = el.dataset.w, d = +el.dataset.d, i = l.findIndex(x => x.id === id), j = i + d;
+  if (i < 0 || j < 0 || j >= l.length) return;
+  [l[i], l[j]] = [l[j], l[i]]; setHome(l); rehome();
+  setTimeout(() => $(`[data-a="wMove"][data-w="${id}"][data-d="${d}"]`)?.focus({ preventScroll: true }), 40);
+};
 A.wReset = el => {
   if (!el?.classList.contains('sure')) { el?.classList.add('sure'); if (el) { el.lastChild.textContent = L('Tap again to reset', 'Pulsa otra vez para restablecer'); clearTimeout(U.wrT); U.wrT = setTimeout(() => { if (el.isConnected) { el.classList.remove('sure'); el.lastChild.textContent = L('Reset layout', 'Restablecer diseño'); } }, 3000); } return; }
   snapshot(); setHome(null); rehome(); toast(L('Default layout restored', 'Diseño por defecto restaurado'), 'reset', { undo: true });
@@ -152,6 +164,8 @@ try { WX = JSON.parse(localStorage.getItem('dp.wx') || 'null'); } catch { }
 const WMO = c => c === 0 ? [L('Clear', 'Despejado'), 'sun'] : c <= 2 ? [L('Partly cloudy', 'Parcialmente nublado'), 'pcloud'] : c === 3 ? [L('Overcast', 'Cubierto'), 'cloud'] : c <= 48 ? [L('Fog', 'Niebla'), 'fog'] : c <= 57 ? [L('Drizzle', 'Llovizna'), 'rain'] : c <= 67 ? [L('Rain', 'Lluvia'), 'rain'] : c <= 77 ? [L('Snow', 'Nieve'), 'snow'] : c <= 82 ? [L('Showers', 'Chubascos'), 'rain'] : c <= 86 ? [L('Snow showers', 'Chubascos de nieve'), 'snow'] : [L('Thunderstorm', 'Tormenta'), 'storm'];
 async function loadWeather(force) {
   if (U.wxBusy) return; U.wxBusy = true; U.wxErr = false;
+  const wxBtns = $$('[data-a="wxRefresh"]'); wxBtns.forEach(b => b.classList.add('busy'));
+  if (cur === 'home' && !WX) refresh('wxchip');
   const p = S.profile;
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=auto&forecast_days=5${p.unit === 'F' ? '&temperature_unit=fahrenheit&wind_speed_unit=mph' : ''}`;
@@ -161,12 +175,19 @@ async function loadWeather(force) {
     try { localStorage.setItem('dp.wx', JSON.stringify(WX)); } catch { }
   } catch (e) { U.wxErr = true; }
   U.wxBusy = false;
+  $$('[data-a="wxRefresh"]').forEach(b => b.classList.remove('busy'));
+  const m = $('#modal .wxm');
+  if (m) { const t = document.createElement('template'); t.innerHTML = P.wx().trim(); const w = t.content.querySelector('.wx'); w?.querySelector('.ch')?.remove(); m.innerHTML = w ? w.innerHTML : ''; }
   if (force || cur === 'home') { refresh('wx', 'wxchip'); const c = $('[data-part="wx"]'); if (c && !reduced()) c.querySelector('.now')?.animate([{ opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 600, easing: CB }); }
 }
 A.wxRefresh = () => loadWeather(true);
 /* the weather as a small chip next to the greeting; tap it for the forecast */
 P.wxchip = () => {
-  if (!WX || WX.lat !== S.profile.lat || !WX.cur) return '<span data-part="wxchip" hidden></span>';
+  if (!WX || WX.lat !== S.profile.lat || !WX.cur) {
+    if (U.wxBusy) return `<span class="wxc busy" data-part="wxchip" aria-live="off">${ic('sun', 15)}<span>${L('Loading weather…', 'Cargando tiempo…')}</span></span>`;
+    if (U.wxErr) return `<button class="wxc err" data-part="wxchip" data-a="wxRefresh" aria-label="${L('Weather unavailable. Tap to retry', 'Tiempo no disponible. Pulsa para reintentar')}">${ic('cloud', 15)}<span>${L('Weather offline · retry', 'Sin tiempo · reintentar')}</span></button>`;
+    return '<span data-part="wxchip" hidden></span>';
+  }
   const c = WX.cur, [cond, i0] = WMO(c.weather_code), icn = !c.is_day ? (i0 === 'sun' ? 'moon' : i0 === 'pcloud' ? 'pmoon' : i0) : i0;
   return `<button class="wxc" data-part="wxchip" data-a="wxShow" title="${esc(cond)}" aria-label="${L('Weather', 'El tiempo')}: ${Math.round(c.temperature_2m)}°, ${esc(cond)}, ${esc(S.profile.city)}">${ic(icn, 17)}<b>${Math.round(c.temperature_2m)}°</b><span>${esc(S.profile.city)}</span></button>`;
 };
@@ -324,10 +345,12 @@ IN.gQ = el => { const p = $(`#gQP-${el.dataset.ctx}`); if (!p) return; const v =
 A.gMove = el => { const k = el.dataset.k, to = k === tkey() ? ymd(addDays(today(), 1)) : tkey(); const n = moveUnfinished(k, to); regoal(); toast(L(`${n} goal${n > 1 ? 's' : ''} moved to ${relDay(to).toLowerCase()}`, `${n} meta${n > 1 ? 's' : ''} movida${n > 1 ? 's' : ''} a ${relDay(to).toLowerCase()}`), 'right'); };
 CH.gDate = el => { const lab = el.parentElement.querySelector('span'); if (el.value) lab.textContent = shortDay(el.value); const rs = el.form.rule; if (rs && el.value) { const v = rs.value; rs.innerHTML = RULES(pd(el.value)).map(([a, b]) => `<option value="${a}">${b}</option>`).join(''); rs.value = v[0] === 'w' ? 'w' + pd(el.value).getDay() : v; } };
 F.addGoal = (f, d) => {
-  if (!d.text?.trim()) { f.text.focus(); return; }
-  const key = d.date || U.sel || tkey(), r = saveItem(parseQuick(d.text, { defDate: key }));
+  if (!d.text?.trim()) return fieldErr(f.text, L('Write a task or appointment first', 'Escribe primero una tarea o una cita'));
+  const key = d.date || U.sel || tkey(), p = parseQuick(d.text, { defDate: key });
+  if (!p.t) return fieldErr(f.text, L('Add a title as well as the date or time', 'Añade un título además de la fecha u hora'));
+  const r = saveItem(p);
   if (!r) { f.text.focus(); return; }
-  agendaRefresh(); regoal(); savedToast(r); const inp = document.getElementById(`gIn-${f.dataset.ctx}`); if (inp) { inp.value = ''; inp.focus(); } const p = $(`#gQP-${f.dataset.ctx}`); if (p) { p.textContent = ''; p.classList.remove('on'); }
+  agendaRefresh(); regoal(); savedToast(r); const inp = document.getElementById(`gIn-${f.dataset.ctx}`); if (inp) { inp.value = ''; inp.focus(); } const p2 = $(`#gQP-${f.dataset.ctx}`); if (p2) { p2.textContent = ''; p2.classList.remove('on'); }
 };
 /* long-term goals: for a month or a whole year */
 function goalModal(o = {}) {
@@ -338,8 +361,8 @@ function goalModal(o = {}) {
     <label class="f">${L('Month (or any day in it)', 'Mes (o cualquier día de él)')}<input class="in" type="date" name="date" value="${key}"></label>
     <div class="faint" style="font-size:13px">${L('Day-to-day things are tasks: add them in Your agenda or the Planner.', 'Lo del día a día son tareas: añádelas en Tu agenda o en el Planificador.')}</div>`,
     {
-      submit: L('Add goal', 'Añadir meta'), onSubmit: v => {
-        if (!v.text.trim()) return false;
+      submit: L('Add goal', 'Añadir meta'), onSubmit: (v, f) => {
+        if (!v.text.trim()) return fieldErr(f.text, L('Write what you want to achieve', 'Escribe qué quieres conseguir'));
         const k = v.date || key;
         if (v.scope === 'year') { listGoals('yearGoals', k.slice(0, 4)).push({ id: uid(), text: v.text.trim(), done: false }); save(); toast(L(`Added to ${k.slice(0, 4)} goals`, `Añadida a las metas de ${k.slice(0, 4)}`), 'flag'); }
         else { listGoals('monthGoals', k.slice(0, 7)).push({ id: uid(), text: v.text.trim(), done: false }); save(); toast(L(`Added to ${fd(k, { month: 'long', year: 'numeric' })} goals`, `Añadida a las metas de ${fd(k, { month: 'long', year: 'numeric' })}`), 'flag'); }
@@ -398,7 +421,7 @@ P.worknow = () => {
   return `<div class="card s5" data-part="worknow">
     <div class="ch"><h3>${ic('work', 17)}${L('Work', 'Trabajo')}</h3><a class="lnk" href="#work" data-go="work">${L('Open board', 'Abrir tablero')} ${ic('right', 14)}</a></div>
     <div class="stats3"><div><b data-count="${doing.length}">${doing.length}</b><span>${nm(STATUS.doing)}</span></div><div><b data-count="${todo.length}">${todo.length}</b><span>${nm(STATUS.todo)}</span></div><div><b data-count="${doneT}">${doneT}</b><span>${L('Done today', 'Hechos hoy')}</span></div></div>
-    ${list.length ? `<div class="wn">${list.map(t => `<div class="it" data-a="openTk" data-id="${t.id}">
+    ${list.length ? `<div class="wn">${list.map(t => `<div class="it" data-a="openTk" data-id="${t.id}" role="button" tabindex="0">
       ${labById(t.lab) ? `<i class="wlab${t.status === 'doing' ? ' on' : ''}" style="--lc:${labById(t.lab).c}"></i>` : t.status === 'doing' ? '<i class="live"></i>' : `<i style="width:8px;height:8px;border-radius:50%;background:${PRI[t.priority].c};flex:none"></i>`}
       <div class="tt"><div>${esc(t.title)}</div><small class="mono">${esc(tcode(t))} · ${labById(t.lab) ? esc(labById(t.lab).n) + ' · ' : ''}${nm(PRI[t.priority])}</small></div>
       ${t.status === 'doing' ? `<span class="mono nowrap" style="font-size:13px;color:#7cc0ff" data-timer="${t.id}"><span>${hms(spentMs(t))}</span></span>` : `<span class="faint nowrap" style="font-size:12.5px">${t.due ? L('Due ', 'Vence: ') + esc(relDay(t.due)) : ''}</span>`}

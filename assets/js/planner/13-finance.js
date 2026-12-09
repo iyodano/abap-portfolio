@@ -22,7 +22,7 @@ P.fhead = () => {
     : L(`<b class="down">${money(sp - b)} over</b> your ${money(b)} budget ${when}`, `<b class="down">${money(sp - b)} por encima</b> de tu presupuesto de ${money(b)} ${when}`))
     : L(`${money(sp)} spent ${when}`, `${money(sp)} gastados ${when}`);
   return `<div class="ph" data-part="fhead"><div><h1 data-reveal>${L('Finance', 'Finanzas')}</h1><p>${line}</p></div>
-    <div class="acts"><div class="seg" style="padding:3px 4px"><button data-a="fNav" data-d="-1" aria-label="${L('Previous period', 'Periodo anterior')}">${ic('cl', 16)}</button><button class="on" data-a="fNav" data-d="0" style="min-width:150px;justify-content:center" title="${p.pay ? L('Pay day to pay day', 'De cobro a cobro') : ''}">${p.pay ? ic('coins', 14) : ''}${esc(lab)}</button><button data-a="fNav" data-d="1" aria-label="${L('Next period', 'Periodo siguiente')}">${ic('cr', 16)}</button></div>
+    <div class="acts"><div class="seg fper-seg" style="padding:3px 4px"><button data-a="fNav" data-d="-1" aria-label="${L('Previous period', 'Periodo anterior')}">${ic('cl', 16)}</button><button class="on" data-a="fNav" data-d="0" style="min-width:150px;justify-content:center" title="${p.pay ? L('Pay day to pay day', 'De cobro a cobro') : ''}">${p.pay ? ic('coins', 14) : ''}${esc(lab)}</button><button data-a="fNav" data-d="1" aria-label="${L('Next period', 'Periodo siguiente')}">${ic('cr', 16)}</button></div>
     <button class="btn" data-a="svMove" title="${L('Move money from what you have available into a savings goal', 'Pasa dinero de lo disponible a una meta de ahorro')}">${ic('coins', 17)}${L('Save', 'Ahorrar')}</button><button class="btn pri" data-a="addTx">${ic('plus', 17, '', 2.2)}${L('Add', 'Añadir')}</button></div></div>`;
 };
 A.fTab = el => { if ((U.ftab || 'money') === el.dataset.v) return; U.ftab = el.dataset.v; A.segPick(el); setTimeout(() => { render(false); enter($('#view .g')?.parentElement || $('#view')); }, 150); };
@@ -47,7 +47,12 @@ P.fkpi = () => {
   const kp = [
     ['wallet', L('Spent', 'Gastado'), sp, S.budget ? L(`<b>${Math.round(sp / S.budget * 100)}%</b> of budget`, `<b>${Math.round(sp / S.budget * 100)}%</b> del presupuesto`) : ''],
     ['trend', L('Income', 'Ingresos'), inc, L(`${np} payment${np === 1 ? '' : 's'}`, `${np} pago${np === 1 ? '' : 's'}`)],
-    S.fin.carry ? ['coins', L('Available', 'Disponible'), avail, [car ? L(`incl. <b class="${car >= 0 ? 'up' : 'down'}">${car >= 0 ? '+' : '−'}${money(Math.abs(car))}</b> carried over`, `incluye <b class="${car >= 0 ? 'up' : 'down'}">${car >= 0 ? '+' : '−'}${money(Math.abs(car))}</b> del periodo anterior`) : L('income − spending', 'ingresos − gastos'), sv ? L(`<b class="sav">${money(sv)}</b> saved`, `<b class="sav">${money(sv)}</b> a ahorro`) : '', fx ? L(`<b>${money(fx)}</b> of fixed costs to come`, `<b>${money(fx)}</b> de fijos por cobrar`) : '', cm && avail - fx > 0 ? L(`${money((avail - fx) / left)}/day`, `${money((avail - fx) / left)}/día`) : ''].filter(Boolean).join(' · ')]
+    S.fin.carry ? ['coins', L('Available', 'Disponible'), avail, car || sv || fx || (cm && avail - fx > 0) ? `<span class="kvs">${car ? '' : `<span class="kvn">${L('income − spending', 'ingresos − gastos')}</span>`}${[
+        car ? [L('Carried over', 'Del anterior'), `<b class="${car >= 0 ? 'up' : 'down'}">${car >= 0 ? '+' : '−'}${money(Math.abs(car))}</b>`] : null,
+        sv ? [L('Saved', 'A ahorro'), `<b class="sav">${money(sv)}</b>`] : null,
+        fx ? [L('Fixed to come', 'Fijos por cobrar'), `<b>${money(fx)}</b>`] : null,
+        cm && avail - fx > 0 ? [L('Per day', 'Al día'), `<b>${money((avail - fx) / left)}</b>`] : null,
+      ].filter(Boolean).map(([k, v]) => `<span class="kv"><span>${k}</span>${v}</span>`).join('')}</span>` : L('income − spending', 'ingresos − gastos')]
       : ['coins', L('Net', 'Neto'), inc - sp, inc ? `<b class="${inc - sp >= 0 ? 'up' : 'down'}">${Math.round((inc - sp) / inc * 100)}%</b> ${L('of income kept', 'de los ingresos ahorrado')}` : ''],
     ['clock', L('Daily average', 'Media diaria'), avg, pavg ? `<b class="${avg <= pavg ? 'up' : 'down'}">${avg <= pavg ? '↓' : '↑'} ${Math.abs(Math.round((avg - pavg) / pavg * 100))}%</b> ${p.pay ? L('vs last period', 'vs el periodo anterior') : L('vs last month', 'vs el mes pasado')}` : ''],
   ];
@@ -68,7 +73,7 @@ DRAW.pace = (el, first) => {
   const line = a => a.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
   const xt = [...new Set([0, Math.round((n - 1) * .25), Math.round((n - 1) * .5), Math.round((n - 1) * .75), n - 1])];
   svg.innerHTML = `<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".32"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs>
-    <g class="axis">${ticks.map(v => `<line x1="${Lp}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.06)"/>${small ? '' : `<text x="${Lp - 10}" y="${Y(v) + 4}" text-anchor="end">${esc(shortMoney(v))}</text>`}`).join('')}
+    <g class="axis">${ticks.map(v => `<line x1="${Lp}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.06)"/>${small ? (v > 0 ? `<text x="${Lp + 2}" y="${Y(v) - 4}" text-anchor="start" font-size="10.5">${esc(shortMoney(v))}</text>` : '') : `<text x="${Lp - 10}" y="${Y(v) + 4}" text-anchor="end">${esc(shortMoney(v))}</text>`}`).join('')}
     ${xt.map(i => { const d = addDays(pd(p.s), i); return `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${p.pay && (i === 0 || d.getDate() === 1) ? fd(d, { day: 'numeric', month: 'short' }).replace('.', '') : d.getDate()}</text>`; }).join('')}</g>
     ${S.budget ? `<path d="M${X(0)},${Y(0)}L${X(n - 1)},${Y(S.budget)}" stroke="rgba(255,214,10,.75)" stroke-width="1.6" stroke-dasharray="5 6" fill="none"/>` : ''}
     <path d="${line(prev.slice(0, n))}" stroke="rgba(255,255,255,.32)" stroke-width="1.8" fill="none"/>
@@ -81,25 +86,25 @@ P.cats = () => {
   const ex = txP(fper()).filter(t => t.type === 'exp'), tot = sum(ex, t => t.amt);
   const by = Object.entries(ex.reduce((a, t) => (a[t.cat] = (a[t.cat] || 0) + t.amt, a), {})).sort((a, b) => b[1] - a[1]);
   return `<div class="card s4" data-part="cats"><div class="ch"><h3>${ic('tag', 17)}${L('By category', 'Por categoría')}</h3><span class="faint" style="font-size:13px">${L(`${by.length} categories`, `${by.length} categorías`)}</span></div>
-    ${by.length ? `<div class="catrows" style="margin-top:0;gap:12px">${by.map(([c, v]) => `<div class="catrow" style="cursor:pointer" data-a="txFilter" data-c="${c}"><span class="nm"><i style="background:${CAT[c]?.c}"></i>${esc(catName(c))}</span><span class="am">${money(v)} <span class="faint" style="font-weight:500">${Math.round(v / tot * 100)}%</span></span><div class="bar thin"><i style="width:${v / by[0][1] * 100}%;background:${CAT[c]?.c};box-shadow:0 0 10px ${CAT[c]?.c}55"></i></div></div>`).join('')}</div>` : `<div class="empty">${fper().pay ? L('No spending this period.', 'Sin gastos en este periodo.') : L('No spending this month.', 'Sin gastos este mes.')}</div>`}</div>`;
+    ${by.length ? `<div class="catrows" style="margin-top:0;gap:12px">${by.map(([c, v]) => `<div class="catrow${U.txc === c ? ' on' : ''}" style="cursor:pointer" data-a="txFilter" data-c="${c}" role="button" tabindex="0" aria-pressed="${U.txc === c}"><span class="nm"><i style="background:${CAT[c]?.c}"></i>${esc(catName(c))}</span><span class="am">${money(v)} <span class="faint" style="font-weight:500">${Math.round(v / tot * 100)}%</span></span><div class="bar thin"><i style="width:${v / by[0][1] * 100}%;background:${CAT[c]?.c};box-shadow:0 0 10px ${CAT[c]?.c}55"></i></div></div>`).join('')}</div>` : `<div class="empty">${fper().pay ? L('No spending this period.', 'Sin gastos en este periodo.') : L('No spending this month.', 'Sin gastos este mes.')}</div>`}</div>`;
 };
-A.txFilter = el => { U.txc = U.txc === el.dataset.c ? '' : el.dataset.c; refresh('txlist'); $('[data-part="txlist"]')?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); };
+A.txFilter = el => { U.txc = U.txc === el.dataset.c ? '' : el.dataset.c; refresh('cats', 'txlist'); $('[data-part="txlist"]')?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); };
 P.txlist = () => {
   const p = fper(), list = txP(p).filter(t => !U.txc || t.cat === U.txc).sort((a, b) => b.date.localeCompare(a.date) || (b.amt - a.amt));
   const total = list.length; const shown = U.txAll ? list : list.slice(0, 14);
   const days = [...new Set(shown.map(t => t.date))], mn = p.pay ? perLabel(p) : fd(p.s, { month: 'long' });
   return `<div class="card s8" data-part="txlist"><div class="ch"><h3>${ic('queue', 17)}${L('Transactions', 'Movimientos')}</h3><span class="r">
     <select class="in sm" style="width:auto" data-ch="txc" aria-label="${L('Filter', 'Filtrar')}"><option value="">${L('All categories', 'Todas las categorías')}</option>${[...EXP, ...INC].map(c => `<option value="${c.k}"${U.txc === c.k ? ' selected' : ''}>${nm(c)}</option>`).join('')}<option value="savings"${U.txc === 'savings' ? ' selected' : ''}>${L('Savings', 'Ahorro')}</option></select></span></div>
-    ${list.length ? `<div class="txl">${days.map(d => { const dl = shown.filter(t => t.date === d), ds = sum(dl.filter(t => t.type === 'exp'), t => t.amt); return `<div class="txd"><span>${esc(relDay(d))}</span><span>${ds ? '−' + money(ds, 2) : ''}</span></div>${dl.map(t => { if (t.type === 'sav') return svRow(t); const c = CAT[t.cat] || CAT.other, cn = nm(c); return `<div class="tx" data-flip="${t.id}" data-a="txEdit" data-id="${t.id}" role="button" tabindex="0" title="${L('Edit', 'Editar')}"><span class="ci" style="background:${c.c}22;color:${c.c};box-shadow:inset 0 0 0 1px ${c.c}44">${esc(cn.slice(0, 2))}</span><div class="nm"><div>${esc(t.note || cn)}</div><small>${esc(cn)}${t.sub && S.subs.some(x => x.id === t.sub) ? `<span class="txfix">${ic('repeat', 11)}${L('Fixed', 'Fijo')}</span>` : ''}</small></div><span class="am ${t.type}">${t.type === 'inc' ? '+' : '−'}${money(t.amt, 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`; }).join('')}`; }).join('')}</div>${total > 14 ? `<div class="row end" style="margin-top:10px"><button class="btn sm ghost" data-a="txAll">${U.txAll ? L('Show fewer', 'Ver menos') : L(`Show all ${total}`, `Ver los ${total}`)}${ic(U.txAll ? 'cu' : 'cd', 14)}</button></div>` : ''}`
+    ${list.length ? `<div class="txl">${days.map(d => { const dl = shown.filter(t => t.date === d), ds = sum(dl.filter(t => t.type === 'exp'), t => t.amt); return `<div class="txd"><span>${esc(relDay(d))}</span><span>${ds ? '−' + money(ds, 2) : ''}</span></div>${dl.map(t => { if (t.type === 'sav') return svRow(t); const c = CAT[t.cat] || CAT.other, cn = nm(c); return `<div class="tx" data-flip="${t.id}" data-a="txEdit" data-id="${t.id}" title="${L('Edit', 'Editar')}"><button class="hitb" data-a="txEdit" data-id="${t.id}">${L('Edit', 'Editar')}: ${esc(t.note || cn)}</button><span class="ci" style="background:${c.c}22;color:${c.c};box-shadow:inset 0 0 0 1px ${c.c}44">${esc(cn.slice(0, 2))}</span><div class="nm"><div>${esc(t.note || cn)}</div><small>${esc(cn)}${t.sub && S.subs.some(x => x.id === t.sub) ? `<span class="txfix">${ic('repeat', 11)}${L('Fixed', 'Fijo')}</span>` : ''}</small></div><span class="am ${t.type}">${t.type === 'inc' ? '+' : '−'}${money(t.amt, 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`; }).join('')}`; }).join('')}</div>${total > 14 ? `<div class="row end" style="margin-top:10px"><button class="btn sm ghost" data-a="txAll">${U.txAll ? L('Show fewer', 'Ver menos') : L(`Show all ${total}`, `Ver los ${total}`)}${ic(U.txAll ? 'cu' : 'cd', 14)}</button></div>` : ''}`
       : `<div class="empty">${ic('wallet', 28)}${U.txc ? L(`No transactions in this category for ${mn}.`, `No hay movimientos de esta categoría en ${mn}.`) : L(`No transactions for ${mn}.`, `No hay movimientos en ${mn}.`)}</div>`}</div>`;
 };
 A.txAll = () => { U.txAll = !U.txAll; flip(document.body, () => refresh('txlist')); };
-CH.txc = el => { U.txc = el.value; refresh('txlist'); };
+CH.txc = el => { U.txc = el.value; refresh('cats', 'txlist'); };
 const financeParts = () => ['fhead', 'fkpi', 'pace', 'cats', 'txlist', 'm6', 'money', 'fixsnap'];
 /* a transfer to or from savings, in the list of transactions */
 function svRow(t) {
   const g = S.savings.find(x => x.id === t.goal), c = g?.c || '#64D2FF', inn = t.amt >= 0;
-  return `<div class="tx sav" data-flip="${t.id}" data-a="txEdit" data-id="${t.id}" role="button" tabindex="0" title="${L('Edit', 'Editar')}"><span class="ci" style="background:${c}22;color:${c};box-shadow:inset 0 0 0 1px ${c}44">${ic('coins', 16)}</span><div class="nm"><div>${inn ? L('To savings', 'A ahorro') : L('From savings', 'Desde ahorro')} · ${esc(g?.n || t.note || '')}</div><small>${L('Not spending', 'No es gasto')}</small></div><span class="am sav" style="color:${c}">${inn ? '→ ' : '← '}${money(Math.abs(t.amt), 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`;
+  return `<div class="tx sav" data-flip="${t.id}" data-a="txEdit" data-id="${t.id}" title="${L('Edit', 'Editar')}"><button class="hitb" data-a="txEdit" data-id="${t.id}">${L('Edit', 'Editar')}: ${inn ? L('To savings', 'A ahorro') : L('From savings', 'Desde ahorro')}</button><span class="ci" style="background:${c}22;color:${c};box-shadow:inset 0 0 0 1px ${c}44">${ic('coins', 16)}</span><div class="nm"><div>${inn ? L('To savings', 'A ahorro') : L('From savings', 'Desde ahorro')} · ${esc(g?.n || t.note || '')}</div><small>${L('Not spending', 'No es gasto')}</small></div><span class="am sav" style="color:${c}">${inn ? '→ ' : '← '}${money(Math.abs(t.amt), 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`;
 }
 A.txDel = el => { snapshot(); const t = S.tx.find(x => x.id === el.dataset.id); S.tx = S.tx.filter(x => x !== t); const sb = t?.sub && S.subs.find(x => x.id === t.sub); if (sb && t.sk && !(sb.skip ||= []).includes(t.sk)) sb.skip.push(t.sk); if (t?.type === 'sav') { const g = S.savings.find(x => x.id === t.goal); if (g) g.hist = g.hist.filter(h => h.tx !== t.id); } save(); flip(document.body, () => refresh(...financeParts(), ...svParts())); toast(t?.type === 'sav' ? L('Transfer undone — the money is available again', 'Traspaso deshecho: el dinero vuelve a estar disponible') : L('Transaction deleted', 'Movimiento borrado'), 'trash', { undo: true }); };
 const catOptions = (type, sel) => (type === 'inc' ? INC : EXP).map(c => `<option value="${c.k}"${c.k === sel ? ' selected' : ''}>${nm(c)}</option>`).join('');
@@ -120,10 +125,10 @@ function addTx(v) {
 }
 P.txform = () => {
   const p = fper(), d = isCurP(p) ? tkey() : p.s;
-  return `<form class="card" data-part="txform" data-f="txAdd"><div class="ch"><h3>${ic('plus', 17)}${L('Add transaction', 'Añadir movimiento')}</h3></div><div style="display:grid;gap:12px">${txFields('exp', d)}<button class="btn pri">${ic('plus', 16, '', 2.2)}${L('Add', 'Añadir')}</button></div></form>`;
+  return `<form class="card" data-part="txform" data-f="txAdd" novalidate><div class="ch"><h3>${ic('plus', 17)}${L('Add transaction', 'Añadir movimiento')}</h3></div><div style="display:grid;gap:12px">${txFields('exp', d)}<button class="btn pri">${ic('plus', 16, '', 2.2)}${L('Add', 'Añadir')}</button></div></form>`;
 };
-F.txAdd = (f, v) => { if (!addTx(v)) { f.amt.focus(); f.amt.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 260 }); return; } f.amt.value = ''; f.note.value = ''; flip(document.body, () => refresh(...financeParts())); setTimeout(() => $('[data-part="txform"] [name=amt]')?.focus(), 0); };
-function txModal(type = 'exp') { modal(type === 'inc' ? L('Log income', 'Apuntar un ingreso') : L('Log an expense', 'Apuntar un gasto'), txFields(type, tkey()), { submit: L('Add', 'Añadir'), onSubmit: v => { if (!addTx(v)) return false; if (cur === 'finance') flip(document.body, () => refresh(...financeParts())); else refresh('money'); } }); }
+F.txAdd = (f, v) => { if (!addTx(v)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0')); f.amt.value = ''; f.note.value = ''; flip(document.body, () => refresh(...financeParts())); setTimeout(() => $('[data-part="txform"] [name=amt]')?.focus(), 0); };
+function txModal(type = 'exp') { modal(type === 'inc' ? L('Log income', 'Apuntar un ingreso') : L('Log an expense', 'Apuntar un gasto'), txFields(type, tkey()), { submit: L('Add', 'Añadir'), onSubmit: (v, f) => { if (!addTx(v)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0')); if (cur === 'finance') flip(document.body, () => refresh(...financeParts())); else refresh('money'); } }); }
 /* ---------- editing what you logged ----------
    Tap any movement to fix it. A charge logged by a subscription or fixed expense only changes here, and a transfer
    to savings keeps its goal's history in step. */
@@ -136,8 +141,8 @@ function txEditModal(t) {
   const sb = t.sub && S.subs.find(x => x.id === t.sub);
   modal(L('Edit transaction', 'Editar movimiento'), txFields(t.type, t.date, t) + (sb ? `<div class="mnote">${ic('repeat', 14)}<span>${L(`Logged on its own by <b>${esc(sb.n)}</b>. Changes here only touch this charge; to change every month, edit it in <b>Fixed</b>.`, `Lo apuntó solo <b>${esc(sb.n)}</b>. Lo que cambies aquí solo afecta a este cobro; para cambiar todos los meses, edítalo en <b>Fijos</b>.`)}</span></div>` : ''), {
     submit: L('Save', 'Guardar'), extra: del,
-    onSubmit: v => {
-      const amt = parseAmt(v.amt); if (!(amt > 0)) { $('#modal [name=amt]')?.focus(); return false; }
+    onSubmit: (v, f) => {
+      const amt = parseAmt(v.amt); if (!(amt > 0)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0'));
       snapshot(); Object.assign(t, { type: v.type || t.type, cat: v.cat, amt: Math.round(amt * 100) / 100, date: v.date || t.date, note: (v.note || '').trim() }); save(); moneyRefresh();
       toast(L('Transaction updated', 'Movimiento actualizado'), 'check', { undo: true });
     },
@@ -151,8 +156,8 @@ function savEditModal(t, del) {
     <label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="date" value="${t.date}"></label></div>
     <label class="f">${out ? L('From', 'Desde') : L('Into', 'A la meta')}<select class="in" name="goal">${S.savings.map(g => `<option value="${g.id}"${g.id === t.goal ? ' selected' : ''}>${esc(g.n)}</option>`).join('')}</select></label>`, {
     submit: L('Save', 'Guardar'), extra: del,
-    onSubmit: v => {
-      const a = parseAmt(v.amt); if (!(a > 0)) { $('#modal [name=amt]')?.focus(); return false; }
+    onSubmit: (v, f) => {
+      const a = parseAmt(v.amt); if (!(a > 0)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0'));
       snapshot();
       const was = S.savings.find(g => g.id === t.goal), to = S.savings.find(g => g.id === v.goal) || was, amt = Math.round(a * 100) / 100 * (out ? -1 : 1);
       if (was) was.hist = was.hist.filter(h => h.tx !== t.id);

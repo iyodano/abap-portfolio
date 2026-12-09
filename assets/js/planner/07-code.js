@@ -126,6 +126,7 @@ function codeEditor(o) {
       <div class="ce-ed"><pre class="ce-hl" id="nHl" aria-hidden="true"></pre><textarea id="nTa" class="ce-ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="${wrap ? 'soft' : 'off'}" aria-label="${esc(o.label)}" placeholder="${esc(o.placeholder)}"></textarea></div></div></div>
     <div class="nf"><span id="nCount"></span><span id="nWarn"></span><span class="sp"></span><span class="nhint">${L('Tab indents · Esc closes', 'Tab sangra · Esc cierra')}</span></div>`;
   document.body.appendChild(n); scrim(closeNotes);
+  if (typeof pushFocus === 'function') pushFocus(n);
   const ta = $('#nTa', n), text = cleanCode(o.text || '');
   ta.value = text; if (text !== (o.text || '')) NT.dirty = true;          // notes pasted before v20 lose their padding too
   ta.addEventListener('input', nInput); ta.addEventListener('keydown', nKeys); ta.addEventListener('paste', nPaste);
@@ -216,6 +217,7 @@ function closeNotes() {
   clearTimeout(NT?.timer); nSave();
   const was = NT; NT = null;
   n.id = ''; unscrim();
+  if (typeof popFocus === 'function') popFocus(n, true);
   if (was?.kind === 'note') { clearTimeout(was.tt); const c = S.pnotes.find(x => x.id === was.id); if (c && !c.t.trim() && !c.b.trim()) S.pnotes = S.pnotes.filter(x => x !== c); save(); }   // an empty code note isn't kept
   const done = () => { n.remove(); if (was?.kind === 'ticket') { if (cur === 'work') flip(document.body, () => refresh('wbody')); if (was.back) setTimeout(() => openTicket(was.id), 60); } else if (was?.kind === 'note') notesRefresh(cur === 'notes'); };
   if (reduced()) return done();

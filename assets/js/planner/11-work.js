@@ -26,7 +26,7 @@ PAGES.work = {
       <div class="seg" id="segWView"><button class="${S.work.view === 'queue' ? 'on' : ''}" data-a="wView" data-v="queue">${ic('queue', 16)}${L('Queue', 'Cola')}</button><button class="${S.work.view === 'board' ? 'on' : ''}" data-a="wView" data-v="board">${ic('board', 16)}${L('Board', 'Tablero')}</button></div>
       ${labFilter()}
       <span class="sp"></span>
-      <input class="in" id="wSearch" placeholder="${L('Search code, title, tag…', 'Buscar código, título, etiqueta…')}" data-inp="wSearch" value="${esc(U.wq || '')}" aria-label="${L('Search tickets', 'Buscar tickets')}">
+      <div class="sbox"><input class="in" id="wSearch" placeholder="${L('Search code, title, tag…', 'Buscar código, título, etiqueta…')}" data-inp="wSearch" value="${esc(U.wq || '')}" aria-label="${L('Search tickets', 'Buscar tickets')}"><button type="button" class="sclr${U.wq ? '' : ' hide'}" id="wSearchClr" data-a="wSearchClr" aria-label="${L('Clear search', 'Limpiar búsqueda')}">${ic('x', 15)}</button></div>
       <select class="in" style="width:auto;height:38px" data-ch="wSort" aria-label="${L('Sort', 'Ordenar')}">${Object.entries(SORTS).map(([k, n]) => `<option value="${k}"${S.work.sort === k ? ' selected' : ''}>${L('Sort', 'Orden')}: ${L(...n)}</option>`).join('')}</select>
     </div>
     ${P.wbody()}`;
@@ -55,13 +55,19 @@ P.wkpi = () => {
 };
 P.wbody = () => {
   const vis = visTickets(), drop = L('Drop here', 'Suelta aquí');
+  const filtered = !!((U.wq || '').trim() || (S.work.lab && S.work.lab !== 'all'));
+  if (!vis.length && S.tickets.length && filtered) {
+    return `<div class="card" data-part="wbody"><div class="empty">${ic('search', 30)}${L('No tickets match your search or colour filter.', 'Ningún ticket coincide con tu búsqueda o filtro de color.')}<br><button type="button" class="btn sm empty-act" data-a="wClearFilters">${ic('x', 14)}${L('Clear filters', 'Limpiar filtros')}</button></div></div>`;
+  }
+  const cols = ['todo', 'doing', 'test', 'blocked', 'done'];
   if (S.work.view === 'board') {
-    return `<div class="board" data-part="wbody">${['todo', 'doing', 'test', 'blocked', 'done'].map(st => {
+    const nav = `<div class="bnav hfade" role="tablist" aria-label="${L('Jump to column', 'Ir a columna')}">${cols.map((st, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-a="bJump" data-st="${st}">${nm(STATUS[st])}<small>${tkSorted(st, vis).length}</small></button>`).join('')}</div>`;
+    return `<div data-part="wbody">${nav}<div class="board hfade" id="wBoard">${cols.map(st => {
       let l = tkSorted(st, vis); const n = l.length; if (st === 'done' && !S.work.showAllDone) l = l.slice(0, 8);
-      return `<div class="col glass"><div class="colh"><span class="ic ic-${st}">${ic(STATUS[st].ic, 13, '', 2.2)}</span>${nm(STATUS[st])}<span class="n">${n}</span></div>
+      return `<div class="col glass" data-col="${st}"><div class="colh"><span class="ic ic-${st}">${ic(STATUS[st].ic, 13, '', 2.2)}</span>${nm(STATUS[st])}<span class="n">${n}</span></div>
       <div class="tklist" data-list="${st}" data-group="work">${l.map(t => tkCard(t, true)).join('') || `<div class="drop-hint">${drop}</div>`}</div>
       ${st === 'done' && n > 8 ? `<button class="btn sm ghost" style="width:100%;margin-top:8px" data-a="wAllDone">${S.work.showAllDone ? L('Show fewer', 'Ver menos') : L(`Show all ${n}`, `Ver los ${n}`)}</button>` : ''}</div>`;
-    }).join('')}</div>`;
+    }).join('')}</div></div>`;
   }
   const sec = (st, hint) => {
     const all = tkSorted(st, vis); let l = all; if (st === 'done' && !S.work.showAllDone) l = all.slice(0, 6);
@@ -100,7 +106,7 @@ function tkCard(t, compact) {
   }[t.status];
   const meta = [planChip(t), dueChip(t), ...(t.tags || []).slice(0, compact ? 1 : 3).map(g => `<span class="chip">#${esc(g)}</span>`)].filter(Boolean).join('');
   const lb = labById(t.lab);
-  return `<article class="tk ${t.status}${lb ? ' lab' : ''}" style="--pc:${p.c}${lb ? `;--lc:${lb.c}` : ''}" data-drag="${t.id}" data-flip="${t.id}" data-a="openTk2" data-id="${t.id}" tabindex="0" aria-label="${esc(tcode(t))} ${esc(t.title)}">
+  return `<article class="tk ${t.status}${lb ? ' lab' : ''}" style="--pc:${p.c}${lb ? `;--lc:${lb.c}` : ''}" data-drag="${t.id}" data-flip="${t.id}" data-a="openTk2" data-id="${t.id}"><button class="hitb" data-a="openTk2" data-id="${t.id}">${L('Open', 'Abrir')} ${esc(tcode(t))} ${esc(t.title)}</button>
     <div class="th"><span class="code">${esc(tcode(t))}</span>${lb ? `<span class="lbp">${esc(lb.n)}</span>` : `<span class="ty">${ic(ty.ic, 13)}${nm(ty)}</span>`}<span class="pri" title="${L(`${p.n} priority`, `Prioridad ${p.es.toLowerCase()}`)}"><i></i>${p.s}${compact ? '' : ' · ' + nm(p)}</span></div>
     <div class="tear"></div>
     <div class="tt">${esc(t.title) || `<span class="faint">${L('Untitled', 'Sin título')}</span>`}</div>
@@ -115,7 +121,14 @@ function rework(msg, icn) { save(); flip(document.body, () => refresh('wbody', '
 A.wView = el => { S.work.view = el.dataset.v; save(); A.segPick(el); setTimeout(() => { refresh('wbody'); enter($('[data-part="wbody"]')); }, 120); };
 A.wLab = el => { S.work.lab = el.dataset.v; save(); $$('.lfil button[data-v]').forEach(b => b.classList.toggle('on', b === el)); flip(document.body, () => refresh('wbody')); };
 CH.wSort = el => { S.work.sort = el.value; save(); flip(document.body, () => refresh('wbody')); };
-IN.wSearch = el => { U.wq = el.value; clearTimeout(U.wqT); U.wqT = setTimeout(() => flip(document.body, () => refresh('wbody')), 120); };
+IN.wSearch = el => { U.wq = el.value; $('#wSearchClr')?.classList.toggle('hide', !el.value); clearTimeout(U.wqT); U.wqT = setTimeout(() => flip(document.body, () => refresh('wbody')), 120); };
+A.wSearchClr = () => { U.wq = ''; const i = $('#wSearch'); if (i) { i.value = ''; i.focus(); } $('#wSearchClr')?.classList.add('hide'); flip(document.body, () => refresh('wbody')); };
+A.wClearFilters = () => { U.wq = ''; S.work.lab = 'all'; save(); render(false); };
+A.bJump = el => {
+  const b = $('#wBoard'), col = b && $(`[data-col="${el.dataset.st}"]`, b);
+  if (col) col.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', inline: 'start', block: 'nearest' });
+  $$('.bnav button').forEach(x => x.classList.toggle('on', x === el));
+};
 A.wAllDone = () => { S.work.showAllDone = !S.work.showAllDone; save(); flip(document.body, () => refresh('wbody')); };
 A.newTk = () => openTicket(null);
 A.openTk2 = el => openTicket(el.dataset.id);
@@ -149,7 +162,7 @@ function openTicket(id) {
   if (!t) return;
   SH = { t, isNew: !id };
   sheetClosed = () => { SH = null; };
-  openSheet(sheetHTML(), sh => setTimeout(() => { if (SH?.isNew) $('#tkTitle')?.focus(); }, 350));
+  openSheet(sheetHTML(), sh => setTimeout(() => { if (SH?.isNew) $('#tkTitle')?.focus(); }, 350), id ? `${tcode(t)} ${t.title}` : L('New ticket', 'Nuevo ticket'));
 }
 function drawSheet() { const sh = $('#sheet'); if (!sh || !SH) return; const b = $('.sh-b', sh), sc = b?.scrollTop || 0, fid = document.activeElement?.id; sh.innerHTML = sheetHTML(); initSegs(sh, segStates, false); $('.sh-b', sh).scrollTop = sc; if (fid) document.getElementById(fid)?.focus(); }
 function sheetHTML() {
@@ -218,7 +231,7 @@ A.tkClDel = el => { SH.t.checklist.splice(+el.dataset.i, 1); shChanged(true); };
 IN.tkClTxt = el => { SH.t.checklist[+el.dataset.i].t = el.value; shChanged(false); };
 F.tkCl = (f, d) => { if (!d.t?.trim()) return; (SH.t.checklist ||= []).push({ id: uid(), t: d.t.trim(), done: false }); shChanged(true); setTimeout(() => $('#tkClIn')?.focus(), 0); };
 A.tkCreate = () => {
-  const t = SH.t; if (!t.title.trim()) { $('#tkTitle').focus(); $('#tkTitle').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 300 }); return; }
+  const t = SH.t; if (!t.title.trim()) return fieldErr($('#tkTitle'), L('Write a title for the ticket', 'Escribe un título para el ticket'));
   const st = t.status; t.status = 'todo'; t.order = Math.min(0, ...S.tickets.map(x => x.order)) - 1;
   if (st !== 'todo') setStatus(t, st);
   S.tickets.push(t); save(); SH = null; closeSheet();
@@ -241,7 +254,7 @@ function labFilter() {
   const Ls = S.work.labels, cur0 = S.work.lab || 'all';
   if (!Ls.length) return `<button class="btn lnew" data-a="labManage">${ic('plus', 15, '', 2.2)}${L('Colour your tickets', 'Dale color a tus tickets')}</button>`;
   const none = S.tickets.some(t => t.status !== 'done' && !labById(t.lab));
-  return `<div class="lfil" role="group" aria-label="${L('Filter by colour', 'Filtrar por color')}">
+  return `<div class="lfil hfade" role="group" aria-label="${L('Filter by colour', 'Filtrar por color')}">
     <button class="${cur0 === 'all' ? 'on' : ''}" data-a="wLab" data-v="all">${L('All', 'Todos')}</button>
     ${Ls.map(l => `<button class="${cur0 === l.id ? 'on' : ''}" data-a="wLab" data-v="${l.id}" style="--lc:${l.c}"><i></i>${esc(l.n)}<small>${labCount(l.id) || ''}</small></button>`).join('')}
     ${none ? `<button class="${cur0 === 'none' ? 'on' : ''}" data-a="wLab" data-v="none"><i class="no"></i>${L('No colour', 'Sin color')}</button>` : ''}
@@ -273,7 +286,7 @@ A.labManage = () => {
     <button type="button" class="btn sm ghost" data-a="labAddRow" style="justify-self:start">${ic('plus', 14, '', 2.2)}${L('Add colour', 'Añadir color')}</button>`, {
     submit: L('Save', 'Guardar'), onSubmit: (v, f) => {
       $$('.lrow', f).forEach(r => { const d = U.labDraft.find(x => x.id === r.dataset.id); if (d) d.n = r.querySelector('input').value.trim().slice(0, 24); });
-      const keep = U.labDraft.filter(l => l.n);
+      const keep = U.labDraft.filter(l => !l._del && l.n);
       S.work.labels = keep; const ids = new Set(keep.map(l => l.id));
       S.tickets.forEach(t => { if (t.lab && !ids.has(t.lab)) t.lab = ''; });
       if (!['all', 'none'].includes(S.work.lab) && !ids.has(S.work.lab)) S.work.lab = 'all';
@@ -284,7 +297,9 @@ A.labManage = () => {
   setTimeout(() => { const i = $('#labRows input'); if (i && !i.value) i.focus(); }, 300);
 };
 function labRows() {
-  return U.labDraft.map(l => `<div class="lrow" data-id="${l.id}" style="--lc:${l.c}">
+  return U.labDraft.map(l => l._del
+    ? `<div class="row-undo" data-id="${l.id}">${ic('trash', 14)}<span>${L(`“${esc(l.n)}” removed`, `«${esc(l.n)}» quitado`)}</span><button type="button" class="btn sm ghost" data-a="labUndo" data-id="${l.id}">${ic('reset', 13)}${L('Undo', 'Deshacer')}</button></div>`
+    : `<div class="lrow" data-id="${l.id}" style="--lc:${l.c}">
     <button type="button" class="ldot" data-a="labOpen" aria-label="${L('Change colour', 'Cambiar color')}"></button>
     <input class="in sm" value="${esc(l.n)}" maxlength="24" placeholder="${LAB_EX()}" aria-label="${L('Name', 'Nombre')}">
     <span class="faint tnum" style="font-size:12.5px;min-width:22px;text-align:right" title="${L('Open tickets', 'Tickets abiertos')}">${S.tickets.filter(t => t.lab === l.id && t.status !== 'done').length || ''}</span>
@@ -294,7 +309,20 @@ function labRows() {
 const labSync = () => $$('#labRows .lrow').forEach(r => { const d = U.labDraft.find(x => x.id === r.dataset.id); if (d) d.n = r.querySelector('input').value; });
 A.labOpen = el => { const r = el.closest('.lrow'), was = r.classList.contains('open'); $$('#labRows .lrow').forEach(x => x.classList.remove('open')); r.classList.toggle('open', !was); };
 A.labCol = el => { const r = el.closest('.lrow'), d = U.labDraft.find(x => x.id === r.dataset.id); d.c = el.dataset.c; r.style.setProperty('--lc', d.c); $$('.lsw button', r).forEach(b => b.classList.toggle('on', b === el)); r.classList.remove('open'); pop(r.querySelector('.ldot')); };
-A.labDel = el => { labSync(); const id = el.closest('.lrow').dataset.id; U.labDraft = U.labDraft.filter(x => x.id !== id); $('#labRows').innerHTML = labRows(); };
+A.labDel = el => {
+  labSync(); const id = el.closest('.lrow').dataset.id, d = U.labDraft.find(x => x.id === id);
+  if (!d) return;
+  if (!d.n.trim()) U.labDraft = U.labDraft.filter(x => x.id !== id);
+  else d._del = true;
+  $('#labRows').innerHTML = labRows();
+  $(`#labRows [data-a="labUndo"][data-id="${id}"]`)?.focus();
+};
+A.labUndo = el => {
+  labSync(); const id = el.dataset.id, d = U.labDraft.find(x => x.id === id);
+  if (d) delete d._del;
+  $('#labRows').innerHTML = labRows();
+  $(`#labRows .lrow[data-id="${id}"] input`)?.focus();
+};
 A.labAddRow = () => { labSync(); const used = new Set(U.labDraft.map(l => l.c)); U.labDraft.push({ id: uid(), n: '', c: LCOLS.find(c => !used.has(c)) || LCOLS[0] }); $('#labRows').innerHTML = labRows(); $('#labRows .lrow:last-child input').focus(); };
 
 /* ---------- ticket notes: a big plain-text editor for code, steps, links ---------- */

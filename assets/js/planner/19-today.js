@@ -71,7 +71,7 @@ function habCell(h, k) {
     <button class="hb-n" data-a="habOpen" data-h="${h.id}" title="${L('History and streaks', 'Historial y rachas')}">${esc(h.n)}</button>
     ${sub ? `<small class="hb-s">${esc(sub)}</small>` : ''}
     ${fix ? `<button class="hb-fix" data-a="habFix" data-h="${h.id}" title="${L(`Use one of this month’s passes (${fixesLeft()} left)`, `Usa un comodín del mes (te quedan ${fixesLeft()})`)}">${ic('repeat', 13, '', 2.2)}${habFixTxt(h)}</button>` : `<span class="hb-st">${ic('flame', 13, '', 2.2)}<span>${streak}</span></span>`}
-    ${qty ? `<span class="hb-q"><button class="btn sm ghost" data-a="habAdd" data-h="${h.id}" data-n="-1" aria-label="${L(`One less: ${h.n}`, `Uno menos: ${h.n}`)}">−1</button>${t >= 10 ? `<button class="btn sm ghost" data-a="habAdd" data-h="${h.id}" data-n="5" aria-label="${L(`Five more: ${h.n}`, `Cinco más: ${h.n}`)}">+5</button>` : ''}</span>` : ''}
+    ${qty ? `<span class="hb-q"><button class="btn sm ghost" data-a="habAdd" data-h="${h.id}" data-n="-1" aria-label="${L(`One less: ${h.n}`, `Uno menos: ${h.n}`)}">−1</button>${t >= 10 ? `<button class="btn sm ghost" data-a="habAdd" data-h="${h.id}" data-n="5" aria-label="${L(`Five more: ${h.n}`, `Cinco más: ${h.n}`)}">+5</button>` : ''}${!done ? `<button class="btn sm ghost hb-done" data-a="habFill" data-h="${h.id}" title="${L(`Complete all (${t}${u ? ' ' + u : ''})`, `Completar todo (${t}${u ? ' ' + u : ''})`)}" aria-label="${L(`Complete ${h.n} (${t}${u ? ' ' + u : ''})`, `Completar ${h.n} (${t}${u ? ' ' + u : ''})`)}">${ic('check', 13, '', 2.6)}${L('All', 'Todo')}</button>` : ''}</span>` : ''}
   </div>`;
 }
 /* "5 days in a row", "4 Saturdays in a row", "3 times in a row" */
@@ -86,15 +86,18 @@ const habFixTxt = h => { const p = habPrev(h, tkey()); return p === ymd(addDays(
 const yearTotal = h => { const y = String(today().getFullYear()); return sum(Object.keys(S.habitLog).filter(k => k.startsWith(y)), k => habV(k, h)); };
 /* one line under the circles: how much is left of a counted habit, the perfect day, or how it works */
 function habTip(k) {
-  if (perfectDay(k)) return `${ic('spark', 15, '', 2)}<span>${L('Perfect day: habits and plan, all done. See you tomorrow.', 'Día perfecto: hábitos y plan, todo hecho. Mañana más.')}</span>`;
-  if (habsAll(k)) return `${ic('check', 15, '', 2)}<span>${L('Every habit closed. Finish today’s plan for a perfect day.', 'Hábitos cerrados. Termina el plan de hoy para un día perfecto.')}</span>`;
-  const on = habsOn(k), q = on.find(h => habT(h) > 1 && !habDone(k, h) && habV(k, h) > 0) || on.find(h => habT(h) > 1 && !habDone(k, h));
+  if (perfectDay(k)) return `<span class="hb-tip-row">${ic('spark', 15, '', 2)}<span>${L('Perfect day: habits and plan, all done. See you tomorrow.', 'Día perfecto: hábitos y plan, todo hecho. Mañana más.')}</span></span>`;
+  if (habsAll(k)) return `<span class="hb-tip-row">${ic('check', 15, '', 2)}<span>${L('Every habit closed. Finish today’s plan for a perfect day.', 'Hábitos cerrados. Termina el plan de hoy para un día perfecto.')}</span></span>`;
+  const on = habsOn(k), hasHold = on.some(h => habT(h) === 1 && !habDone(k, h));
+  const q = on.find(h => habT(h) > 1 && !habDone(k, h) && habV(k, h) > 0) || on.find(h => habT(h) > 1 && !habDone(k, h));
+  const holdHint = `<span class="hb-tip-row">${ic('info', 15, '', 2)}<span>${L('Hold a yes/no circle to close it, or tap a counted one to add.', 'Mantén pulsado un círculo sí/no para cerrarlo, o toca los de cantidad para sumar.')}</span></span>`;
   if (q) {
     const left = habT(q) - habV(k, q), u = unitOf(q), pages = habIc(q) === 'book', tot = yearTotal(q);
     const mins = pages ? L(`, about ${Math.max(1, Math.round(left * 1.5))} min`, `, unos ${Math.max(1, Math.round(left * 1.5))} min`) : '';
-    return `${ic(habIc(q), 15, '', 2)}<span>${L(`${q.n}: ${left} ${u} to go${mins}.`, `${q.n}: faltan ${left} ${u}${mins}.`)}${tot ? L(` ${tot.toLocaleString(LOC)} ${u} so far this year.`, ` Llevas ${tot.toLocaleString(LOC)} ${u} este año.`) : ''}</span>`;
+    const qRow = `<span class="hb-tip-row">${ic(habIc(q), 15, '', 2)}<span>${L(`${q.n}: ${left} ${u} to go${mins}.`, `${q.n}: faltan ${left} ${u}${mins}.`)}${tot ? L(` ${tot.toLocaleString(LOC)} ${u} so far this year.`, ` Llevas ${tot.toLocaleString(LOC)} ${u} este año.`) : ''}</span></span>`;
+    return hasHold ? `${qRow}${holdHint}` : qRow;
   }
-  return `${ic('info', 15, '', 2)}<span>${L('Press and hold a circle to close it.', 'Mantén pulsado un círculo para cerrarlo.')}</span>`;
+  return `<span class="hb-tip-row">${ic('info', 15, '', 2)}<span>${L('Press and hold a circle to close it.', 'Mantén pulsado un círculo para cerrarlo.')}</span></span>`;
 }
 P.habits = () => {
   const k = tkey(), on = habsOn(k), off = S.habits.filter(h => !habOn(h, k)), n = on.length, d = on.filter(h => habDone(k, h)).length;
@@ -172,6 +175,16 @@ A.habAdd = el => {
   if (!was && habDone(k, h)) { SFX.done(); burst(orb, habCol(h)); } else if (n > 0) SFX.step(Math.min(v, t + 4));
   refresh(...habParts()); const no = $(`.hb[data-h="${h.id}"] .orb`); if (no) popIn(!was && habDone(k, h) ? no : $('.ct', no) || no);
   habAfter(k, wasP, wasAll);
+};
+/* complete a counted habit in one tap (with Undo) */
+A.habFill = el => {
+  const h = habBy(el); if (!h) return; feelWake();
+  const k = tkey(), t = habT(h), v0 = habV(k, h); if (v0 >= t) return;
+  const wasP = perfectDay(k), wasAll = habsAll(k), orb = $(`.hb[data-h="${h.id}"] .orb`), u = unitOf(h);
+  snapshot(); (S.habitLog[k] ||= {})[h.id] = t; save();
+  SFX.done(); burst(orb, habCol(h)); habRefresh(h.id);
+  habAfter(k, wasP, wasAll);
+  if (!perfectDay(k) || wasP) toast(L(`${h.n}: ${t}${u ? ' ' + u : ''} done`, `${h.n}: ${t}${u ? ' ' + u : ''} · hecho`), 'check', { undo: true });
 };
 A.habFix = el => {
   const h = habBy(el); if (!h || !canFix(h)) return;
@@ -252,7 +265,18 @@ A.habEdAdd = () => { const box = $('#modal .hed'); if (!box) return; const t = d
 /* the icon and colour follow the name until you pick your own ("Leer" → a book, "Agua" → a drop) */
 IN.habEdN = el => { const r = el.closest('.hed-r'); if (!r || r.dataset.ic) return; const i = habIc({ n: el.value }); $('.hed-i', r).innerHTML = ic(i, 18); if (!r.dataset.c) r.style.setProperty('--c', HAB_IC_COL[i] || HAB_COLS[0]); };
 A.habEdDay = el => { const r = el.closest('.hed-r'); if (!r) return; const d = daysToggle(r.dataset.days ? r.dataset.days.split(',').map(Number) : null, +el.dataset.w); r.dataset.days = d ? d.join(',') : ''; const n = $('.hed-d', r); if (n) n.outerHTML = habDaysRow({ id: r.dataset.id, days: d }, 'habEdDay').replace('class="hdays"', 'class="hdays hed-d"'); };
-A.habEdDel = el => { const r = el.closest('.hed-r'); if (!r) return; r.remove(); };
+A.habEdDel = el => {
+  const r = el.closest('.hed-r'); if (!r) return;
+  const name = $('.hed-n', r)?.value?.trim();
+  if (!name) { r.remove(); return; }
+  const bar = document.createElement('div'); bar.className = 'row-undo'; bar._row = r;
+  bar.innerHTML = `${ic('trash', 14)}<span>${L(`“${esc(name)}” removed`, `«${esc(name)}» quitado`)}</span><button type="button" class="btn sm ghost" data-a="habEdUndo">${ic('reset', 13)}${L('Undo', 'Deshacer')}</button>`;
+  r.replaceWith(bar); $('button', bar)?.focus();
+};
+A.habEdUndo = el => {
+  const bar = el.closest('.row-undo'), r = bar?._row; if (!r) return;
+  bar.replaceWith(r); $('.hed-n', r)?.focus();
+};
 A.habEdMv = el => { const r = el.closest('.hed-r'), d = +el.dataset.d, o = d < 0 ? r.previousElementSibling : r.nextElementSibling; if (!o) return; d < 0 ? o.before(r) : o.after(r); $(`[data-a="habEdMv"][data-d="${d}"]`, r)?.focus(); };
 A.habEdCol = el => { const r = el.closest('.hed-r'), N = HAB_COL_N(); menu(el, HAB_COLS.map((c, i) => ({ c, t: N[i], on: r.style.getPropertyValue('--c').trim().toUpperCase() === c, fn: () => { r.dataset.c = c; r.style.setProperty('--c', c); } }))); };
 A.habEdIc = el => {
@@ -296,7 +320,7 @@ function stripHTML(k) {
   const lanes = []; for (const b of blocks) { let l = lanes.findIndex(end => end <= b.s); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = b.e; b.l = l; }
   const nl = Math.max(1, lanes.length), lh = 100 / nl;
   const ticks = []; for (let m = Math.ceil(lo / 120) * 120; m <= hi - 60; m += 120) if (Math.abs(m - nm0) > 50) ticks.push(m);
-  return `<div class="dstrip" data-a="dayOpen" data-k="${k}" title="${L('See it hour by hour', 'Verlo por horas')}">
+  return `<div class="dstrip" data-a="dayOpen" data-k="${k}" title="${L('See it hour by hour', 'Verlo por horas')}"><button class="hitb" data-a="dayOpen" data-k="${k}">${L('Today’s schedule strip — open hour by hour', 'Franja del día: abrir horario por horas')}</button>
     <div class="ds-t">${blocks.map(b => `<button class="dsb${b.dn ? ' dn' : ''}" style="left:${X(b.s)};width:max(6px,calc(${X(b.e)} - ${X(b.s)}));top:calc(${b.l * lh}% + 7px);height:calc(${lh}% - ${nl > 1 ? 9 : 14}px);--c:${b.c}" data-a="${b.a}" ${b.id ? `data-id="${b.id}"` : ''} data-k="${k}" aria-label="${esc(b.full || b.t)}, ${toHM(b.s)}–${toHM(b.e)}" title="${esc(b.full || b.t)} · ${toHM(b.s)}–${toHM(b.e)}">${b.gym ? ic('gym', 12) : b.tk ? ic('ticket', 12) : ''}<span>${esc(b.t)}</span></button>`).join('')}
       ${pins.map(p => `<button class="dsp${p.dn ? ' dn' : ''}" style="left:${X(p.s)}" data-a="openTaskEl" data-id="${p.id}" data-k="${k}" aria-label="${esc(p.t)}, ${toHM(p.s)}" title="${toHM(p.s)} · ${esc(p.t)}"></button>`).join('')}
       ${k === tkey() && nm0 > lo ? `<i class="ds-past" style="width:${X(nm0)}"></i>${nm0 < hi ? `<i class="ds-now" style="left:${X(nm0)}"></i>` : ''}` : ''}</div>
@@ -306,7 +330,7 @@ function stripHTML(k) {
 const eveBar = () => { const n = pendToday().length; return nowMin() >= 20 * 60 && n ? `<div class="eve">${ic('moon', 15, '', 2)}<span>${L(`${n} still to do today`, `Te ${n === 1 ? 'queda 1 cosa' : `quedan ${n} cosas`} de hoy`)}</span><button class="btn sm ghost" data-a="pendTomorrow">${L('Move to tomorrow', 'Pasar a mañana')}</button></div>` : ''; };
 /* the add bar in Up next: "two episodes", "SAP practice at 5"… straight into today */
 IN.hqQ = el => { const p = $('#hqQP'); if (!p) return; const v = el.value.trim(); p.textContent = v ? quickDesc(parseQuick(v)) : ''; p.classList.toggle('on', !!v); };
-F.hqQuick = (f, v) => { const q = v.q?.trim(); if (!q) return; const p = parseQuick(q); if (!p.t) { f.q.focus(); return; } const r = saveItem(p); if (!r) return; f.q.value = ''; agendaRefresh(); savedToast(r); setTimeout(() => $('[data-f="hqQuick"] [name=q]')?.focus(), 0); };
+F.hqQuick = (f, v) => { const q = v.q?.trim(); if (!q) return fieldErr(f.q, L('Write a task or appointment first', 'Escribe primero una tarea o una cita')); const p = parseQuick(q); if (!p.t) return fieldErr(f.q, L('Add a title as well as the date or time', 'Añade un título además de la fecha u hora')); const r = saveItem(p); if (!r) return; f.q.value = ''; agendaRefresh(); savedToast(r); setTimeout(() => $('[data-f="hqQuick"] [name=q]')?.focus(), 0); };
 /* Up next (v19): the same card on a work day and a day off — what's now or next, the two counters, a bar to add to
    the plan and the day as a strip of hours. The day off used to swap it for a big list of the day's tasks; the
    Tasks widget and Your agenda already have that list. */
@@ -355,7 +379,7 @@ P.tasks = () => {
   return `<div class="card col-flex tasks2" data-part="tasks">
     <div class="ch"><h3>${ic('check', 17)}${L('Tasks', 'Tareas')}</h3><span class="r">${total ? `<span class="faint tk-n">${L(`${nd} of ${total}`, `${nd} de ${total}`)}</span>` : ''}<button class="btn sm ic ghost" data-a="qAdd" aria-label="${L('Add with all the options', 'Añadir con todas las opciones')}">${ic('more', 15)}</button></span></div>
     ${total ? `<div class="tk-bar"><i style="width:${(nd / total * 100).toFixed(1)}%"></i></div>` : ''}
-    ${od.length ? `<div class="tk-od"><span>${L(`Overdue · ${od.length}`, `Atrasadas · ${od.length}`)}</span><button class="btn sm ghost" data-a="tkToday">${L('Move to today', 'Pasar a hoy')}</button></div>${od.slice(0, 3).map(t => tkRow(t.d, taskAt(t, t.d))).join('')}` : ''}
+    ${od.length ? `<div class="tk-od"><span>${L(`Overdue · ${od.length}`, `Atrasadas · ${od.length}`)}</span><button class="btn sm ghost" data-a="tkToday">${L('Move to today', 'Pasar a hoy')}</button></div>${(U.odAll ? od : od.slice(0, 3)).map(t => tkRow(t.d, taskAt(t, t.d))).join('')}${od.length > 3 ? `<button class="tk-more" data-a="odAll">${U.odAll ? L('Show fewer overdue', 'Ver menos atrasadas') : L(`Show ${od.length - 3} more overdue`, `Ver ${od.length - 3} atrasadas más`)}</button>` : ''}` : ''}
     <div class="tk-l">${pend.map(x => x.h()).join('')}${!pend.length && total ? `<div class="tk-all">${ic('spark', 16, '', 2)}${L('All done for today', 'Todo hecho por hoy')}</div>` : ''}
       ${(showAll ? done : done.slice(0, 2)).map(f => f()).join('')}
       ${showAll ? (U.tkAll && nd > 3 ? `<button class="tk-more" data-a="tkAll">${L('Show fewer', 'Ver menos')}</button>` : '') : `<button class="tk-more" data-a="tkAll">${L(`${nd - 2} more done`, `${nd - 2} hechas más`)}</button>`}
@@ -365,6 +389,7 @@ P.tasks = () => {
   </div>`;
 };
 A.tkAll = () => { U.tkAll = !U.tkAll; refresh('tasks'); };
+A.odAll = () => { U.odAll = !U.odAll; refresh('tasks', 'agenda'); };
 /* a task done several times a day: each tap adds one */
 A.tkInc = el => {
   const k = el.dataset.k, t = S.tasks.find(x => x.id === el.dataset.id); if (!t) return;
@@ -374,7 +399,7 @@ A.tkInc = el => {
   if (v >= a.target) planDone(el, wasP);
 };
 IN.tkQ = el => { const p = $('#tkQP'); if (!p) return; const v = el.value.trim(); p.textContent = v ? quickDesc(parseQuick(v)) : ''; p.classList.toggle('on', !!v); };
-F.tkQuick = (f, v) => { const q = v.q?.trim(); if (!q) return; const p = parseQuick(q); if (!p.t) { f.q.focus(); return; } const r = saveItem(p); if (!r) return; f.q.value = ''; agendaRefresh(); savedToast(r); setTimeout(() => $('[data-f="tkQuick"] [name=q]')?.focus(), 0); };
+F.tkQuick = (f, v) => { const q = v.q?.trim(); if (!q) return fieldErr(f.q, L('Write a task or appointment first', 'Escribe primero una tarea o una cita')); const p = parseQuick(q); if (!p.t) return fieldErr(f.q, L('Add a title as well as the date or time', 'Añade un título además de la fecha u hora')); const r = saveItem(p); if (!r) return; f.q.value = ''; agendaRefresh(); savedToast(r); setTimeout(() => $('[data-f="tkQuick"] [name=q]')?.focus(), 0); };
 
 /* ---------- appointments: blocks of time ---------- */
 function evBlock(k, e, nm0, isT) {

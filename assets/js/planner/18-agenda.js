@@ -169,7 +169,10 @@ function itemModal(f = {}, prev) {
   const m = modal(prev ? (it.k === 'ev' ? L('Appointment', 'Cita') : L('Task', 'Tarea')) : L('Add a task or appointment', 'Añadir tarea o cita'), `<div class="itf" style="display:grid;gap:12px">${itemFields(it)}</div>`, {
     submit: prev ? L('Save', 'Guardar') : L('Add', 'Añadir'),
     extra: prev ? `<button type="button" class="btn ghost danger" data-a="itDel">${ic('trash', 15)}${L('Delete', 'Borrar')}</button>${it.s ? `<button type="button" class="btn ghost" data-a="itGcal" title="${L('Also add it to Google Calendar, for alerts with the planner closed', 'Añádela también a Google Calendar, para avisos con el planner cerrado')}">${ic('link', 15)}Google</button>` : ''}` : '',
-    onSubmit: v => { const r = saveItem({ ...v, note: it.note }, prev); if (!r) return false; agendaRefresh(); savedToast(r, !prev); }
+    onSubmit: (v, form) => {
+      if (!v.t?.trim()) return fieldErr(form.t, L('Write a title', 'Escribe un título'));
+      const r = saveItem({ ...v, note: it.note }, prev); if (!r) return false; agendaRefresh(); savedToast(r, !prev);
+    }
   });
   $('form', m)._item = it; m._prev = prev;
   if (prev && isRep(it)) $('[data-a="itDel"]', m).dataset.occ = f.occ || '';
@@ -202,7 +205,7 @@ function planDone(el, wasP) {
 /* the evening: what's left of today can go to tomorrow (repeating tasks stay where they are) */
 const pendToday = () => S.tasks.filter(t => t.d === tkey() && !isRep(t) && !taskAt(t, t.d).done);
 A.pendTomorrow = () => { const n = pendToday(); if (!n.length) return; snapshot(); const tm = ymd(addDays(today(), 1)); n.forEach(t => { t.d = tm; t.fired = null; }); save(); agendaRefresh(); toast(L(`${n.length} moved to tomorrow`, `${n.length === 1 ? '1 cosa pasada' : `${n.length} cosas pasadas`} a mañana`), 'right', { undo: true }); };
-A.tkToday = () => { const n = overdueTasks(); n.forEach(t => { t.d = tkey(); t.fired = null; }); save(); agendaRefresh(); toast(L(`${n.length} task${n.length === 1 ? '' : 's'} moved to today`, `${n.length} tarea${n.length === 1 ? '' : 's'} pasada${n.length === 1 ? '' : 's'} a hoy`), 'right'); };
+A.tkToday = () => { const n = overdueTasks(); if (!n.length) return; snapshot(); n.forEach(t => { t.d = tkey(); t.fired = null; }); save(); agendaRefresh(); toast(L(`${n.length} task${n.length === 1 ? '' : 's'} moved to today`, `${n.length} tarea${n.length === 1 ? '' : 's'} pasada${n.length === 1 ? '' : 's'} a hoy`), 'right', { undo: true }); };
 
 /* ---------- "Your agenda" on Today: what's next, then today, tomorrow and the next days ---------- */
 /* how far ahead Tu agenda looks: just today, today and tomorrow, 3 more days, a week or two weeks */
@@ -253,7 +256,7 @@ P.agenda = () => {
     : nx ? `<div class="phero" style="--c:${nx.ev ? nx.it.c || EVCOLS[0] : 'var(--acc)'}"><span>${L('Next up', 'Lo siguiente')} · ${untilTxt(nx.a - Date.now())}</span><b>${esc(nx.ev ? nx.it.t : nx.it.text)}</b><small>${nx.tk ? esc(nx.it.code) + ' · ' : ''}${esc(relDay(nx.k))}, ${nx.it.s}${nx.ev ? '–' + nx.it.e : ''}</small></div>`
       : `<div class="phero calm"><span>${ahead ? L('Nothing with a time in the next days', 'Nada con hora en los próximos días') : L('Nothing else with a time today', 'Nada más con hora hoy')}</span><b>${L('Clear schedule', 'Agenda despejada')}</b></div>`;
   let rows = '', count = 0; const MAX = 80;                // the range you chose decides the length; this only guards against extremes
-  if (od.length) rows += `<div class="psec od"><span>${L('Overdue', 'Atrasadas')} · ${od.length}</span><button class="btn sm ghost" data-a="tkToday">${L('Move to today', 'Pasar a hoy')}</button></div>${od.slice(0, 3).map(t => planRow(t.d, taskAt(t, t.d), false)).join('')}`;
+  if (od.length) rows += `<div class="psec od"><span>${L('Overdue', 'Atrasadas')} · ${od.length}</span><button class="btn sm ghost" data-a="tkToday">${L('Move to today', 'Pasar a hoy')}</button></div>${(U.odAll ? od : od.slice(0, 3)).map(t => planRow(t.d, taskAt(t, t.d), false)).join('')}${od.length > 3 ? `<button class="tk-more" data-a="odAll">${U.odAll ? L('Show fewer overdue', 'Ver menos atrasadas') : L(`Show ${od.length - 3} more overdue`, `Ver ${od.length - 3} atrasadas más`)}</button>` : ''}`;
   for (const { k, tasks: all, evs, gym, tkp } of days) {
     const tasks = k === T ? all : all.filter(t => !(t.rec === 'daily' || t.rec === 'weekdays'));   // everyday tasks already show under Today
     const isT = k === T, untimed = tasks.filter(t => !t.s), timed = [...tasks.filter(t => t.s).map(t => ({ m: toMin(t.s), h: x => planRow(k, t, false) })), ...evs.map(e => ({ m: toMin(e.s), e: toMin(e.e), h: x => planRow(k, e, true, isT && toMin(e.e) <= nm0) })), ...(gym?.s ? [{ m: toMin(gym.s), h: x => gymRow(k, gym) }] : []), ...tkp.map(p => ({ m: toMin(p.s), h: x => tkPlanRow(k, p, false) }))].sort((a, b) => a.m - b.m);
@@ -287,7 +290,7 @@ P.agenda = () => {
     })()}</div>`;
 };
 IN.planQ = el => { const p = $('#planQP'); if (!p) return; const v = el.value.trim(); p.textContent = v ? quickDesc(parseQuick(v)) : ''; p.classList.toggle('on', !!v); };
-F.planQuick = (f, v) => { const q = v.q?.trim(); if (!q) return; const p = parseQuick(q); if (!p.t) { f.q.focus(); return; } const r = saveItem(p); if (!r) return; f.q.value = ''; agendaRefresh(); savedToast(r); setTimeout(() => $('[data-f="planQuick"] [name=q]')?.focus(), 0); };
+F.planQuick = (f, v) => { const q = v.q?.trim(); if (!q) return fieldErr(f.q, L('Write a task or appointment first', 'Escribe primero una tarea o una cita')); const p = parseQuick(q); if (!p.t) return fieldErr(f.q, L('Add a title as well as the date or time', 'Añade un título además de la fecha u hora')); const r = saveItem(p); if (!r) return; f.q.value = ''; agendaRefresh(); savedToast(r); setTimeout(() => $('[data-f="planQuick"] [name=q]')?.focus(), 0); };
 setInterval(() => { if (cur === 'home' && !DR.st && $('[data-part="agenda"]') && !$('[data-part="agenda"] [name=q]:focus')) refresh('agenda'); }, 60000);
 
 /* ---------- the day view (side sheet) ---------- */
@@ -296,7 +299,7 @@ let DV = null;                                                     // { key, for
 let dvNowT = 0;
 function openDay(key) {
   DV = { key, form: null };
-  openSheet(dayHTML(), sh => { sh.classList.add('dayv'); dvScroll(true); });
+  openSheet(dayHTML(), sh => { sh.classList.add('dayv'); dvScroll(true); }, cap(fd(pd(key), { weekday: 'long', day: 'numeric', month: 'long' })));
   sheetClosed = () => { DV = null; clearInterval(dvNowT); $('#sheet')?.classList.remove('dayv'); };
   clearInterval(dvNowT); dvNowT = setInterval(dvNow, 30000);
 }
@@ -343,9 +346,9 @@ function dayHTML() {
     ...tkPlansOn(key).map(p => ({ kind: 'tkp', id: p.id, t: `${p.code} · ${p.tk.title}`, s: toMin(p.s), e: Math.max(toMin(p.s) + 15, toMin(p.e)), c: p.c, done: p.done })),
   ]);
   const nm0 = nowMin(), f = DV.form;
-  return `<div class="sh-h dvh"><div class="dvt"><b>${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span class="chip${isT ? ' acc' : ''}">${esc(relNear(key))}</span></div><span style="flex:1"></span>
-      <span class="seg sm"><button data-a="dvNav" data-d="-1" aria-label="${L('Previous day', 'Día anterior')}">${ic('cl', 15)}</button>${isT ? '' : `<button data-a="dvNav" data-d="0">${L('Today', 'Hoy')}</button>`}<button data-a="dvNav" data-d="1" aria-label="${L('Next day', 'Día siguiente')}">${ic('cr', 15)}</button></span>
-      <button class="btn sm ic ghost" data-a="closeSheet" aria-label="${L('Close', 'Cerrar')}">${ic('x', 18)}</button></div>
+  return `<div class="sh-h dvh"><div class="dvt"><b>${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span class="chip${isT ? ' acc' : ''}">${esc(relNear(key))}</span></div><span class="dv-sp" style="flex:1"></span>
+      <span class="seg sm dv-nav"><button data-a="dvNav" data-d="-1" aria-label="${L('Previous day', 'Día anterior')}">${ic('cl', 15)}</button>${isT ? '' : `<button data-a="dvNav" data-d="0">${L('Today', 'Hoy')}</button>`}<button data-a="dvNav" data-d="1" aria-label="${L('Next day', 'Día siguiente')}">${ic('cr', 15)}</button></span>
+      <button class="btn sm ic ghost dv-close" data-a="closeSheet" aria-label="${L('Close', 'Cerrar')}">${ic('x', 18)}</button></div>
     <div class="sh-b dvb">
       <form class="pq" data-f="dvQuick"><input name="q" data-inp="dvQ" placeholder="${L('Add to this day: “dentist 17:30”, “buy bread”…', 'Añadir a este día: «dentista 17:30», «comprar pan»…')}" autocomplete="off" aria-label="${L('Add', 'Añadir')}"><button class="btn sm ic pri" aria-label="${L('Add', 'Añadir')}">${ic('plus', 15, '', 2.4)}</button><div class="pqp" id="dvQP"></div></form>
       ${f ? `<form class="evf card" data-f="dvSave" style="--c:${f.k === 'ev' ? f.c || EVCOLS[0] : 'var(--acc)'}"><div class="itf" style="display:grid;gap:10px">${itemFields(f)}</div>
@@ -380,7 +383,7 @@ A.dvOpen = el => {
 A.dvCancel = () => { DV.form = null; dvRender(true); };
 IN.dvQ = el => { const p = $('#dvQP'); if (!p) return; const v = el.value.trim(); p.textContent = v ? quickDesc(parseQuick(v, { defDate: DV.key })) : ''; p.classList.toggle('on', !!v); };
 /* ---------- the + in each day of the Planner's month: a small box to type something for that day ---------- */
-A.mcAdd = el => quickPop(el.closest('.mc') || el, el.dataset.k);
+A.mcAdd = (el, e) => { e?.stopPropagation(); quickPop(el.closest('.mc') || el, el.dataset.k); };
 function quickPop(anchor, k) {
   qpClose();
   const el = document.createElement('div'); el.className = 'qpop glass'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', L('Add to this day', 'Añadir a este día'));
@@ -388,6 +391,7 @@ function quickPop(anchor, k) {
     <form class="qpf" data-f="cellQuick" data-k="${k}"><input class="in" name="q" autocomplete="off" data-inp="cellQ" placeholder="${L('“buy bread”, “dentist 17:30”…', '«comprar pan», «dentista 17:30»…')}" aria-label="${L('What to add', 'Qué añadir')}"><button class="btn pri sm ic" type="submit" aria-label="${L('Add', 'Añadir')}">${ic('plus', 16, '', 2.4)}</button></form>
     <div class="qpd faint" id="qpD">${L('A task for this day · with a time and a length (“10-11”, “1h”) it’s an appointment', 'Una tarea para este día · con hora y duración («10-11», «1h») es una cita')}</div>`;
   document.body.append(el); el._anchor = anchor;
+  if (typeof pushFocus === 'function') pushFocus(el, anchor);
   const phone = innerWidth < 600, r = anchor.getBoundingClientRect(), w = Math.min(320, innerWidth - 24), h = el.offsetHeight;
   if (phone) { el.style.left = '12px'; el.style.right = '12px'; el.style.top = '72px'; }          // up top, clear of the keyboard
   else { let top = r.bottom + 6; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 6); el.style.width = w + 'px'; el.style.top = top + 'px'; el.style.left = clamp(r.left, 8, innerWidth - w - 8) + 'px'; }
@@ -395,20 +399,20 @@ function quickPop(anchor, k) {
   if (!reduced()) el.animate([{ opacity: 0, transform: 'translateY(-6px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: CB });
   setTimeout(() => $('input', el)?.focus(), 30);
 }
-function qpClose() { const el = $('.qpop'); if (!el) return; el._anchor?.classList.remove('adding'); el.remove(); }
+function qpClose(restore = false) { const el = $('.qpop'); if (!el) return; el._anchor?.classList.remove('adding'); if (typeof popFocus === 'function') popFocus(el, restore); el.remove(); }
 IN.cellQ = el => { const d = $('#qpD'), k = el.form.dataset.k, v = el.value.trim(); if (d) d.textContent = v ? quickDesc(parseQuick(v, { defDate: k })) : L('A task for this day · with a time and a length (“10-11”, “1h”) it’s an appointment', 'Una tarea para este día · con hora y duración («10-11», «1h») es una cita'); };
 F.cellQuick = (f, v) => {
-  const q = v.q?.trim(), k = f.dataset.k; if (!q) return;
-  const p = parseQuick(q, { defDate: k }); if (!p.t) return;
+  const q = v.q?.trim(), k = f.dataset.k; if (!q) return fieldErr(f.q, L('Write a task or appointment first', 'Escribe primero una tarea o una cita'));
+  const p = parseQuick(q, { defDate: k }); if (!p.t) return fieldErr(f.q, L('Add a title as well as the date or time', 'Añade un título además de la fecha u hora'));
   const r = saveItem(p); if (!r) return;
   qpClose(); U.sel = r.it.d; agendaRefresh(); savedToast(r); pop($(`.mc[data-k="${r.it.d}"] .dn b`));
 };
 A.qpMore = el => { const k = el.dataset.k, q = $('.qpop input')?.value.trim(); qpClose(); itemModal(q ? { ...parseQuick(q, { defDate: k }) } : { d: k }); };
-addEventListener('pointerdown', e => { const p = $('.qpop'); if (p && !p.contains(e.target) && !e.target.closest('.mcadd')) qpClose(); }, true);
-addEventListener('keydown', e => { if (e.key === 'Escape' && $('.qpop')) { e.stopPropagation(); qpClose(); } }, true);
-F.dvQuick = (f, v) => { const q = v.q?.trim(); if (!q) return; const p = parseQuick(q, { defDate: DV.key }); if (!p.t) return; const r = saveItem(p); if (!r) return; agendaRefresh(); savedToast(r); dvFocus(r.it.id); $('[data-f="dvQuick"] [name=q]')?.focus(); };
+addEventListener('pointerdown', e => { const p = $('.qpop'); if (p && !p.contains(e.target) && !e.target.closest('.mcadd')) qpClose(false); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('.qpop')) { e.stopPropagation(); qpClose(true); } }, true);
+F.dvQuick = (f, v) => { const q = v.q?.trim(); if (!q) return fieldErr(f.q, L('Write a task or appointment first', 'Escribe primero una tarea o una cita')); const p = parseQuick(q, { defDate: DV.key }); if (!p.t) return fieldErr(f.q, L('Add a title as well as the date or time', 'Añade un título además de la fecha u hora')); const r = saveItem(p); if (!r) return; agendaRefresh(); savedToast(r); dvFocus(r.it.id); $('[data-f="dvQuick"] [name=q]')?.focus(); };
 F.dvSave = (f, v) => {
-  const f0 = DV.form; if (!f0) return; if (!v.t?.trim()) { f.t.focus(); return; }
+  const f0 = DV.form; if (!f0) return; if (!v.t?.trim()) return fieldErr(f.t, L('Write a title', 'Escribe un título'));
   const r = saveItem({ ...v, note: f0.note }, f0.id ? { k: f0.k, id: f0.id } : null); if (!r) return;
   DV.form = null; if (r.it.d !== DV.key && !isRep(r.it)) DV.key = r.it.d; agendaRefresh(); savedToast(r, !f0.id); dvFocus(r.it.id);
 };

@@ -18,6 +18,7 @@ function applyLang(l, persist = true) {
   document.documentElement.lang = LANG;
   document.title = L('Daily Planner · Daniel Cárdenas Roca', 'Daily Planner · Daniel Cárdenas Roca');
   document.getElementById('rail')?.setAttribute('aria-label', L('Main navigation', 'Navegación principal'));
+  const sk = document.getElementById('skipLink'); if (sk) sk.textContent = L('Skip to content', 'Saltar al contenido');
   if (persist) try { localStorage.setItem('lang', LANG); } catch { }
 }
 function setLang(l) {

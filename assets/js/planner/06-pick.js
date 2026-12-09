@@ -69,11 +69,14 @@ function pkOpen(inp, kb) {
   el.addEventListener('click', pkClick); el.addEventListener('keydown', pkKey); el.addEventListener('change', pkTyped);
   document.body.appendChild(el); inp._pkBtn.classList.add('open'); inp._pkBtn.setAttribute('aria-expanded', 'true');
   pkDraw(); pkPlace(true);
+  if (typeof pushFocus === 'function') pushFocus(el, inp._pkBtn);
   if (kb) $('.on, .pk-ty, button:not([disabled])', el)?.focus({ preventScroll: true });
 }
 function pkClose(refocus) {
   if (!PK) return; const { el, inp } = PK; PK = null; el.classList.add('closing');
-  inp._pkBtn?.classList.remove('open'); inp._pkBtn?.setAttribute('aria-expanded', 'false'); if (refocus) inp._pkBtn?.focus();
+  inp._pkBtn?.classList.remove('open'); inp._pkBtn?.setAttribute('aria-expanded', 'false');
+  if (typeof popFocus === 'function') popFocus(el, !!refocus);
+  else if (refocus) inp._pkBtn?.focus();
   const bd = $('.pk-bd'); if (bd) { bd.classList.remove('on'); setTimeout(() => bd.remove(), 250); }
   if (reduced() || !el.isConnected) return el.remove();
   el.animate([{ opacity: 1 }, { opacity: 0, transform: el.classList.contains('sheet') ? 'translateY(30px)' : 'translateY(4px) scale(.98)' }], { duration: 160, easing: 'ease-in' }).finished.then(() => el.remove());
@@ -147,7 +150,7 @@ function pkTime() {
 function pkDom() {
   const v = +pkv(PK.inp);
   return `<div class="pk-h"><b class="pk-tt">${L('Day of the month', 'Día del mes')}</b></div>
-    <div class="pk-g pk-dm">${Array.from({ length: 31 }, (_, i) => `<button type="button" class="pk-d${i + 1 === v ? ' on' : ''}" data-pkset="${i + 1}">${i + 1}</button>`).join('')}</div>
+    <div class="pk-g pk-dm">${Array.from({ length: 31 }, (_, i) => `<button type="button" class="pk-d${i + 1 === v ? ' on' : ''}" data-pkset="${i + 1}" aria-label="${L('Day', 'Día')} ${i + 1}"${i + 1 === v ? ' aria-current="date"' : ''}>${i + 1}</button>`).join('')}</div>
     <div class="pk-f faint">${L('In shorter months, the last day counts.', 'En los meses más cortos cuenta el último día.')}</div>`;
 }
 

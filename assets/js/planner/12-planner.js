@@ -18,7 +18,7 @@ P.mgrid = () => {
   const [y, m] = (U.calM || ymk(today())).split('-').map(Number), T = tkey(), sel = U.sel || T;
   const cells = monthCells(y, m - 1);
   return `<div class="card s8" data-part="mgrid">
-    <div class="ch"><h3 style="font-size:20px;color:var(--ink);font-weight:650;letter-spacing:-.02em">${cap(fd(new Date(y, m - 1, 1), { month: 'long', year: 'numeric' }))}</h3>
+    <div class="ch"><h3 style="font-size:18px;color:var(--ink);font-weight:650;letter-spacing:-.02em">${ic('cal', 17)}${cap(fd(new Date(y, m - 1, 1), { month: 'long', year: 'numeric' }))}</h3>
       <span class="r"><button class="btn sm ic ghost" data-a="mNav" data-d="-1" aria-label="${L('Previous month', 'Mes anterior')}">${ic('cl', 16)}</button><button class="btn sm ghost" data-a="calToday">${L('Today', 'Hoy')}</button><button class="btn sm ic ghost" data-a="mNav" data-d="1" aria-label="${L('Next month', 'Mes siguiente')}">${ic('cr', 16)}</button></span></div>
     <div class="mgrid">${wdNames().map(w => `<div class="wd">${w}</div>`).join('')}
     ${cells.map(d => {
@@ -30,14 +30,23 @@ P.mgrid = () => {
         ...shown.filter(t => t.s && !t.done).map(t => ({ s: t.s, h: gi(t) })), ...(gy?.s && !gy.done ? [{ s: gy.s, h: gg }] : []),
         ...tkPlansOn(k).filter(p => !p.done).map(p => ({ s: p.s, h: `<div class="gi ptk" style="--c:${p.c}" data-fk="${k}:p${p.id}" data-drag="p|${k}|${p.id}" title="${esc(`${p.s} · ${p.code} · ${p.tk.title}`)}">${ic('ticket', 11)}<span class="gt">${esc(p.t)}</span></div>` }))].sort((a, b) => a.s.localeCompare(b.s)).map(x => x.h);
       const items = [...(gy && !gy.s && !gy.done ? [gg] : []), ...shown.filter(t => !t.s && !t.done).map(gi), ...timed, ...(gy?.done ? [gg] : []), ...shown.filter(t => t.done).map(gi), ...dues.map(t => `<div class="gi due" data-fk="${k}:${t.id}" data-drag="t|${k}|${t.id}" title="${esc(tcode(t) + ' · ' + t.title)}"><span class="gt">${esc(tcode(t))} · ${esc(t.title)}</span></div>`)];
-      return `<div class="mc${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" data-a="mcOpen" data-k="${k}" data-list="${k}" data-group="days" role="button" tabindex="0" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}">
-        <div class="dn"><b>${d.getDate()}</b>${S.notes[k] ? ic('note', 13) : ''}</div>
+      return `<div class="mc${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" data-a="mcOpen" data-k="${k}" data-list="${k}" data-group="days">
+        <div class="dn"><button class="dnb" data-a="mcOpen" data-k="${k}" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}"><b>${d.getDate()}</b></button>${S.notes[k] ? ic('note', 13) : ''}</div>
         ${(gg && items.indexOf(gg) > 4 ? [...items.slice(0, 4), gg] : items.slice(0, 5)).join('')}${items.length > 5 ? `<div class="more">+${items.length - 5} ${L('more', 'más')}</div>` : ''}
         <div class="ics">${rec ? `<span title="${L(`${rec} repeating task${rec === 1 ? '' : 's'}`, `${rec} tarea${rec === 1 ? '' : 's'} que se repite${rec === 1 ? '' : 'n'}`)}">${ic('repeat', 14)}</span>` : ''}</div><button class="mcadd" data-a="mcAdd" data-k="${k}" aria-label="${L('Add to', 'Añadir a')} ${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}" title="${L('Add to this day', 'Añadir a este día')}">${ic('plus', 13, '', 2.4)}</button></div>`;
     }).join('')}</div>
-    <div class="faint mhint">${L('Tap a day to see it hour by hour · drag tasks and appointments to another day', 'Pulsa un día para verlo por horas · arrastra tareas y citas a otro día')}</div></div>`;
+    <div class="faint mhint">${L('Tap a day to view it (click again or double-click for hours) · drag tasks and appointments to another day', 'Pulsa un día para verlo en el panel (pulsa otra vez o doble clic para el horario) · arrastra tareas y citas a otro día')}</div></div>`;
 };
-A.mcOpen = el => { const k = el.dataset.k; selDay(k); openDay(k); };
+A.mcOpen = el => {
+  const k = el.dataset.k, desktop = innerWidth > 980;
+  if (desktop && (U.sel || tkey()) !== k) return selDay(k);
+  selDay(k); openDay(k);
+};
+addEventListener('dblclick', e => {
+  if (e.target.closest?.('.mcadd')) return;
+  const mc = e.target.closest?.('.mc[data-k]');
+  if (mc) { const k = mc.dataset.k; selDay(k); openDay(k); }
+});
 A.mNav = el => { const d = pd((U.calM || ymk(today())) + '-01'); U.calM = ymk(addMonths(d, +el.dataset.d)); refresh('mgrid', 'mgoals'); slideIn($('.mgrid'), +el.dataset.d); };
 P.pday = () => {
   const key = U.sel || tkey(), d = pd(key), hab = habsOn(key).filter(h => habDone(key, h)).length, gy = gymOn(key), sp = sum(S.tx.filter(t => t.date === key && t.type === 'exp'), t => t.amt);
@@ -85,7 +94,7 @@ function dayScore(k) {
 P.year = () => {
   const y = U.year || today().getFullYear(), T = tkey(), ws = S.profile.weekStart ?? 1;
   return `<div class="card s8" data-part="year">
-    <div class="ch"><h3 style="font-size:20px;color:var(--ink);font-weight:650">${y}</h3>
+    <div class="ch"><h3 style="font-size:18px;color:var(--ink);font-weight:650">${ic('cal', 17)}${y}</h3>
       <span class="r"><span class="legend" style="margin-right:10px">${L('Less', 'Menos')} <i style="background:rgba(var(--acc-rgb),.14)"></i><i style="background:rgba(var(--acc-rgb),.45)"></i><i style="background:rgba(var(--acc-rgb),.9)"></i> ${L('More', 'Más')}</span>
       <button class="btn sm ic ghost" data-a="yNav" data-d="-1" aria-label="${L('Previous year', 'Año anterior')}">${ic('cl', 16)}</button><button class="btn sm ghost" data-a="yNav" data-d="0">${L('This year', 'Este año')}</button><button class="btn sm ic ghost" data-a="yNav" data-d="1" aria-label="${L('Next year', 'Año siguiente')}">${ic('cr', 16)}</button></span></div>
     <div class="ygrid">${Array.from({ length: 12 }, (_, mi) => {

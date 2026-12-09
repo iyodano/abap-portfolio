@@ -26,7 +26,8 @@ P.gkpi = () => {
    more weeks are added as you scroll towards the future */
 const gymSince = () => [S.profile.since, ...S.workouts.map(w => w.date)].filter(Boolean).sort()[0] || tkey();
 const gymFrom = () => { const T = tkey(), f = S.gym.from || gymSince(); return f > T ? T : f; };
-const HC = 26;                                   // column pitch: 22px cell + 4px gap
+const HCELL = matchMedia('(pointer:coarse)').matches ? 32 : 22;   // bigger days on touch screens
+const HC = HCELL + 4;                            // column pitch: cell + 4px gap
 function heatCols(first, s0, c0, c1, st) {
   const T = tkey(), soon = ymd(addDays(today(), 14)), cells = [], months = [];
   for (let c = c0; c < c1; c++) {
@@ -37,10 +38,10 @@ function heatCols(first, s0, c0, c1, st) {
       if (k < s0) { cells.push('<i class="b"></i>'); continue; }
       const w = woOn(k), fut = k > T, plan = gymTypeOn(k);
       const cls = [fut ? 'f' : 'p', k === T ? 't' : '', k === s0 ? 's' : '', n === 1 ? 'm1' : '', w.length ? 'w' : ''].filter(Boolean).join(' ');
-      const bg = w.length ? (w.length > 1 ? `background:linear-gradient(135deg,${wcol(w[0].type)} 50%,${wcol(w[1].type)} 50%)` : `background:${wcol(w[0].type)}`) : '';
+      const bg = w.length ? (w.length > 1 ? `background:linear-gradient(135deg,${wcol(w[0].type)} 50%,${wcol(w[1].type)} 50%);--wi:${toneInk(wcol(w[0].type))}` : `background:${wcol(w[0].type)};--wi:${toneInk(wcol(w[0].type))}`) : '';
       const dot = fut && k <= soon && plan && plan !== 'Rest' ? `--pc:${wcol(plan)}` : '';
       const tip = `${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}${k === s0 ? ' · ' + L('calendar starts', 'empieza el calendario') : ''}${w.length ? ' · ' + w.map(x => `${wt(x.type)} ${x.min} min`).join(', ') : fut ? (dot ? ' · ' + L('plan', 'plan') + ': ' + wt(plan) : '') : ' · ' + L('tap to log a workout', 'pulsa para apuntar un entreno')}`;
-      cells.push(`<i class="${cls}${dot ? ' pl' : ''}" style="${bg}${bg && dot ? ';' : ''}${dot}" title="${esc(tip)}"${fut ? '' : ` data-a="heatDay" data-k="${k}" role="button" tabindex="-1"`}>${n}</i>`);
+      cells.push(`<i class="${cls}${dot ? ' pl' : ''}" style="${bg}${bg && dot ? ';' : ''}${dot}" title="${esc(tip)}"${fut ? '' : ` data-a="heatDay" data-k="${k}" role="button" tabindex="${k === T ? '0' : '-1'}" aria-label="${esc(tip)}"`}>${n}</i>`);
     }
   }
   return { cells, months };
@@ -54,7 +55,7 @@ P.heat = () => {
   return `<div class="card s8" data-part="heat"><div class="ch"><h3>${ic('cal', 17)}${L('Training calendar', 'Calendario de entrenos')}</h3><span class="r"><button class="btn sm ghost hsince" data-a="heatFrom" title="${L('Choose where the calendar starts', 'Elige desde cuándo empieza el calendario')}" aria-label="${L(`Starts ${since}. Change`, `Empieza el ${since}. Cambiar`)}">${ic('flag', 14)}<span class="hide-m">${L('since', 'desde el')} ${since}</span></button>
     <span class="seg sm hnav"><button data-a="heatNav" data-d="-1" aria-label="${L('Earlier', 'Antes')}">${ic('cl', 15)}</button><button data-a="heatNav" data-d="0">${L('Today', 'Hoy')}</button><button data-a="heatNav" data-d="1" aria-label="${L('Later', 'Después')}">${ic('cr', 15)}</button></span></span></div>
     <div class="gcal"><div class="gdays"><span></span>${Array.from({ length: 7 }, (_, r) => `<span>${cap(dayName((ws + r) % 7, 'short').replace('.', ''))}</span>`).join('')}</div>
-      <div class="hscroll" id="gHeat" data-today="${toToday}" data-s0="${s0}" data-lab="${st.last}"><div style="width:${weeks * HC - 4}px"><div class="hmonths">${months.join('')}</div><div class="gheat" style="grid-template-columns:repeat(${weeks},22px)">${cells.join('')}</div></div></div></div>
+      <div class="hscroll" id="gHeat" data-today="${toToday}" data-s0="${s0}" data-lab="${st.last}"><div style="width:${weeks * HC - 4}px"><div class="hmonths">${months.join('')}</div><div class="gheat" style="grid-template-columns:repeat(${weeks},${HCELL}px)">${cells.join('')}</div></div></div></div>
     ${used.length ? `<div class="tbreak">${used.map(t => { const Lw = S.workouts.filter(w => w.type === t && w.date >= s0); return Lw.length ? `<div><span><i style="background:${wcol(t)}"></i>${esc(wt(t))}</span><b data-count="${Lw.length}">${Lw.length}</b><span>${L('avg', 'media')} ${Math.round(sum(Lw, w => w.min) / Lw.length)} min</span></div>` : ''; }).join('')}</div>` : `<p class="faint" style="margin:14px 0 0;font-size:13px">${L('Tap any day up to today to log a workout on it. The flag sets where the calendar starts.', 'Pulsa cualquier día hasta hoy para apuntar un entreno en él. Con la bandera eliges desde cuándo empieza el calendario.')}</p>`}</div>`;
 };
 /* half a year more, appended in place when you get near the end */
@@ -62,7 +63,7 @@ function heatMore(e) {
   const s0 = e.dataset.s0, first = weekStartOf(pd(s0)), c0 = U.heatW, c1 = c0 + 26, st = { last: +e.dataset.lab };
   const { cells, months } = heatCols(first, s0, c0, c1, st), g = $('.gheat', e);
   g.insertAdjacentHTML('beforeend', cells.join('')); $('.hmonths', e).insertAdjacentHTML('beforeend', months.join(''));
-  g.style.gridTemplateColumns = `repeat(${c1},22px)`; g.parentElement.style.width = `${c1 * HC - 4}px`;
+  g.style.gridTemplateColumns = `repeat(${c1},${HCELL}px)`; g.parentElement.style.width = `${c1 * HC - 4}px`;
   e.dataset.lab = st.last; U.heatW = c1;
 }
 const heatEdges = e => {
@@ -71,6 +72,14 @@ const heatEdges = e => {
 };
 function heatToday(smooth) { const e = $('#gHeat'); if (!e) return; const x = Math.max(0, (+e.dataset.today) * HC - e.clientWidth * .35); smooth && !reduced() ? e.scrollTo({ left: x, behavior: 'smooth' }) : (e.scrollLeft = x); heatEdges(e); }
 document.addEventListener('scroll', e => { if (e.target.id === 'gHeat') heatEdges(e.target); }, true);
+document.addEventListener('keydown', e => {
+  const cell = e.target?.closest?.('#gHeat i[data-k]'); if (!cell) return;
+  const delta = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[e.key];
+  if (!delta) return;
+  e.preventDefault();
+  const next = $(`#gHeat i[data-k="${ymd(addDays(pd(cell.dataset.k), delta))}"]`);
+  if (next) { cell.tabIndex = -1; next.tabIndex = 0; next.focus(); }
+});
 A.heatFrom = () => {
   const cur = gymFrom(), auto = gymSince(), T = today(), y = T.getFullYear(), fdl = d => fd(pd(d), { day: 'numeric', month: 'short', year: 'numeric' });
   const pre = [[L('This month', 'Este mes'), ymd(new Date(y, T.getMonth(), 1))], [L(`1 Jan ${y}`, `1 ene ${y}`), `${y}-01-01`], [L('6 months ago', 'Hace 6 meses'), ymd(addMonths(T, -6))], [L('1 year ago', 'Hace 1 año'), ymd(addMonths(T, -12))], [L('2 years ago', 'Hace 2 años'), ymd(addMonths(T, -24))]];
@@ -136,7 +145,7 @@ function gymMoveModal(k) {
   modal(L('Move the session', 'Mover la sesión'), `
     <p class="muted" style="margin:0 0 12px">${L(`${esc(g.text)} on ${relDay(k).toLowerCase()} → which day? That day becomes a rest day; your weekly plan doesn't change.`, `${esc(g.text)} del ${relDay(k).toLowerCase()} → ¿a qué día? Ese día pasa a ser de descanso; tu plan semanal no cambia.`)}</p>
     <label class="f">${L('New day', 'Nuevo día')}<input class="in" type="date" name="to" value="${ymd(addDays(pd(k), 1))}" min="${tkey()}" data-pk-dots></label>`, {
-    submit: L('Move', 'Mover'), onSubmit: v => { if (!v.to || v.to === k) return false; gymMove(k, v.to); }
+    submit: L('Move', 'Mover'), onSubmit: (v, f) => { if (!v.to || v.to === k) return fieldErr(f.to, L('Pick a different day', 'Elige un día distinto')); gymMove(k, v.to); }
   });
 }
 DROP.gymdays = (id, to) => { const [, from] = id.split('|'); if (!gymMove(from, to)) refresh('gweek'); };
@@ -152,7 +161,7 @@ P.gweek = () => {
   });
   return `<div class="card s12" data-part="gweek"><div class="ch"><h3>${ic('cal', 17)}${L('This week and next', 'Esta semana y la siguiente')}</h3><span class="r">
       <label class="row tgl" style="gap:8px;cursor:pointer;font-size:13px;color:var(--ink2)" title="${L('Show your training days as tasks in Your agenda and the Planner', 'Muestra tus días de entreno como tareas en Tu agenda y el Planificador')}"><input type="checkbox" data-ch="gAgenda"${on ? ' checked' : ''}>${L('In agenda and planner', 'En agenda y planificador')}</label></span></div>
-    <div class="gweek">${cells.join('')}</div>
+    <div class="gweek-wrap hfade"><div class="gweek">${cells.join('')}</div></div>
     <div class="faint mhint">${L('Drag a session to another day to move it just that week · tap a day to change it', 'Arrastra una sesión a otro día para moverla solo esa semana · toca un día para cambiarlo')}</div></div>`;
 };
 A.gwDay = el => {
@@ -209,7 +218,7 @@ CH.gTarget = el => { S.gym.target = clamp(+el.value || 1, 1, 14); save(); refres
 P.wlist = () => {
   const Lw = [...S.workouts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, U.wAll ? 200 : 8);
   return `<div class="card s7" data-part="wlist"><div class="ch"><h3>${ic('gym', 17)}${L('Recent workouts', 'Entrenos recientes')}</h3><span class="faint" style="font-size:13px">${L(`${S.workouts.length} logged`, `${S.workouts.length} apuntados`)}</span></div>
-    ${Lw.length ? Lw.map(w => `<div class="wo${U.wOpen === w.id ? ' open' : ''}" data-a="woOpen" data-id="${w.id}" data-flip="${w.id}">
+    ${Lw.length ? Lw.map(w => `<div class="wo${U.wOpen === w.id ? ' open' : ''}" data-a="woOpen" data-id="${w.id}" data-flip="${w.id}" role="button" tabindex="0" aria-expanded="${U.wOpen === w.id}">
       <div class="h"><span class="d">${esc(relDay(w.date))}</span><span class="chip" style="color:${wcol(w.type)};background:${wcol(w.type)}1f;box-shadow:inset 0 0 0 1px ${wcol(w.type)}44">${esc(wt(w.type))}</span><span class="sp"></span><span class="faint nowrap" style="font-size:13px">${w.min} min · ${w.ex.length} ${L('ex.', 'ej.')}</span></div>
       <div class="sum">${esc(w.ex.map(exLine).join(' · ') || w.notes || '')}</div>
       <div class="ex">${w.ex.map(e => `<div><span>${esc(e.n)}</span><span>${e.sets > 1 || e.reps > 1 ? `${e.sets} × ${e.reps}` : ''}${e.kg ? ` @ ${num(e.kg, e.kg % 1 ? 1 : 0)} kg` : ''}</span></div>`).join('')}
@@ -248,7 +257,7 @@ A.bwAdd = () => weightModal();
 function weightModal() {
   const last = [...S.weight].sort((a, b) => a.d.localeCompare(b.d)).pop();
   modal(L('Log bodyweight', 'Apuntar peso'), `<div class="grid2"><label class="f">${L('Weight (kg)', 'Peso (kg)')}<input class="in" name="kg" inputmode="decimal" placeholder="${last ? num(last.kg, 1) : '75.0'}" required></label><label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="d" value="${tkey()}"></label></div>`, {
-    submit: L('Save', 'Guardar'), onSubmit: v => { const kg = parseFloat(String(v.kg).replace(',', '.')); if (!(kg > 20 && kg < 400)) return false; S.weight = S.weight.filter(w => w.d !== v.d); S.weight.push({ d: v.d || tkey(), kg: Math.round(kg * 10) / 10 }); save(); if (cur === 'gym') refresh('bw', 'gkpi'); else refresh('bw'); toast(L(`${num(kg, 1)} kg logged`, `${num(kg, 1)} kg apuntados`), 'scale'); }
+    submit: L('Save', 'Guardar'), onSubmit: (v, f) => { const kg = parseFloat(String(v.kg).replace(',', '.')); if (!(kg > 20 && kg < 400)) return fieldErr(f.kg, L('Enter a weight between 20 and 400 kg', 'Introduce un peso entre 20 y 400 kg')); S.weight = S.weight.filter(w => w.d !== v.d); S.weight.push({ d: v.d || tkey(), kg: Math.round(kg * 10) / 10 }); save(); if (cur === 'gym') refresh('bw', 'gkpi'); else refresh('bw'); toast(L(`${num(kg, 1)} kg logged`, `${num(kg, 1)} kg apuntados`), 'scale'); }
   });
 }
 /* workout modal with exercise rows */
@@ -293,14 +302,14 @@ A.gTypes = () => {
     <div id="gtRows" class="lrows">${gtRows()}</div><button type="button" class="btn sm ghost" data-a="gtAdd" style="justify-self:start">${ic('plus', 14, '', 2.2)}${L('Add type', 'Añadir tipo')}</button>`, {
     submit: L('Save', 'Guardar'), onSubmit: (v, f) => {
       gtSync(f);
-      const keep = U.gtDraft.filter(t => t.n.trim());
+      const keep = U.gtDraft.filter(t => !t._del && t.n.trim());
       const names = keep.map(t => (t.o && t.n.trim() === wt(t.o)) ? t.o : t.n.trim());
       if (new Set(names.map(x => x.toLowerCase())).size !== names.length) { toast(L('Two types have the same name', 'Hay dos tipos con el mismo nombre'), 'info'); return false; }
       keep.forEach((t, i) => {
         const nn = names[i];
         if (t.o && t.o !== nn) { S.workouts.forEach(w => { if (w.type === t.o) w.type = nn; }); Object.keys(S.gym.plan).forEach(d => { if (S.gym.plan[d] === t.o) S.gym.plan[d] = nn; }); }
       });
-      const gone = [...U.gtGone, ...U.gtDraft.filter(t => t.o && !t.n.trim()).map(t => t.o)];
+      const gone = [...U.gtGone, ...U.gtDraft.filter(t => t.o && (t._del || !t.n.trim())).map(t => t.o)];
       Object.keys(S.gym.plan).forEach(d => { if (gone.includes(S.gym.plan[d])) S.gym.plan[d] = 'Rest'; });
       S.gym.types = keep.map((t, i) => ({ n: names[i], c: t.c }));
       save(); if (cur === 'gym') render(false); else refresh('gymweek');
@@ -311,7 +320,9 @@ A.gTypes = () => {
   setTimeout(() => { const i = $$('#gtRows input'); const e = i.find(x => !x.value); (e || i[0])?.focus(); }, 300);
 };
 function gtRows() {
-  return U.gtDraft.map(t => `<div class="lrow" data-id="${t.id}" style="--lc:${t.c}">
+  return U.gtDraft.map(t => t._del
+    ? `<div class="row-undo" data-id="${t.id}">${ic('trash', 14)}<span>${L(`“${esc(t.n)}” removed`, `«${esc(t.n)}» quitado`)}</span><button type="button" class="btn sm ghost" data-a="gtUndo" data-id="${t.id}">${ic('reset', 13)}${L('Undo', 'Deshacer')}</button></div>`
+    : `<div class="lrow" data-id="${t.id}" style="--lc:${t.c}">
     <button type="button" class="ldot" data-a="gtOpen" aria-label="${L('Change colour', 'Cambiar color')}"></button>
     <input class="in sm" value="${esc(t.n)}" maxlength="40" placeholder="${L('e.g. Chest & triceps', 'p. ej. Pecho y tríceps')}" aria-label="${L('Name', 'Nombre')}">
     <span class="faint tnum" style="font-size:12.5px;min-width:22px;text-align:right" title="${L('Workouts logged', 'Entrenos apuntados')}">${t.o ? S.workouts.filter(w => w.type === t.o).length || '' : ''}</span>
@@ -321,5 +332,18 @@ function gtRows() {
 const gtSync = (root = document) => $$('#gtRows .lrow', root).forEach(r => { const d = U.gtDraft.find(x => x.id === r.dataset.id); if (d) d.n = r.querySelector('input').value; });
 A.gtOpen = el => { const r = el.closest('.lrow'), was = r.classList.contains('open'); $$('#gtRows .lrow').forEach(x => x.classList.remove('open')); r.classList.toggle('open', !was); };
 A.gtCol = el => { const r = el.closest('.lrow'), d = U.gtDraft.find(x => x.id === r.dataset.id); d.c = el.dataset.c; r.style.setProperty('--lc', d.c); $$('.lsw button', r).forEach(b => b.classList.toggle('on', b === el)); r.classList.remove('open'); };
-A.gtDel = el => { gtSync(); const id = el.closest('.lrow').dataset.id, d = U.gtDraft.find(x => x.id === id); if (d?.o) U.gtGone.push(d.o); U.gtDraft = U.gtDraft.filter(x => x.id !== id); $('#gtRows').innerHTML = gtRows(); };
+A.gtDel = el => {
+  gtSync(); const id = el.closest('.lrow').dataset.id, d = U.gtDraft.find(x => x.id === id);
+  if (!d) return;
+  if (!d.n.trim()) { if (d.o) U.gtGone.push(d.o); U.gtDraft = U.gtDraft.filter(x => x.id !== id); }
+  else d._del = true;
+  $('#gtRows').innerHTML = gtRows();
+  $(`#gtRows [data-a="gtUndo"][data-id="${id}"]`)?.focus();
+};
+A.gtUndo = el => {
+  gtSync(); const id = el.dataset.id, d = U.gtDraft.find(x => x.id === id);
+  if (d) delete d._del;
+  $('#gtRows').innerHTML = gtRows();
+  $(`#gtRows .lrow[data-id="${id}"] input`)?.focus();
+};
 A.gtAdd = () => { gtSync(); const used = new Set(U.gtDraft.map(t => t.c)); U.gtDraft.push({ id: uid(), o: '', n: '', c: LCOLS.find(c => !used.has(c)) || LCOLS[0] }); $('#gtRows').innerHTML = gtRows(); $('#gtRows .lrow:last-child input').focus(); };
