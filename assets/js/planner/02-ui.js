@@ -549,6 +549,7 @@ function dragStart(st) {
     st.raf = requestAnimationFrame(follow);
   }
   if (st.home.dataset.group === 'days') { st.h = r.height; c.classList.add('gone'); } else c.classList.add('dph');
+  if (st.home.dataset.group === 'agenda') agStart(st);
   document.body.classList.add('dragging');
   st.lists = $$('[data-list]').filter(l => l.dataset.group === st.home.dataset.group);
   st.lastMove = 0;
@@ -560,6 +561,7 @@ function dragMove(st, ev) {
   if (st.vy && !st.scr) { const loop = () => { if (!st.vy || !DR.st) { st.scr = 0; return; } scrollBy(0, st.vy); st.scr = requestAnimationFrame(loop); }; st.scr = requestAnimationFrame(loop); }
   const over = st.lists.find(l => { const r = l.getBoundingClientRect(); return ev.clientX >= r.left - 8 && ev.clientX <= r.right + 8 && ev.clientY >= r.top - 14 && ev.clientY <= r.bottom + 14; });
   st.lists.forEach(l => l.classList.toggle('over', l === over && over !== st.home));
+  if (st.home.dataset.group === 'agenda') return agSlot(st, over, ev);
   if (!over) return;
   if (st.home.dataset.group === 'days') { st.over = over; return daySlot(st, over); }
   const items = $$(':scope > [data-drag]', over).filter(i => i !== st.card);
@@ -621,6 +623,67 @@ function dropHome(st) {
     me.style.opacity = ''; g.remove(); requestAnimationFrame(() => requestAnimationFrame(() => { me.style.transition = ''; }));
   };
 }
+/* Your agenda (v21): a row dragged to another day. Nothing reflows under the pointer: the day you're over lights up as a
+   box from its header to the next one, and the ghost says where it's going ("→ Tomorrow"). Days in the range that have
+   nothing yet show up as places to drop while you drag (tomorrow always, even on "Just today"). On drop the item changes
+   day, the agenda redraws, the other rows slide to their new places and the ghost flies to where the item ends up. */
+function agStart(st) {
+  const list = st.home; list.classList.add('agdrag');
+  st.zone = document.createElement('div'); st.zone.className = 'agzone'; list.appendChild(st.zone);
+  st.badge = document.createElement('span'); st.badge.className = 'agto'; st.g.appendChild(st.badge);
+  st.from = st.id.split('|')[1];
+  if (!reduced()) $$(':scope > .pse', list).forEach(e => e.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: CB }));
+}
+function agSlot(st, list, ev) {
+  let to = null, top = 0, end = 0, sec = null;
+  if (list) {
+    const secs = $$(':scope > .psec[data-k]', list), L0 = list.getBoundingClientRect();
+    for (let i = 0; i < secs.length; i++) {
+      const r = secs[i].getBoundingClientRect(), nx = secs[i + 1]?.getBoundingClientRect(), e = nx ? nx.top - 6 : L0.bottom + 14;
+      if (ev.clientY >= r.top - 8 && ev.clientY < e) { to = secs[i].dataset.k; top = r.top - L0.top - 6; end = e - L0.top; sec = secs[i]; break; }
+    }
+    const kind = st.id[0];
+    if (to === st.from || (kind === 'g' && to < tkey())) { to = null; sec = null; }
+  }
+  if (to === st.to) return;
+  st.to = to;
+  $$('.psec.tgt', st.home).forEach(e => e !== sec && e.classList.remove('tgt')); sec?.classList.add('tgt');
+  const z = st.zone;
+  if (!to) { z.style.opacity = '0'; st.badge.classList.remove('on'); return; }
+  Object.assign(z.style, { top: top + 'px', height: Math.max(36, end - top) + 'px', opacity: '1' });
+  st.badge.textContent = '→ ' + (to === tkey() ? L('Today', 'Hoy') : cap(relDay(to))); st.badge.classList.add('on');
+}
+function dropAgenda(st) {
+  const g = st.g, list = st.home, to = st.to;
+  st.zone?.remove(); st.badge?.remove(); $$('.psec.tgt', list).forEach(e => e.classList.remove('tgt'));
+  document.body.classList.remove('dragging'); st.lists.forEach(l => l.classList.remove('over'));
+  DR.st = null; DR.just = true; setTimeout(() => DR.just = false, 50);
+  const back = () => {                                     // nowhere new (or it couldn't move): back to its place
+    const fin = () => { g.remove(); st.card.classList.remove('dph'); list.classList.remove('agdrag'); };
+    if (reduced() || !st.card.isConnected) { if (!st.card.isConnected) g.remove(); return fin(); }
+    const r = st.card.getBoundingClientRect();
+    g.animate([{ transform: g.style.transform, scale: st.lift, rotate: g.style.rotate || '0deg' }, { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg' }], { duration: 300, easing: CB, fill: 'forwards' }).onfinish = fin;
+  };
+  if (!to) return back();
+  const first = new Map(); $$('[data-fk]', list).forEach(el => { if (el !== st.card) first.set(el.dataset.fk, el.getBoundingClientRect()); });
+  if (!DROP.agenda(st.id, to)) return back();
+  const [kind, , xid] = st.id.split('|'), key = `${to}:${kind === 'g' ? 'gym' : kind === 'p' ? 'p' + xid : xid}`;
+  const nl = $('[data-part="agenda"] .plist'), me = nl && $(`[data-fk="${key}"]`, nl);
+  if (reduced()) { g.remove(); return; }
+  nl && $$('[data-fk]', nl).forEach(el => {
+    if (el === me) return; const f = first.get(el.dataset.fk); if (!f) return;
+    const r = el.getBoundingClientRect(), dy = f.top - r.top;
+    if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 380, easing: CB });
+  });
+  if (!me) { g.animate([{ opacity: 1 }, { opacity: 0, scale: .9 }], { duration: 220, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.remove(); return; }
+  const r = me.getBoundingClientRect(); me.style.transition = 'none'; me.style.opacity = '0';
+  g.animate([{ transform: g.style.transform, scale: st.lift, rotate: g.style.rotate || '0deg', width: g.style.width, height: g.style.height },
+    { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg', width: r.width + 'px', height: r.height + 'px' }],
+    { duration: 460, easing: 'cubic-bezier(.2,1.2,.35,1)', fill: 'forwards' }).onfinish = () => {
+    me.style.opacity = ''; g.remove(); requestAnimationFrame(() => requestAnimationFrame(() => { me.style.transition = ''; }));
+    me.animate([{ filter: 'brightness(1.6)' }, { filter: 'none' }], { duration: 420, easing: CB });
+  };
+}
 /* where a chip lands in a day of the month, the same order the month uses: gym without a time, tasks without a time,
    then everything with a time by the clock, then what's done, then deliveries */
 const chipRank = g => { const t = (g.title || '').match(/^(\d\d:\d\d)/); return g.classList.contains('due') ? [4, ''] : g.classList.contains('dn2') ? [3, ''] : t ? [2, t[1]] : g.classList.contains('gym') ? [0, ''] : [1, '']; };
@@ -655,6 +718,7 @@ function dragDrop(st) {
   const days = st.home.dataset.group === 'days', list = days ? (st.over || st.home) : st.card.parentElement, ids = $$(':scope > [data-drag]', list).map(e => e.dataset.drag);
   if (days && !reduced()) return dropDay(st, list, ids);
   if (st.home.classList.contains('hgrid')) return dropHome(st);
+  if (st.home.dataset.group === 'agenda') return dropAgenda(st);
   if (days) st.slot?.remove();
   const r = st.card.getBoundingClientRect();
   const fin = () => {

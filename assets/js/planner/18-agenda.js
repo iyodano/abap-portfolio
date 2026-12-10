@@ -231,37 +231,41 @@ function nextUp(days) {
   }
   return { cur, nx };
 }
+/* every row carries data-fk (day:id) so the rows can slide to their new places after a move; what can change day also
+   carries data-drag (the same keys as the month), so in Your agenda it can be dragged to another day (v21) */
+const agDrag = (key, fk, can) => ` data-fk="${fk}"${can && !U.hEdit ? ` data-drag="${key}"` : ''}`;
 function planRow(k, x, ev, past) {
   /* an appointment is a block of its colour, as in the Appointments widget, so it stands out from the tasks at a glance;
      its time lines up with the tasks' times, and every block is the same height so the list stays easy to scan (v19) */
   if (ev) {
     const dur = Math.max(5, toMin(x.e) - toMin(x.s)), nm0 = nowMin(), isT = k === tkey(), live = isT && !past && toMin(x.s) <= nm0 && toMin(x.e) > nm0, when = evWhen(k, x, nm0, isT);
-    return `<div class="pr ev pev${past ? ' past' : ''}${live ? ' pev-now' : ''}" style="--c:${x.c || EVCOLS[0]}" data-a="openEvEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0"><span class="tm">${x.s}</span><span class="pev-b"><b>${esc(x.t)}</b><small>${durName(dur)}${when ? ' · ' + when : ''}${x.al != null ? ic('bell', 12) : ''}${isRep(x) ? ic('repeat', 12) : ''}</small></span></div>`;
+    return `<div class="pr ev pev${past ? ' past' : ''}${live ? ' pev-now' : ''}" style="--c:${x.c || EVCOLS[0]}" data-a="openEvEl" data-id="${x.id}" data-k="${k}"${agDrag(`e|${k}|${x.id}`, `${k}:${x.id}`, !isRep(x))} role="button" tabindex="0"><span class="tm">${x.s}</span><span class="pev-b"><b>${esc(x.t)}</b><small>${durName(dur)}${when ? ' · ' + when : ''}${x.al != null ? ic('bell', 12) : ''}${isRep(x) ? ic('repeat', 12) : ''}</small></span></div>`;
   }
   const late = !ev && !x.done && x.s && k === tkey() && toMin(x.s) < nowMin();                // its time has passed and it isn't done yet
-  return `<div class="pr task${x.done ? ' dn' : ''}${late ? ' late' : ''}"${late ? ` title="${L('Its time has passed', 'Ya ha pasado su hora')}"` : ''}><button class="ck${x.done ? ' on' : ''}" data-a="tkTog" data-id="${x.id}" data-k="${k}" aria-label="${x.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 12, '', 3)}</button>${x.s ? `<span class="tm">${x.s}</span>` : ''}<span class="tt" data-a="openTaskEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0">${esc(x.text)}</span><span class="mt">${x.target > 1 ? `${x.count}/${x.target}${x.u ? ' ' + esc(x.u) : ''}` : ''}${x.note ? ic('note', 12) : ''}${x.al != null && x.s ? ic('bell', 12) : ''}${x.rec ? ic('repeat', 12) : ''}</span></div>`;
+  return `<div class="pr task${x.done ? ' dn' : ''}${late ? ' late' : ''}"${agDrag(`k|${k}|${x.id}`, `${k}:${x.id}`, !x.rec)}${late ? ` title="${L('Its time has passed', 'Ya ha pasado su hora')}"` : ''}><button class="ck${x.done ? ' on' : ''}" data-a="tkTog" data-id="${x.id}" data-k="${k}" aria-label="${x.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 12, '', 3)}</button>${x.s ? `<span class="tm">${x.s}</span>` : ''}<span class="tt" data-a="openTaskEl" data-id="${x.id}" data-k="${k}" role="button" tabindex="0">${esc(x.text)}</span><span class="mt">${x.target > 1 ? `${x.count}/${x.target}${x.u ? ' ' + esc(x.u) : ''}` : ''}${x.note ? ic('note', 12) : ''}${x.al != null && x.s ? ic('bell', 12) : ''}${x.rec ? ic('repeat', 12) : ''}</span></div>`;
 }
 /* a planned ticket: a ticket stub in its colour (code + title), the same height as an appointment block */
 function tkPlanRow(k, p, past) {
   const nm0 = nowMin(), isT = k === tkey(), live = isT && !past && !p.done && toMin(p.s) <= nm0 && toMin(p.e) > nm0, st = p.tk.status;
   const when = p.done ? L('done', 'hecho') : evWhen(k, p, nm0, isT), stt = { doing: L('in progress', 'en curso'), test: L('in test', 'en test'), blocked: L('blocked', 'bloqueado') }[st];
-  return `<div class="pr ptk${past ? ' past' : ''}${live ? ' pev-now' : ''}${p.done ? ' dn' : ''}" style="--c:${p.c}" data-a="openTk2" data-id="${p.id}" role="button" tabindex="0" title="${L('Ticket planned for this time', 'Ticket planificado para esta hora')}"><span class="tm">${p.s}</span><span class="ptk-b"><b><span class="ptk-c">${esc(p.code)}</span><span class="ptk-t">${esc(p.tk.title || L('Untitled', 'Sin título'))}</span></b><small>${ic(p.done ? 'check' : TYPES[p.tk.type]?.ic || 'ticket', 12)}${durName(toMin(p.e) - toMin(p.s))}${when ? ' · ' + when : ''}${stt ? ' · ' + stt : ''}</small></span></div>`;
+  return `<div class="pr ptk${past ? ' past' : ''}${live ? ' pev-now' : ''}${p.done ? ' dn' : ''}" style="--c:${p.c}" data-a="openTk2" data-id="${p.id}"${agDrag(`p|${k}|${p.id}`, `${k}:p${p.id}`, !p.done)} role="button" tabindex="0" title="${L('Ticket planned for this time', 'Ticket planificado para esta hora')}"><span class="tm">${p.s}</span><span class="ptk-b"><b><span class="ptk-c">${esc(p.code)}</span><span class="ptk-t">${esc(p.tk.title || L('Untitled', 'Sin título'))}</span></b><small>${ic(p.done ? 'check' : TYPES[p.tk.type]?.ic || 'ticket', 12)}${durName(toMin(p.e) - toMin(p.s))}${when ? ' · ' + when : ''}${stt ? ' · ' + stt : ''}</small></span></div>`;
 }
 function gymRow(k, g) {
-  return `<div class="pr task gym${g.done ? ' dn' : ''}" style="--c:${g.c}"><button class="ck${g.done ? ' on' : ''}" data-a="gymTog" data-k="${k}" aria-label="${g.done ? L('Undo the workout', 'Quitar el entreno') : L('Log the workout', 'Apuntar el entreno')}">${ic('check', 12, '', 3)}</button>${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tt" data-a="gymMenu" data-k="${k}" role="button" tabindex="0">${ic('gym', 13)}${esc(g.text)}</span><span class="mt">${durName(g.dur)}${g.s && S.gym.al != null && !g.done ? ic('bell', 12) : ''}</span></div>`;
+  return `<div class="pr task gym${g.done ? ' dn' : ''}" style="--c:${g.c}"${agDrag(`g|${k}|gym`, `${k}:gym`, !g.done && k >= tkey())}><button class="ck${g.done ? ' on' : ''}" data-a="gymTog" data-k="${k}" aria-label="${g.done ? L('Undo the workout', 'Quitar el entreno') : L('Log the workout', 'Apuntar el entreno')}">${ic('check', 12, '', 3)}</button>${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tt" data-a="gymMenu" data-k="${k}" role="button" tabindex="0">${ic('gym', 13)}${esc(g.text)}</span><span class="mt">${durName(g.dur)}${g.s && S.gym.al != null && !g.done ? ic('bell', 12) : ''}</span></div>`;
 }
+const agEmpty = k => `<div class="psec pse" data-k="${k}"><span>${cap(relDay(k))}</span><small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small><em>${L('drop it here', 'suéltalo aquí')}</em></div>`;
 P.agenda = () => {
   const ahead = agAhead(), days = agendaDays(), T = tkey(), nm0 = nowMin(), od = overdueTasks(), { cur, nx } = nextUp(days);
   const hero = cur ? `<div class="phero now" style="--c:${cur.it.c || EVCOLS[0]}"><span>${L('Now', 'Ahora')} · ${L('until', 'hasta las')} ${cur.it.e}</span><b>${esc(cur.it.t)}</b></div>`
     : nx ? `<div class="phero" style="--c:${nx.ev ? nx.it.c || EVCOLS[0] : 'var(--acc)'}"><span>${L('Next up', 'Lo siguiente')} · ${untilTxt(nx.a - Date.now())}</span><b>${esc(nx.ev ? nx.it.t : nx.it.text)}</b><small>${nx.tk ? esc(nx.it.code) + ' · ' : ''}${esc(relDay(nx.k))}, ${nx.it.s}${nx.ev ? '–' + nx.it.e : ''}</small></div>`
       : `<div class="phero calm"><span>${ahead ? L('Nothing with a time in the next days', 'Nada con hora en los próximos días') : L('Nothing else with a time today', 'Nada más con hora hoy')}</span><b>${L('Clear schedule', 'Agenda despejada')}</b></div>`;
   let rows = '', count = 0; const MAX = 80;                // the range you chose decides the length; this only guards against extremes
-  if (od.length) rows += `<div class="psec od"><span>${L('Overdue', 'Atrasadas')} · ${od.length}</span><button class="btn sm ghost" data-a="tkToday">${L('Move to today', 'Pasar a hoy')}</button></div>${(U.odAll ? od : od.slice(0, 3)).map(t => planRow(t.d, taskAt(t, t.d), false)).join('')}${od.length > 3 ? `<button class="tk-more" data-a="odAll">${U.odAll ? L('Show fewer overdue', 'Ver menos atrasadas') : L(`Show ${od.length - 3} more overdue`, `Ver ${od.length - 3} atrasadas más`)}</button>` : ''}`;
+  if (od.length) rows += `<div class="psec od"><span>${L('Overdue', 'Atrasadas')} · ${od.length}</span><small>${L('drag them to a day', 'arrástralas a un día')}</small></div>${(U.odAll ? od : od.slice(0, 3)).map(t => planRow(t.d, taskAt(t, t.d), false)).join('')}${od.length > 3 ? `<button class="tk-more" data-a="odAll">${U.odAll ? L('Show fewer overdue', 'Ver menos atrasadas') : L(`Show ${od.length - 3} more overdue`, `Ver ${od.length - 3} atrasadas más`)}</button>` : ''}`;
   for (const { k, tasks: all, evs, gym, tkp } of days) {
     const tasks = k === T ? all : all.filter(t => !(t.rec === 'daily' || t.rec === 'weekdays'));   // everyday tasks already show under Today
     const isT = k === T, untimed = tasks.filter(t => !t.s), timed = [...tasks.filter(t => t.s).map(t => ({ m: toMin(t.s), h: x => planRow(k, t, false) })), ...evs.map(e => ({ m: toMin(e.s), e: toMin(e.e), h: x => planRow(k, e, true, isT && toMin(e.e) <= nm0) })), ...(gym?.s ? [{ m: toMin(gym.s), h: x => gymRow(k, gym) }] : []), ...tkp.map(p => ({ m: toMin(p.s), h: x => tkPlanRow(k, p, false) }))].sort((a, b) => a.m - b.m);
     const gu = gym && !gym.s ? gym : null, nAll = tasks.length + (gym ? 1 : 0), nDone = tasks.filter(t => t.done).length + (gym?.done ? 1 : 0);
-    if (!isT && !untimed.length && !timed.length && !gu) continue;
+    if (!isT && !untimed.length && !timed.length && !gu) { rows += agEmpty(k); continue; }
     if (!isT && count >= MAX) break;
     const pend = untimed.filter(t => !t.done);
     let body;
@@ -278,12 +282,12 @@ P.agenda = () => {
       body = past.length || next.length ? past.sort(by).map(x => x.h()).join('') + `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>` + next.sort(by).map(x => x.h()).join('') : '';
     } else body = (gu && !gu.done ? gymRow(k, gu) : '') + pend.map(t => planRow(k, t, false)).join('') + untimed.filter(t => t.done).map(t => planRow(k, t, false)).join('') + (gu?.done ? gymRow(k, gu) : '') + timed.map(x => x.h()).join('');   // ticked ones stay, marked
     count += pend.length + timed.length + (gu ? 1 : 0);
-    rows += `<div class="psec"><span>${isT ? L('Today', 'Hoy') : cap(relDay(k))}</span>${isT ? `<small>${nDone}/${nAll} ${L('done', 'hechas')}</small>` : `<small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small>`}</div>${body || `<div class="pempty">${L('Nothing for today yet.', 'Nada para hoy todavía.')}</div>`}`;
+    rows += `<div class="psec" data-k="${k}"><span>${isT ? L('Today', 'Hoy') : cap(relDay(k))}</span>${isT ? `<small>${nDone}/${nAll} ${L('done', 'hechas')}</small>` : `<small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small>`}</div>${body || `<div class="pempty">${L('Nothing for today yet.', 'Nada para hoy todavía.')}</div>`}`;
   }
   return `<div class="card col-flex plan" data-part="agenda"><div class="ch"><h3>${ic('cal', 17)}${L('Your agenda', 'Tu agenda')}</h3><span class="r"><button class="btn sm ghost agr" data-a="agRange" title="${L('How many days to show', 'Cuántos días mostrar')}" aria-haspopup="menu">${AG_RANGES().find(r => r[0] === ahead)[2]}${ic('cd', 12)}</button><button class="btn sm ghost" data-a="qAdd" title="${L('Add with all the options', 'Añadir con todas las opciones')}">${ic('more', 15)}</button><a class="lnk" href="#planner" data-go="planner">${L('Planner', 'Planificador')} ${ic('right', 14)}</a></span></div>
     ${hero}
     <form class="pq" data-f="planQuick"><input name="q" data-inp="planQ" placeholder="${L('Add: “mechanic tomorrow 10:30”, “call the bank Friday”…', 'Añadir: «mecánico mañana 10:30», «llamar al banco el viernes»…')}" autocomplete="off" aria-label="${L('Add a task or appointment', 'Añadir tarea o cita')}"><button class="btn sm ic pri" aria-label="${L('Add', 'Añadir')}">${ic('plus', 15, '', 2.4)}</button><div class="pqp" id="planQP"></div></form>
-    <div class="plist">${rows}</div>${(() => {                    // a hint of what's beyond the range you chose
+    <div class="plist" data-list="agenda" data-group="agenda">${rows}${ahead ? '' : agEmpty(ymd(addDays(today(), 1)))}</div>${(() => {                    // a hint of what's beyond the range you chose
       if (ahead >= 7) return '';
       const more = agendaDays(8).slice(ahead + 1).reduce((a, d) => a + d.tasks.filter(t => !t.done && !(t.rec === 'daily' || t.rec === 'weekdays')).length + d.evs.filter(e => !(e.rep === 'daily' || e.rep === 'weekdays')).length + (d.gym ? 1 : 0), 0);
       return more ? `<a class="pmore" href="#planner">${L(`${more} more thing${more === 1 ? '' : 's'} this week`, `${more} ${more === 1 ? 'cosa más' : 'cosas más'} esta semana`)} ${ic('right', 13)}</a>` : '';
@@ -455,6 +459,18 @@ addEventListener('pointerdown', e => {
 addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('#dvTl .tle')) { e.preventDefault(); A.dvOpen(e.target.closest('.tle')); } });
 
 /* ---------- drag tasks, appointments and due dates from one day to another in the month grid ---------- */
+DROP.agenda = (id, to) => {
+  const [kind, from, xid] = id.split('|'); if (!to || from === to) return false;
+  if (kind === 'g') { if (!gymMove(from, to)) return false; agendaRefresh(); return true; }   // gymMove checks, saves and says what it did
+  const it = kind === 'k' ? S.tasks.find(x => x.id === xid) : kind === 'e' ? S.events.find(x => x.id === xid) : kind === 'p' ? tkById(xid) : null;
+  if (!it || (kind !== 'p' && isRep(it)) || (kind === 'p' && !it.plan)) return false;
+  snapshot();
+  if (kind === 'p') it.plan.d = to; else { it.d = to; it.fired = null; }
+  save(); agendaRefresh();
+  const what = kind === 'p' ? tcode(it) : it.t, td = relDay(to).toLowerCase();
+  toast(L(`“${what}” moved to ${td}`, `«${what}» pasa a ${/^\d/.test(td) ? 'el ' : ''}${td}`), 'cal', { undo: true });
+  return true;
+};
 DROP.days = (id, to, ids) => {
   const [kind, from, xid] = id.split('|');
   if (!to || from === to) { refresh('mgrid'); return; }
