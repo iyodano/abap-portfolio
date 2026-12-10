@@ -60,6 +60,14 @@ function orbRing(h, k) {
   }
   return `<circle class="tr" cx="60" cy="60" r="51"/><circle class="fl rd" cx="60" cy="60" r="51" stroke-dasharray="${ORB_C.toFixed(1)}" stroke-dashoffset="${(ORB_C * (1 - habFrac(k, h))).toFixed(1)}"/>`;
 }
+/* the tactical HUD around each habit (v24): a precision scale, four arcs that turn once it's closed (fast while you
+   hold it), a fine inner ring and crosshair marks, all in the habit's colour; the same for every habit, so built once */
+const HUD_DECOR = (() => {
+  const P = (r, a) => `${(60 + r * Math.cos(a)).toFixed(2)} ${(60 + r * Math.sin(a)).toFixed(2)}`, rad = d => d * Math.PI / 180;
+  const ticks = Array.from({ length: 60 }, (_, i) => `M${P(i % 5 ? 58.5 : 56.5, i * Math.PI / 30)}L${P(61, i * Math.PI / 30)}`).join('');
+  const arc = (a0, a1) => `<path d="M${P(65, rad(a0))}A65 65 0 0 1 ${P(65, rad(a1))}"/>`;
+  return `<g class="hud"><path class="hud-t" d="${ticks}"/><g class="hud-a">${arc(8, 58) + arc(100, 128) + arc(190, 250) + arc(292, 318)}</g><circle class="hud-i" cx="60" cy="60" r="43.5"/><path class="hud-x" d="M60 -7V-2M60 122v5M-7 60h5M122 60h5"/></g>`;
+})();
 function habCell(h, k) {
   const t = habT(h), v = habV(k, h), done = habDone(k, h), qty = t > 1, c = habCol(h), st = habitStreak(h), fix = !done && canFix(h), u = unitOf(h);
   const sub = qty ? (done ? (v > t ? L(`${v} ${u} · ${v - t} extra!`, `${v} ${u} · ¡${v - t} de más!`) : L(`${t} ${u} · closed`, `${t} ${u} · cerrado`)) : v ? L(`${t - v} ${u} to go`, `faltan ${t - v} ${u}`) : `${t} ${u}`).replace(/\s+/g, ' ') : '';
@@ -67,7 +75,7 @@ function habCell(h, k) {
   const center = done ? ic('check', 38, 'ok', 2.8) : qty ? `<b class="ct">${v}</b><small>${L('of', 'de')} ${t}</small>` : ic(habIc(h), 32, '', 1.8);
   const label = qty ? L(`${h.n}: ${v} of ${t} ${u}. Tap to add one`, `${h.n}: ${v} de ${t} ${u}. Toca para sumar uno`) : done ? L(`${h.n}, done. Tap to undo`, `${h.n}, hecho. Toca para deshacer`) : L(`${h.n}. Press and hold to complete`, `${h.n}. Mantén pulsado para completarlo`);
   return `<div class="hb${done ? ' on' : ''}${qty ? ' q' : ''}" style="--c:${c}" data-h="${h.id}">
-    <button class="orb" ${qty ? 'data-a="habAdd" data-n="1"' : 'data-a="habTap" data-hold="1"'} data-h="${h.id}" aria-label="${esc(label)}" aria-pressed="${done}"><svg viewBox="0 0 120 120" aria-hidden="true">${orbRing(h, k)}</svg><span class="oc">${center}</span></button>
+    <button class="orb" ${qty ? 'data-a="habAdd" data-n="1"' : 'data-a="habTap" data-hold="1"'} data-h="${h.id}" aria-label="${esc(label)}" aria-pressed="${done}"><svg viewBox="0 0 120 120" aria-hidden="true">${HUD_DECOR}${orbRing(h, k)}</svg><span class="oc">${center}</span></button>
     <button class="hb-n" data-a="habOpen" data-h="${h.id}" title="${L('History and streaks', 'Historial y rachas')}">${esc(h.n)}</button>
     ${sub ? `<small class="hb-s">${esc(sub)}</small>` : ''}
     ${fix ? `<button class="hb-fix" data-a="habFix" data-h="${h.id}" title="${L(`Use one of this month’s passes (${fixesLeft()} left)`, `Usa un comodín del mes (te quedan ${fixesLeft()})`)}">${ic('repeat', 13, '', 2.2)}${habFixTxt(h)}</button>` : `<span class="hb-st">${ic('flame', 13, '', 2.2)}<span>${streak}</span></span>`}
@@ -104,7 +112,7 @@ P.habits = () => {
   const offLine = off.length ? `<p class="hb-off">${ic('moon', 14, '', 2)}<span>${L('Not today', 'Hoy no tocan')}: ${off.map(h => `<button type="button" data-a="habOpen" data-h="${h.id}">${esc(h.n)}</button> <small>${esc(habDaysTxt(h).toLowerCase())}</small>`).join(' · ')}</span></p>` : '';
   return `<div class="card hab2" data-part="habits">
     <div class="ch"><h3>${ic('flame', 17)}${L('Habits', 'Hábitos')}</h3><span class="r">${n ? `<span class="faint hb-tot">${L(`${d} of ${n} today`, `${d} de ${n} hoy`)}</span>` : ''}<button class="btn sm ghost" data-a="habitsEdit">${ic('edit', 14)}${L('Edit', 'Editar')}</button></span></div>
-    ${S.habits.length ? `${n ? `<div class="hbs">${on.map(h => habCell(h, k)).join('')}</div><p class="hb-tip">${habTip(k)}</p>` : `<div class="empty hb-none">${ic('moon', 26)}${L('No habits on today. A day off from them.', 'Hoy no toca ningún hábito. Día de descanso.')}</div>`}${offLine}`
+    ${S.habits.length ? `${n ? `<div class="hbs" style="--sp:-${(Date.now() / 1000 % 60).toFixed(2)}s">${on.map(h => habCell(h, k)).join('')}</div><p class="hb-tip">${habTip(k)}</p>` : `<div class="empty hb-none">${ic('moon', 26)}${L('No habits on today. A day off from them.', 'Hoy no toca ningún hábito. Día de descanso.')}</div>`}${offLine}`
       : `<div class="empty">${ic('flame', 30)}${L('No habits yet. Small daily things you want to keep.', 'Aún no hay hábitos: cosas pequeñas que quieres hacer cada día.')}<br><button class="btn sm pri" style="margin-top:12px" data-a="habitsEdit">${ic('plus', 14, '', 2.4)}${L('Add habits', 'Añadir hábitos')}</button></div>`}
   </div>`;
 };
@@ -292,15 +300,37 @@ function todayScore(k = tkey()) {
   return { pct: parts.length ? Math.round(sum(parts, x => x) / parts.length * 100) : 0, hD: on.filter(h => habDone(k, h)).length, hN: on.length, tD: ts.filter(t => t.done).length + (g?.done ? 1 : 0), tN: nT };
 }
 function perfectRun() { let n = 0, d = today(); if (!perfectDay(ymd(d))) d = addDays(d, -1); while (perfectDay(ymd(d)) && n < 3650) { n++; d = addDays(d, -1); } return n; }
+/* Your day as a chip (v24): the 28 pins light up clockwise as the day fills, every twelfth of it one more trace starts
+   carrying current into the core, and a perfect day turns the chip gold with its core pulsing. What lit up since the last
+   time it was drawn pops in (the pins one after another), so closing a habit shows where it went. */
+const CPU = { k: '', pct: 0, perfect: false };
+const CPU_TR = [['M35 6L42 13V21', 35, 6], ['M60 4V21', 60, 4], ['M85 6L78 13V21', 85, 6]];   // the three traces on a side, pad → pin (the current runs in)
+function cpuChip(pct, perfect, k) {
+  const first = CPU.k !== k, from = first ? 0 : Math.min(CPU.pct, pct), lock = !first && perfect && !CPU.perfect && !reduced();
+  Object.assign(CPU, { k, pct, perfect });
+  const nP = Math.round(pct / 100 * 28), nP0 = Math.round(from / 100 * 28), nT = Math.floor(pct / 100 * 12 + 1e-9), nT0 = Math.floor(from / 100 * 12 + 1e-9);
+  let sides = '';
+  for (let s = 0; s < 4; s++) {                     // drawn for the top side, turned 90° for each of the others: clockwise all round
+    let g = '';
+    CPU_TR.forEach(([d, x, y], j) => { const i = s * 3 + j, on = i < nT, nw = on && i >= nT0;
+      g += `<path class="tb" d="${d}"/>${on ? `<path class="tl${nw ? ' nw' : ''}" d="${d}" pathLength="40"${nw ? ` style="animation-delay:${(i - nT0) * 90}ms"` : ''}/><path class="tf" d="${d}"/>` : ''}<circle class="pad${on ? ' on' : ''}" cx="${x}" cy="${y}" r="2.3"/>`; });
+    for (let j = 0; j < 7; j++) { const i = s * 7 + j, on = i < nP, nw = on && i >= nP0;
+      g += `<rect class="pin${on ? ' on' : ''}${nw ? ' nw' : ''}" x="${31.4 + j * 9}" y="21" width="3.2" height="6" rx="1"${nw ? ` style="animation-delay:${(i - nP0) * 32}ms"` : ''}/>`; }
+    sides += s ? `<g transform="rotate(${s * 90} 60 60)">${g}</g>` : g;
+  }
+  return `<div class="dring cpu" style="--f:${(pct / 100).toFixed(2)}"><svg viewBox="0 0 120 120" role="img" aria-label="${L(`Today ${pct} % done`, `Hoy al ${pct} %`)}"${lock ? ' class="lock"' : ''}>${sides}
+    <rect class="bg" x="27" y="27" width="66" height="66" rx="10"/><rect class="bd" x="27" y="27" width="66" height="66" rx="10"/><rect class="cr" x="33.5" y="33.5" width="53" height="53" rx="6"/>
+    <path class="ck" d="M33.5 41V33.5H41M86.5 41V33.5H79M33.5 79V86.5H41M86.5 79V86.5H79"/></svg><b>${pct}<small>%</small></b></div>`;
+}
 P.rings = () => {
-  const k = tkey(), s = todayScore(k), perfect = perfectDay(k), C = 2 * Math.PI * 46, off = (C * (1 - s.pct / 100)).toFixed(1);
+  const k = tkey(), s = todayScore(k), perfect = perfectDay(k);
   const days = Array.from({ length: 14 }, (_, i) => ymd(addDays(today(), i - 13))), nP = days.filter(perfectDay).length, run = perfectRun();
   const chain = days.map(d => { const f = (d === k ? s : todayScore(d)).pct / 100; return `<i class="${perfectDay(d) ? 'p' : ''}${d === k ? ' t' : ''}" style="--f:${f.toFixed(2)}" title="${cap(fd(d, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${Math.round(f * 100)} %"></i>`; }).join('');
   const title = perfect ? L('Perfect day!', '¡Día perfecto!') : s.hN && s.hD === s.hN && s.tD < s.tN ? L('Habits done, the plan to go', 'Hábitos hechos, falta el plan') : s.tN && s.tD === s.tN && s.hD < s.hN ? L('Plan done, a few habits to go', 'Plan hecho, faltan hábitos') : s.pct >= 75 ? L('Almost there', 'Ya casi lo tienes') : s.pct >= 50 ? L('More than half done', 'Más de la mitad hecha') : s.pct > 0 ? L('Good start, keep going', 'Buen comienzo, sigue así') : L('A fresh day to fill', 'Un día por estrenar');
   const sub = [s.hN ? L(`${s.hD} of ${s.hN} habits`, `${s.hD} de ${s.hN} hábitos`) : '', s.tN ? L(`${s.tD} of ${s.tN} in the plan`, `${s.tD} de ${s.tN} del plan`) : ''].filter(Boolean).join(' · ');
   return `<div class="card col-flex tday${perfect ? ' gold' : ''}" data-part="rings">
     <div class="ch"><h3>${ic('spark', 17)}${L('Your day', 'Tu día')}</h3>${run > 1 ? `<span class="chip ${perfect ? 'gold' : 'acc'}">${ic('flame', 12, '', 2.2)}${L(`${run} perfect days in a row`, `${run} días perfectos seguidos`)}</span>` : ''}</div>
-    <div class="td-top"><div class="dring"><svg viewBox="0 0 108 108" role="img" aria-label="${L(`Today ${s.pct} % done`, `Hoy al ${s.pct} %`)}"><circle class="tr" cx="54" cy="54" r="46"/><circle class="fl" cx="54" cy="54" r="46" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off}" data-ring="${off}"/></svg><b>${s.pct}<small>%</small></b></div>
+    <div class="td-top">${cpuChip(s.pct, perfect, k)}
       <div class="td-t"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div></div>
     <div class="chain" role="img" aria-label="${L(`Last 14 days: ${nP} perfect`, `Últimos 14 días: ${nP} perfectos`)}">${chain}</div>
     <div class="td-f"><span>${L('Last 14 days', 'Últimos 14 días')}</span><span><b>${nP}</b> ${L(`perfect day${nP === 1 ? '' : 's'}`, `día${nP === 1 ? '' : 's'} perfecto${nP === 1 ? '' : 's'}`)}</span></div>

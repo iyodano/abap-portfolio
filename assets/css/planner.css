@@ -534,10 +534,16 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .pdh small{display:block;margin-top:4px;font-size:12.5px;font-weight:550;color:var(--ink3)}
 .pdh small.acc{color:var(--acc)}
 .pdh .btn{flex:none}
-@media (min-width:981px){
+@media (min-width:1101px){
   #pbody>.s8{grid-column:span 8}
   #pbody>.pside{grid-column:span 4;align-self:start}
   #pbody>.pside.stick{position:sticky;top:88px}
+}
+/* a tablet upright (iPad Pro 13" is 1032 px): the month takes the whole width so its days stay readable, and the day
+   panel and the goals go side by side under it (v23) */
+@media (min-width:761px) and (max-width:1100px){
+  #pbody>.s8,#pbody>.pside{grid-column:1/-1}
+  #pbody>.pside{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 }
 
 /* ---------- Finance: editing movements, subscriptions and fixed expenses (v15) ---------- */
@@ -936,6 +942,7 @@ html{transition:--ptone .6s var(--ease)}
 .npv .faint{display:inline-flex;align-items:center;gap:8px;font-size:13.5px}
 .npv code{display:block;white-space:pre;overflow:hidden;text-overflow:ellipsis;font:12.5px/1.55 var(--mono);color:var(--ink2);max-height:7.8em;-webkit-mask:linear-gradient(180deg,#000 60%,transparent)}
 .npv .lnk{display:inline-flex;align-items:center;gap:6px}
+@supports (height:100dvh){#modal{max-height:calc(100dvh - 40px)}}
 #notes{position:fixed;z-index:115;left:50%;top:50%;translate:-50% -50%;width:min(1100px,calc(100vw - 40px));height:min(86vh,900px);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;
   background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)),rgba(14,15,19,.94);box-shadow:inset 0 0 0 1px var(--stroke2),0 40px 90px -30px rgba(0,0,0,.95)}
 #notes::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--lc,var(--acc));box-shadow:0 0 18px var(--lc,var(--acc));opacity:.9}
@@ -1604,6 +1611,7 @@ button.pk-tt:hover{background:var(--fill)}
 .dvall .dvlist.more{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 34px),transparent)}
 .dvall .chip{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;height:auto;padding:5px 10px;line-height:1.35}.dvall .chip svg{display:inline-block;vertical-align:-2px;margin-right:5px}
 @media (max-width:760px){.dvall .dvlist{max-height:24vh}}
+@media (min-width:761px) and (min-height:1100px){.dvall .dvlist{max-height:min(34vh,440px)}}   /* a tall tablet shows more of the day's list (v23) */
 
 /* ---------- v13: the + in each day of the month, and its little box ---------- */
 .mcadd{position:absolute;right:5px;bottom:5px;width:22px;height:22px;border-radius:8px;display:grid;place-items:center;color:var(--ink2);background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px var(--stroke);transition:opacity .18s,transform .18s,background .18s,color .18s;z-index:2}
@@ -1666,7 +1674,7 @@ button.pk-tt:hover{background:var(--fill)}
 @container dsb (min-height:28px){.dsb span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;overflow-wrap:break-word}}
 @container dsb (min-height:42px){.dsb span{-webkit-line-clamp:3}}
 @container dsb (max-width:70px){.dsb span{margin:0 -3px;font-size:10.5px;letter-spacing:-.01em}.dsb>svg{display:none}}   /* a query can't style its own container: the span takes the room instead */
-@container dsb (max-width:24px){.dsb span{display:none}}
+@container dsb (max-width:30px){.dsb span{display:none}}   /* (its content box: a block under ~42 px) — no word cut in half (v23) */
 .dsb:hover{filter:brightness(1.3);z-index:4}
 .dsb.dn{opacity:.55}
 .dsp{position:absolute;top:5px;width:12px;height:12px;margin-left:-6px;border-radius:4px;background:var(--acc);box-shadow:0 0 0 2px rgba(10,12,16,.9);z-index:2}
@@ -2113,3 +2121,137 @@ button.pk-tt:hover{background:var(--fill)}
 @media (min-width:761px){.tk .ft{flex-wrap:nowrap;gap:6px}.tk .ft .timer{min-width:0}}
 /* Mes del Planificador en el móvil: sin el icono del título, el mes y sus flechas vuelven a caber en una línea */
 @media (max-width:760px){[data-part="mgrid"]>.ch>h3>svg:first-child{display:none}}
+
+/* ---------- v23: iPad Pro 13" (1032 × 1376, touch) ---------- */
+@supports (height:100dvh){@media (min-width:761px){#notes{height:min(86dvh,900px)}}}   /* (the phone keeps it full screen) */
+/* a wide card and its side column stay side by side (7 + 5) instead of a half-width card next to an empty half */
+@media (min-width:981px) and (max-width:1280px){
+  [data-part="pace"],[data-part="txlist"],[data-part="rlist"],[data-part="heat"],[data-part="wlist"]{grid-column:span 7}
+  [data-part="cats"],.g>.s4:has(>[data-part="txform"]),.g>.rside,[data-part="plan"],.g>.s5:has(>[data-part="bw"]){grid-column:span 5}
+  /* their headers keep to one line at that width */
+  [data-part="heat"] .ch h3,[data-part="plan"] .ch h3{white-space:nowrap}
+  [data-part="heat"] .hsince .hide-m{display:none}
+  [data-part="plan"] .ch [data-a="gTypes"]{font-size:0;gap:0}
+}
+/* Up next, when its card is narrow (Today on a tablet upright): the quick-add box takes the card's whole width under
+   the title and the counters, instead of a short box squeezed beside them */
+@media (min-width:761px){@container nowc (max-width:640px){
+  .nw-l{display:contents}
+  .nw-h{flex:1 1 200px}
+  .nw-l .hq{order:2;flex:1 1 100%;max-width:none}
+}}
+/* Work widget on Today: the ticket's code, colour and priority stay on one line */
+.wn .it .tt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ticket cards: the code never breaks ("BUG-" / "322"); in a narrow card (the board) the buttons that don't fit go to
+   a second line on the right, instead of running over the clock or the age */
+.tk{container:tk/inline-size}
+.tk .code{white-space:nowrap;flex:none}
+@container tk (max-width:240px){.tk .ft{flex-wrap:wrap;justify-content:flex-end;row-gap:8px}}
+/* Settings: "Accent colour" goes above its swatches when the card is too narrow for both */
+.sr:has(>.sw){flex-wrap:wrap}
+.sr:has(>.sw)>.k{flex:1 0 140px}
+/* Gym, this week and next: a narrow day shows the whole name and puts the time under it */
+@media (min-width:761px){.gwp b{flex:1 1 auto;max-width:calc(100% - 17px)}}
+/* Your agenda at its narrowest: the header keeps to one line, "Planner" becomes just its arrow */
+[data-part="agenda"]{container:ag/inline-size}
+[data-part="agenda"] .ch h3{white-space:nowrap}
+@container ag (max-width:340px){[data-part="agenda"] .ch .lnk{font-size:0;gap:0}}
+/* editing Today: a narrow widget keeps room for its name next to the move and size buttons */
+.wbar{container:wbar/inline-size}
+@container wbar (max-width:300px){.wgrip{display:none}.wsz button{width:27px}.wmv button{width:32px}}
+/* Work: the search box takes the room left on its line */
+@media (min-width:761px){.toolbar .sbox{flex:1 1 240px;max-width:420px}.toolbar .sbox .in{width:100%}}
+/* a note's colours stay on one line next to its buttons on a tablet */
+@media (pointer:coarse) and (min-width:761px){.pnf .ncols{gap:5px;flex-wrap:nowrap}.pnf .ncols button{width:28px;height:28px}}
+/* touch screens: text links ("Week →", "Open board →") and tappable chips ("Turn on alerts") get a finger-sized
+   invisible tap area around them; they look the same */
+@media (pointer:coarse){
+  .lnk::after{content:"";position:absolute;inset:-12px -6px}
+  button.chip{position:relative}
+  button.chip::after{content:"";position:absolute;inset:-10px 0}
+}
+/* touch screens: a tap leaves the element "hovered" until you tap elsewhere, so nothing may stay grown, lit or with
+   its tooltip out after a tap (the rail's labels stuck on screen on the iPad) */
+@media (hover:none){
+  .rb:hover .tip{opacity:0;transform:translateX(-6px) scale(.96)}
+  .card:hover::before{opacity:0}
+  .yc:hover,.gheat i.p:hover,.sw button:hover,.wdel:hover,.ldot:hover,.lsw button:hover,.ncols button:hover,.swc:hover,.hd-d:not(:disabled):hover,.hdays-b button:hover{transform:none}
+}
+
+/* ---------- v24: Your day as a chip, habits with a tactical HUD, the focus timer as a terminal ---------- */
+/* Your day: the chip. --cp is the colour of what's lit (your accent; gold on a perfect day), --f how full the day is */
+.dring.cpu{--cp:var(--acc);--cp-rgb:var(--acc-rgb);width:118px;height:118px}
+.tday.gold .dring.cpu{--cp:#FFD60A;--cp-rgb:255,214,10}
+.dring.cpu svg{transform:none;overflow:visible}
+.cpu .tb{fill:none;stroke:rgba(var(--acc-rgb),.2);stroke-width:1.3}
+.cpu .tl{fill:none;stroke:rgba(var(--acc-rgb),.7);stroke-width:1.6;stroke-linejoin:round}
+.cpu .tl.nw{stroke-dasharray:40;animation:cpuDraw .6s ease-out both}
+.cpu .tf{fill:none;stroke:var(--cp);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:3 12;animation:cpuFlow 1s linear infinite}
+.cpu .pad{fill:#0d0c13;stroke:rgba(var(--acc-rgb),.28);stroke-width:1.2}
+.cpu .pad.on{stroke:var(--cp)}
+.cpu .pin{fill:rgba(255,255,255,.1)}
+.cpu .pin.on{fill:var(--cp)}
+.cpu .pin.nw{transform-box:fill-box;transform-origin:center;animation:cpuPin .45s cubic-bezier(.2,.9,.3,1.4) both}
+.cpu .bg{fill:none;stroke:rgba(var(--cp-rgb),calc(.05 + var(--f) * .14));stroke-width:7}
+.cpu .bd{fill:rgba(12,11,18,.94);stroke:rgba(var(--cp-rgb),calc(.3 + var(--f) * .7));stroke-width:2}
+.cpu .cr{fill:rgba(var(--cp-rgb),calc(.03 + var(--f) * .13));stroke:rgba(var(--acc-rgb),.45);stroke-width:1}
+.cpu .ck{fill:none;stroke:var(--cp);stroke-width:1.6;opacity:calc(.25 + var(--f) * .75)}
+.tday.gold .cpu .cr{animation:cpuCore 1.6s ease-in-out infinite}
+.dring.cpu b{font:700 19px var(--mono);letter-spacing:-.04em;color:#fff}
+.dring.cpu b small{font-size:10.5px;margin:5px 0 0 1px;color:rgba(255,255,255,.7)}
+.tday.gold .dring.cpu b{color:#FFE266}
+.cpu svg.lock{animation:cpuLock .8s cubic-bezier(.2,.9,.25,1.2)}
+@keyframes cpuDraw{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
+@keyframes cpuFlow{to{stroke-dashoffset:-15}}
+@keyframes cpuPin{0%{transform:scale(0);fill:#fff}55%{transform:scale(1.7);fill:#fff}100%{transform:none}}
+@keyframes cpuCore{50%{fill:rgba(255,214,10,.32)}}
+@keyframes cpuLock{0%{transform:scale(.86)}55%{transform:scale(1.07)}100%{transform:none}}
+
+/* Habits: the tactical HUD in each habit's colour; it wakes up while you hold and turns for good once it's closed */
+.orb .hud{pointer-events:none}
+.orb .hud path,.orb .hud circle{fill:none;stroke:var(--c)}
+.orb .hud-t{stroke-width:.9;opacity:.3;transition:opacity .3s}
+.orb .hud-x{stroke-width:1.5;opacity:.4}
+.orb .hud-a path{stroke-width:2.4;opacity:.16;transition:opacity .3s}
+.orb circle.hud-i{stroke-width:.7;stroke-dasharray:1.2 3.4;opacity:.3}
+.orb .hud-a,.orb .hud-i{transform-box:view-box;transform-origin:60px 60px}
+.orb::before{content:"";position:absolute;inset:-7px;pointer-events:none;opacity:.35;transition:opacity .3s;
+  background:linear-gradient(var(--c),var(--c)) 0 0/9px 1.5px,linear-gradient(var(--c),var(--c)) 0 0/1.5px 9px,
+    linear-gradient(var(--c),var(--c)) 100% 0/9px 1.5px,linear-gradient(var(--c),var(--c)) 100% 0/1.5px 9px,
+    linear-gradient(var(--c),var(--c)) 0 100%/9px 1.5px,linear-gradient(var(--c),var(--c)) 0 100%/1.5px 9px,
+    linear-gradient(var(--c),var(--c)) 100% 100%/9px 1.5px,linear-gradient(var(--c),var(--c)) 100% 100%/1.5px 9px;background-repeat:no-repeat}
+.orb.holding .hud-t{opacity:.8}
+.orb.holding .hud-a path{opacity:.75}
+.orb.holding .hud-a{animation:hudSpin 1.2s linear infinite}
+.orb.holding::before{opacity:.9}
+.hb.on .orb .hud-t{opacity:.6}
+.hb.on .orb .hud-a path{opacity:.9}
+.hb.on .orb .hud-a{animation:hudSpin 12s linear infinite;animation-delay:var(--sp,0s)}
+.hb.on .orb circle.hud-i{opacity:.55;animation:hudSpin 20s linear infinite reverse;animation-delay:var(--sp,0s)}
+.hb.on .orb::before{opacity:.85}
+@keyframes hudSpin{to{transform:rotate(360deg)}}
+@media (max-width:760px){.orb::before{inset:-4px}}   /* three to a row on a phone: the corners stay off the neighbours */
+
+/* Focus: the terminal */
+.fterm .fhex svg{transform:none;overflow:visible}
+.fhex .hx-bg{fill:rgba(10,12,18,.55);stroke:rgba(255,255,255,.08);stroke-width:8;stroke-linejoin:round}
+.fhex .hx-sl{fill:none;stroke:rgba(255,255,255,.05);stroke-width:1}
+.fhex .hx-scan{fill:rgba(59,232,255,.14);opacity:0}
+.fhex .hx-fg,.fhex .hx-c,.fhex .hx-y{fill:none;stroke-width:8;stroke-linejoin:round;transition:stroke-dashoffset .3s linear}
+.fhex .hx-fg{stroke:var(--acc)}
+.fhex .hx-c{stroke:#3be8ff;opacity:.55}
+.fhex .hx-y{stroke:#FFD60A;opacity:.35}
+.fhex .hx-k{fill:none;stroke:rgba(59,232,255,.55);stroke-width:2}
+.fhex .ctr b{font:600 30px var(--mono);letter-spacing:-.05em;text-shadow:-1.5px 0 rgba(59,232,255,.75),1.5px 0 rgba(var(--acc-rgb),.75)}
+.fhex .ctr b::before{content:">";margin-right:.22em;font-size:.72em;color:var(--acc);text-shadow:none;vertical-align:.08em}
+.fhex .ctr span{font:500 12px var(--mono);color:rgba(59,232,255,.75);letter-spacing:.02em}
+.fterm.run .fhex .ctr b::after{content:"_";font-size:.75em;margin-left:.04em;color:#FFD60A;text-shadow:none;animation:fCur 1s steps(1) infinite}
+.fterm.run .fhex .hx-scan{opacity:1;animation:fScan 2.4s linear infinite;animation-delay:var(--sp,0s)}
+.fterm.run .fhex .ctr b{animation:fGlitch 6s infinite;animation-delay:var(--sp,0s)}
+.fterm.paused .fhex .hx-fg,.fterm.paused .fhex .ctr b{opacity:.7}
+.fterm.paused .fhex .ctr span{color:#FFD60A}
+[data-part="focus"] .fdots i{border-radius:2px}
+@keyframes fCur{50%{opacity:0}}
+@keyframes fScan{from{transform:translateY(-80px)}to{transform:translateY(80px)}}
+@keyframes fGlitch{0%,90%,100%{transform:none;clip-path:none}91%{transform:translate(3px,-1px) skewX(10deg);clip-path:inset(10% 0 55% 0)}92.5%{transform:translate(-4px,1px);clip-path:inset(55% 0 8% 0)}94%{transform:translate(2px,0) skewX(-8deg);clip-path:inset(30% 0 30% 0)}95.5%{transform:none;clip-path:none}}
+@media (prefers-reduced-motion:reduce){.cpu .tf,.cpu .pin.nw,.cpu .tl.nw,.tday.gold .cpu .cr,.cpu svg.lock,.orb .hud-a,.orb .hud-i,.fterm .fhex .ctr b,.fterm .fhex .ctr b::after,.fterm .fhex .hx-scan{animation:none!important}}

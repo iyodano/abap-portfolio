@@ -382,13 +382,26 @@ const FMODES = () => ({ pomodoro: L('Focus time', 'Concentración'), short: L('S
 const fcur = () => (S.focus.cur ||= { mode: 'pomodoro', endAt: null, left: S.focus.len.pomodoro * 60e3 });
 const fLeft = () => { const f = fcur(); return f.endAt ? Math.max(0, f.endAt - Date.now()) : f.left; };
 const fTotal = () => S.focus.len[fcur().mode] * 60e3;
+/* the timer as a terminal (v24): a hexagon whose outline is the time left, drawn three times a hair apart in cyan and
+   gold for the chromatic split; scanlines inside, a scan bar and a blinking cursor while it runs, and a glitch every
+   few seconds. The outline uses pathLength 100, so focusTick only has to set a percentage. */
+const FHEX = (() => {                              // flat-topped (wide, for the digits), drawn from the middle of the top edge clockwise
+  const d = r => { const h = r * Math.sqrt(3) / 2, P = (x, y) => `${(100 + x).toFixed(2)} ${(100 + y).toFixed(2)}`;
+    return `M${P(0, -h)}L${P(r / 2, -h)}L${P(r, 0)}L${P(r / 2, h)}L${P(-r / 2, h)}L${P(-r, 0)}L${P(-r / 2, -h)}Z`; };
+  return { out: d(88), clip: d(79), lines: Array.from({ length: 40 }, (_, i) => `M0 ${20 + i * 4}H200`).join('') };
+})();
+const fOff = left => (100 * (1 - left / fTotal())).toFixed(2);
 P.focus = () => {
-  const f = fcur(), left = fLeft(), C = 2 * Math.PI * 88, done = S.focus.done[tkey()] || 0;
+  const f = fcur(), left = fLeft(), done = S.focus.done[tkey()] || 0, off = fOff(left), run = !!f.endAt, paused = !run && left < fTotal();
+  const seg = (cls, tr = '') => `<path class="${cls}" d="${FHEX.out}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${off}" data-fr${tr ? ` transform="${tr}"` : ''}/>`;
   return `<div class="card s3 col-flex" data-part="focus">
     <div class="ch"><h3>${ic('bolt', 17)}${L('Focus session', 'Sesión de foco')}</h3><span class="fdots" title="${L(`${done} sessions today`, `${done} sesiones hoy`)}">${Array.from({ length: Math.max(4, done) }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</span></div>
-    <div class="focus">
-      <div class="ring"><svg viewBox="0 0 200 200"><circle class="tr" cx="100" cy="100" r="88" fill="none" stroke-width="9"/><circle id="fRing" class="fg" cx="100" cy="100" r="88" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - left / fTotal())}"/></svg>
-        <div class="ctr"><b id="fTime">${mmss(left)}</b><span>${FMODES()[f.mode]}</span></div></div>
+    <div class="focus fterm${run ? ' run' : paused ? ' paused' : ''}" style="--sp:-${(Date.now() / 1000 % 60).toFixed(2)}s">
+      <div class="ring fhex"><svg viewBox="0 0 200 200" aria-hidden="true"><defs><clipPath id="fhClip"><path d="${FHEX.clip}"/></clipPath></defs>
+        <path class="hx-bg" d="${FHEX.out}"/><g clip-path="url(#fhClip)"><path class="hx-sl" d="${FHEX.lines}"/><rect class="hx-scan" x="0" y="96" width="200" height="9"/></g>
+        ${seg('hx-c', 'translate(-2 0)')}${seg('hx-y', 'translate(2 0)')}${seg('hx-fg')}
+        <path class="hx-k" d="M18 26V14H30M182 26V14H170M18 174V186H30M182 174V186H170"/></svg>
+        <div class="ctr"><b id="fTime">${mmss(left)}</b><span>// ${run ? FMODES()[f.mode] : paused ? L('paused', 'en pausa') : FMODES()[f.mode]}</span></div></div>
       <div class="row"><button class="btn pri" data-a="focusToggle" id="fBtn" style="min-width:110px">${f.endAt ? ic('pause', 15) + L('Pause', 'Pausa') : ic('play', 15) + (left < fTotal() ? L('Resume', 'Seguir') : L('Start', 'Empezar'))}</button><button class="btn ic" data-a="focusReset" aria-label="${L('Reset timer', 'Reiniciar')}">${ic('reset', 17)}</button></div>
       <div class="seg sm" id="segFocus">${[['pomodoro', 'Pomodoro'], ['short', L('Short', 'Corto')], ['long', L('Long', 'Largo')]].map(([m, n]) => `<button type="button" class="${f.mode === m ? 'on' : ''}" data-a="focusMode" data-m="${m}">${n}</button>`).join('')}</div>
     </div></div>`;
@@ -401,7 +414,7 @@ A.focusMode = el => { const f = fcur(); f.mode = el.dataset.m; f.endAt = null; f
 function focusTick() {
   const f = S.focus.cur; if (!f) return;
   const left = fLeft();
-  const t = $('#fTime'); if (t) { t.textContent = mmss(left); const r = $('#fRing'); if (r) r.style.strokeDashoffset = 2 * Math.PI * 88 * (1 - left / fTotal()); }
+  const t = $('#fTime'); if (t) { t.textContent = mmss(left); const o = fOff(left); $$('[data-part="focus"] [data-fr]').forEach(r => r.style.strokeDashoffset = o); }
   if (f.endAt) document.title = `${mmss(left)} · ${FMODES()[f.mode]}`; else if (!document.title.startsWith('Daily Planner')) applyLang(LANG, false);
   if (f.endAt && left <= 0) {
     const was = f.mode; f.endAt = null;

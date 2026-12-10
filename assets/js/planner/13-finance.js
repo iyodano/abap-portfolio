@@ -60,7 +60,7 @@ P.fkpi = () => {
 };
 P.pace = () => { const pay = fper().pay; return `<div class="card s8 chart" data-part="pace"><div class="ch"><h3>${ic('trend', 17)}${L('Spending pace', 'Ritmo de gasto')}</h3><span class="legend"><i style="background:var(--acc)"></i>${pay ? L('This period', 'Este periodo') : L('This month', 'Este mes')} <i style="background:rgba(255,255,255,.35);margin-left:8px"></i>${pay ? L('Previous', 'Anterior') : L('Last month', 'Mes pasado')} <i style="background:none;border-top:2px dashed rgba(255,214,10,.8);border-radius:0;height:0;width:14px;margin-left:8px"></i>${L('Budget', 'Presupuesto')}</span></div><div class="fig" data-fn="pace"><svg></svg></div></div>`; };
 DRAW.pace = (el, first) => {
-  const svg = $('svg', el), W = el.clientWidth, H = el.clientHeight, small = W < 520;
+  const svg = $('svg', el), W = el.clientWidth, H = el.clientHeight, small = W < 440;   // phones: labels inside; from a tablet's half page up they get their own column
   const p = fper(), pp = perPrev(p), n = perDays(p), pn = perDays(pp);
   const cumOf = (q, len) => { const d = Array(len).fill(0); txP(q).filter(t => t.type === 'exp').forEach(t => { const i = daysBetween(pd(q.s), pd(t.date)); if (i >= 0 && i < len) d[i] += t.amt; }); let s = 0; return d.map(v => s += v); };
   const cur0 = cumOf(p, n), prev = cumOf(pp, pn);

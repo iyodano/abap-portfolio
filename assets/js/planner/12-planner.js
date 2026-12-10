@@ -38,7 +38,7 @@ P.mgrid = () => {
     <div class="faint mhint">${L('Tap a day to view it (click again or double-click for hours) · drag tasks and appointments to another day', 'Pulsa un día para verlo en el panel (pulsa otra vez o doble clic para el horario) · arrastra tareas y citas a otro día')}</div></div>`;
 };
 A.mcOpen = el => {
-  const k = el.dataset.k, desktop = innerWidth > 980;
+  const k = el.dataset.k, desktop = innerWidth > 1100;   // side panel next to the month (CSS: #pbody from 1101px)
   if (desktop && (U.sel || tkey()) !== k) return selDay(k);
   selDay(k); openDay(k);
 };
