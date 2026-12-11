@@ -10,7 +10,7 @@ service cloud.firestore {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
 
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && part in ['core', 'days', 'tickets', 'money', 'gym']
+        && part in ['core', 'days', 'tickets', 'money', 'gym', 'ink']
         && request.resource.data.keys().hasOnly(['json', 'rev', 'by', 'v', 'at'])
         && request.resource.data.json is string
         && request.resource.data.json.size() < 900000

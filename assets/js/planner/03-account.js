@@ -9,6 +9,7 @@ const PARTS = {
   tickets: ['tickets'],
   money: ['tx', 'savings', 'subs'],
   gym: ['workouts', 'weight'],
+  ink: ['inks'],                 // handwritten notes (v27): a part of their own, so their strokes never crowd 'days'
 };
 const DEVICE = (() => { try { let d = localStorage.getItem('dp.device'); if (!d) { d = uid() + uid(); localStorage.setItem('dp.device', d); } return d; } catch { return uid(); } })();
 const SY = { status: 'local', last: 0, pending: 0, revs: {}, sent: {}, hold: false, blank: false, unwatch: null, timer: 0, leaving: false, toastAt: 0 };
@@ -53,13 +54,18 @@ function flushPush() {
   if (MODE !== 'cloud' || SY.hold || !window.Cloud || !UID) return;
   let any = false;
   for (const p of Object.keys(PARTS)) {
+    if (p === 'ink' && !SY.revs.ink && !Object.keys(S.inks || {}).length) continue;   // nothing handwritten yet: don't create the part
     const j = partJSON(p), h = strHash(j);
     if (h === SY.sent[p]) continue;
     const rev = Math.max(Date.now(), (SY.revs[p] || 0) + 1);
     SY.revs[p] = rev; SY.sent[p] = h; SY.pending++; any = true;
     window.Cloud.push(UID, p, j, rev, DEVICE)
       .then(() => { if (--SY.pending === 0) setSync('synced'); })
-      .catch(e => { console.warn('[planner] push', p, e); SY.pending--; SY.sent[p] = null; setSync('error'); });
+      .catch(e => { console.warn('[planner] push', p, e); SY.pending--; SY.sent[p] = null;
+        if (p === 'ink' && /permission/i.test(e?.code || e?.message || '')) {   // the Firestore rules don't know the 'ink' part yet (see firestore.rules)
+          if (!SY.inkWarned) { SY.inkWarned = true; toast(L('Handwritten notes stay on this device until the Firebase rules are updated (see PLANNER.md)', 'Las notas a mano se quedan en este dispositivo hasta que actualices las reglas de Firebase (mira PLANNER.md)'), 'info'); }
+          if (!SY.pending) setSync('synced'); return; }
+        setSync('error'); });
   }
   if (any) { saveMeta(); setSync(navigator.onLine === false ? 'offline' : 'saving'); }
 }

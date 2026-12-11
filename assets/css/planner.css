@@ -2255,3 +2255,83 @@ button.pk-tt:hover{background:var(--fill)}
 @keyframes fScan{from{transform:translateY(-80px)}to{transform:translateY(80px)}}
 @keyframes fGlitch{0%,90%,100%{transform:none;clip-path:none}91%{transform:translate(3px,-1px) skewX(10deg);clip-path:inset(10% 0 55% 0)}92.5%{transform:translate(-4px,1px);clip-path:inset(55% 0 8% 0)}94%{transform:translate(2px,0) skewX(-8deg);clip-path:inset(30% 0 30% 0)}95.5%{transform:none;clip-path:none}}
 @media (prefers-reduced-motion:reduce){.cpu .tf,.cpu .pin.nw,.cpu .tl.nw,.tday.gold .cpu .cr,.cpu svg.lock,.orb .hud-a,.orb .hud-i,.fterm .fhex .ctr b,.fterm .fhex .ctr b::after,.fterm .fhex .hx-scan{animation:none!important}}
+
+/* ---------- v25: notes in real columns (Safari on the iPhone didn't paint cards in the 2nd CSS column) ---------- */
+.ngrid{display:flex;align-items:flex-start;gap:14px;columns:auto}
+.ngrid>.nmc{flex:1 1 0;min-width:0}
+@media (max-width:760px){.ngrid{gap:10px}}
+
+/* ---------- v26: appointments over several days ---------- */
+/* the month: one bar per week row across its days, in lanes under the day numbers; rounded where it really starts/ends,
+   square against the edge of the week where it goes on into the next one */
+.mc .dn{min-height:22px}
+.mc[style*="--lanes"] .dn{margin-bottom:calc(var(--lanes) * 25px)}
+.mspan{position:relative;z-index:2;align-self:start;margin:calc(34px + var(--ln) * 25px) 0 0;height:22px;border-radius:3px;display:flex;align-items:center;padding:0 10px;
+  background:color-mix(in srgb,var(--c) 82%,#000);color:#fff;font-size:12px;font-weight:650;letter-spacing:-.005em;cursor:pointer;min-width:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 14px -6px color-mix(in srgb,var(--c) 80%,transparent);transition:filter .2s}
+.mspan span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.mspan.s0{margin-left:8px;border-top-left-radius:8px;border-bottom-left-radius:8px}
+.mspan.s1{margin-right:8px;border-top-right-radius:8px;border-bottom-right-radius:8px}
+@media (hover:hover){.mspan:hover{filter:brightness(1.12)}}
+body.dragging .mspan{pointer-events:none}
+@media (max-width:760px){
+  .mc[style*="--lanes"] .dn{margin-bottom:calc(var(--lanes) * 17px)}
+  .mspan{margin:calc(27px + var(--ln) * 17px) 0 0;height:14px;padding:0 5px;font-size:9.5px;font-weight:700;border-radius:2px}
+  .mspan.s0{margin-left:4px;border-radius:5px 0 0 5px}.mspan.s1{margin-right:4px;border-top-right-radius:5px;border-bottom-right-radius:5px}
+  .mspan.s0.s1{border-radius:5px}
+}
+/* in the day lists: a filled pill in its colour, above the hours — the planner panel, Your agenda, the day view, Appointments */
+.spill{display:flex;align-items:center;gap:10px;min-height:34px;padding:6px 12px;border-radius:11px;cursor:pointer;color:#fff;
+  background:color-mix(in srgb,var(--c) 78%,#000);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 6px 16px -10px color-mix(in srgb,var(--c) 90%,transparent)}
+.spill b{flex:1;min-width:0;font-size:14px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spill small{flex:none;font-size:12px;font-weight:600;color:rgba(255,255,255,.82);font-variant-numeric:tabular-nums}
+.pdspan{display:grid;gap:6px;margin-bottom:8px}
+.spill.pspan{margin:2px 0 6px}
+.spill.dvspan{margin-bottom:8px}
+.spill.evspan{margin-bottom:8px}
+.evr[hidden]{display:none}
+.itmulti{justify-self:start}
+
+/* ---------- v27: handwritten notes (08-ink.js) ---------- */
+#ink{position:fixed;z-index:115;left:50%;top:50%;translate:-50% -50%;width:min(1180px,calc(100vw - 24px));height:calc(100vh - 24px);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)),rgba(14,15,19,.95);box-shadow:inset 0 0 0 1px var(--stroke2),0 40px 90px -30px rgba(0,0,0,.95);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@supports (height:100dvh){#ink{height:calc(100dvh - 24px)}}
+#ink::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--acc);box-shadow:0 0 18px var(--acc);opacity:.9}
+#ink .ih{display:flex;align-items:center;gap:10px;padding:14px 12px 8px 18px;flex:none}
+#ink .ik{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--mono);color:var(--ink2);flex:none}
+#ink .ntl{flex:1;min-width:0;font-size:15px;font-weight:600;background:none;border:0;outline:none;color:var(--ink);padding:6px 8px;border-radius:8px;-webkit-user-select:text;user-select:text}
+#ink .ntl:focus{background:rgba(255,255,255,.05)}
+#ink .itb{display:flex;align-items:center;gap:8px;padding:0 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,.07);flex:none;overflow-x:auto;scrollbar-width:none}
+#ink .itb::-webkit-scrollbar{display:none}
+#ink .itb>*{flex:none}
+#ink .itb .btn.on{color:var(--acc);background:rgba(var(--acc-rgb),.12)}
+#ink .ink-tools button{width:40px;padding:0;justify-content:center}
+.ink-cols{display:flex;gap:6px;padding:0 4px}
+.ink-cols button{position:relative;width:26px;height:26px;border-radius:50%;border:0;padding:0;cursor:pointer;background:var(--k);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);transition:transform .15s}
+.ink-cols button.on{box-shadow:0 0 0 2px rgba(14,15,19,1),0 0 0 4px var(--k);transform:scale(1.05)}
+.ink-cols button::after{content:"";position:absolute;inset:-6px -3px}
+#ink .ink-w button{width:36px;padding:0;justify-content:center}
+#ink .ink-w i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:currentColor}
+.ink-sep{width:1px;height:22px;background:rgba(255,255,255,.1)}
+#ink .ib{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px 0 40px;overscroll-behavior:contain}
+#ink .ipage{position:relative;margin:0 auto;border-radius:14px;touch-action:none;cursor:crosshair;--s:1;--ln:rgba(255,255,255,.075);
+  background-color:#15171d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 20px 40px -26px rgba(0,0,0,.9)}
+#ink .ipage[data-pp="l"]{background-image:linear-gradient(var(--ln) 1px,transparent 1px);background-size:100% calc(38px * var(--s));background-position:0 calc(56px * var(--s))}
+#ink .ipage[data-pp="g"]{background-image:linear-gradient(var(--ln) 1px,transparent 1px),linear-gradient(90deg,var(--ln) 1px,transparent 1px);background-size:calc(32px * var(--s)) calc(32px * var(--s))}
+#ink svg{display:block;overflow:visible}
+#ink svg path.ihl,.inkth path.ihl{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.38}
+#ink .if{display:flex;align-items:center;gap:6px;padding:9px 18px;font-size:12.5px;color:var(--ink3);border-top:1px solid rgba(255,255,255,.07);flex:none}
+#ink .if .sp{flex:1}
+#inkUse.warn{color:#ff8a80}
+@media (max-width:760px){
+  #ink{inset:0;translate:none;width:100%;height:100%;border-radius:0;left:0;top:0}
+  #ink .ih{padding-top:max(14px,env(safe-area-inset-top))}
+  #ink .ik span,#ink .nhint,#ink .itb .btn span,#ink .nsv{display:none}
+  .ink-cols{gap:4px}.ink-cols button{width:24px;height:24px}
+  #ink .itb .btn{width:34px;padding:0;justify-content:center}
+  #ink .ib{padding:10px 0 30px}
+}
+@media (hover:none){#ink .nhint{display:none}}
+/* the card: the top of the page, drawn small */
+.nt.nink .inkpv{margin:0 -4px;border-radius:10px;background:#15171d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);overflow:hidden;padding:4px}
+.inkth{display:block;width:100%;height:auto;max-height:260px}

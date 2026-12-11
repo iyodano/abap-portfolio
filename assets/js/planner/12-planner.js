@@ -17,11 +17,24 @@ A.pView = el => { U.pv = el.dataset.v; A.segPick(el); setTimeout(() => { render(
 P.mgrid = () => {
   const [y, m] = (U.calM || ymk(today())).split('-').map(Number), T = tkey(), sel = U.sel || T;
   const cells = monthCells(y, m - 1);
+  /* appointments over several days (v26): one bar per week row, across its days, in up to 3 lanes under the day numbers.
+     Every cell is placed by hand on the grid (row and column) so the bars can lie over them without pushing them about. */
+  const bars = [], lanes = [];
+  for (let w = 0; w < cells.length / 7; w++) {
+    const a = ymd(cells[w * 7]), b = ymd(cells[w * 7 + 6]), used = [];
+    for (const e of S.events.filter(e => e.d2 && e.d <= b && e.d2 >= a).sort((x, z) => x.d.localeCompare(z.d) || z.d2.localeCompare(x.d2))) {
+      const c0 = e.d < a ? 0 : dayN(a, e.d), c1 = e.d2 > b ? 6 : dayN(a, e.d2);
+      let ln = used.findIndex(last => last < c0); if (ln < 0) ln = used.length; if (ln > 2) continue; used[ln] = c1;
+      bars.push(`<div class="mspan${e.d >= a ? ' s0' : ''}${e.d2 <= b ? ' s1' : ''}" style="grid-row:${w + 2};grid-column:${c0 + 1} / ${c1 + 2};--c:${e.c || EVCOLS[0]};--ln:${ln}" data-a="openEvEl" data-id="${e.id}" data-k="${e.d}" role="button" tabindex="0" title="${esc(e.t + ' · ' + spanRange(e))}"><span>${esc(e.t)}</span></div>`);
+    }
+    lanes.push(used.length);
+  }
   return `<div class="card s8" data-part="mgrid">
     <div class="ch"><h3 style="font-size:18px;color:var(--ink);font-weight:650;letter-spacing:-.02em">${ic('cal', 17)}${cap(fd(new Date(y, m - 1, 1), { month: 'long', year: 'numeric' }))}</h3>
       <span class="r"><button class="btn sm ic ghost" data-a="mNav" data-d="-1" aria-label="${L('Previous month', 'Mes anterior')}">${ic('cl', 16)}</button><button class="btn sm ghost" data-a="calToday">${L('Today', 'Hoy')}</button><button class="btn sm ic ghost" data-a="mNav" data-d="1" aria-label="${L('Next month', 'Mes siguiente')}">${ic('cr', 16)}</button></span></div>
-    <div class="mgrid">${wdNames().map(w => `<div class="wd">${w}</div>`).join('')}
-    ${cells.map(d => {
+    <div class="mgrid">${wdNames().map((w, i) => `<div class="wd" style="grid-row:1;grid-column:${i + 1}">${w}</div>`).join('')}
+    ${cells.map((d, ci) => {
+      const ln = lanes[Math.floor(ci / 7)], mx = Math.max(2, 5 - ln);
       const k = ymd(d), ts = tasksOn(k), dues = S.tickets.filter(t => t.due === k && t.status !== 'done'), gy = gymOn(k);
       const gg = gy ? `<div class="gi gym${gy.done ? ' dn2' : ''}" style="--c:${gy.c}" data-fk="${k}:gym"${!gy.done && k >= T ? ` data-drag="g|${k}|gym"` : ''} title="${esc((gy.s ? gy.s + ' · ' : '') + gy.text)}">${ic('gym', 11)}<span class="gn">${esc(wt(gy.type))}</span></div>` : '';
       const flood = t => t.rec === 'daily' || t.rec === 'weekdays', rec = ts.filter(flood).length, shown = ts.filter(t => !flood(t));
@@ -30,11 +43,11 @@ P.mgrid = () => {
         ...shown.filter(t => t.s && !t.done).map(t => ({ s: t.s, h: gi(t) })), ...(gy?.s && !gy.done ? [{ s: gy.s, h: gg }] : []),
         ...tkPlansOn(k).filter(p => !p.done).map(p => ({ s: p.s, h: `<div class="gi ptk" style="--c:${p.c}" data-fk="${k}:p${p.id}" data-drag="p|${k}|${p.id}" title="${esc(`${p.s} · ${p.code} · ${p.tk.title}`)}">${ic('ticket', 11)}<span class="gt">${esc(p.t)}</span></div>` }))].sort((a, b) => a.s.localeCompare(b.s)).map(x => x.h);
       const items = [...(gy && !gy.s && !gy.done ? [gg] : []), ...shown.filter(t => !t.s && !t.done).map(gi), ...timed, ...(gy?.done ? [gg] : []), ...shown.filter(t => t.done).map(gi), ...dues.map(t => `<div class="gi due" data-fk="${k}:${t.id}" data-drag="t|${k}|${t.id}" title="${esc(tcode(t) + ' · ' + t.title)}"><span class="gt">${esc(tcode(t))} · ${esc(t.title)}</span></div>`)];
-      return `<div class="mc${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" data-a="mcOpen" data-k="${k}" data-list="${k}" data-group="days">
+      return `<div class="mc${d.getMonth() !== m - 1 ? ' out' : ''}${k === T ? ' today' : ''}${k === sel ? ' sel' : ''}" style="grid-row:${Math.floor(ci / 7) + 2};grid-column:${ci % 7 + 1}${ln ? `;--lanes:${ln}` : ''}" data-a="mcOpen" data-k="${k}" data-list="${k}" data-group="days">
         <div class="dn"><button class="dnb" data-a="mcOpen" data-k="${k}" aria-label="${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}"><b>${d.getDate()}</b></button>${S.notes[k] ? ic('note', 13) : ''}</div>
-        ${(gg && items.indexOf(gg) > 4 ? [...items.slice(0, 4), gg] : items.slice(0, 5)).join('')}${items.length > 5 ? `<div class="more">+${items.length - 5} ${L('more', 'más')}</div>` : ''}
+        ${(gg && items.indexOf(gg) > mx - 1 ? [...items.slice(0, mx - 1), gg] : items.slice(0, mx)).join('')}${items.length > mx ? `<div class="more">+${items.length - mx} ${L('more', 'más')}</div>` : ''}
         <div class="ics">${rec ? `<span title="${L(`${rec} repeating task${rec === 1 ? '' : 's'}`, `${rec} tarea${rec === 1 ? '' : 's'} que se repite${rec === 1 ? '' : 'n'}`)}">${ic('repeat', 14)}</span>` : ''}</div><button class="mcadd" data-a="mcAdd" data-k="${k}" aria-label="${L('Add to', 'Añadir a')} ${fd(d, { weekday: 'long', day: 'numeric', month: 'long' })}" title="${L('Add to this day', 'Añadir a este día')}">${ic('plus', 13, '', 2.4)}</button></div>`;
-    }).join('')}</div>
+    }).join('')}${bars.join('')}</div>
     <div class="faint mhint">${L('Tap a day to view it (click again or double-click for hours) · drag tasks and appointments to another day', 'Pulsa un día para verlo en el panel (pulsa otra vez o doble clic para el horario) · arrastra tareas y citas a otro día')}</div></div>`;
 };
 A.mcOpen = el => {
@@ -52,6 +65,7 @@ P.pday = () => {
   const key = U.sel || tkey(), d = pd(key), hab = habsOn(key).filter(h => habDone(key, h)).length, gy = gymOn(key), sp = sum(S.tx.filter(t => t.date === key && t.type === 'exp'), t => t.amt);
   return `<div class="card" data-part="pday">
     <div class="ch pdh"><div><h3>${cap(fd(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><small class="${key === tkey() ? 'acc' : ''}">${esc(relNear(key))}</small></div><button class="btn sm" data-a="dayOpen" data-k="${key}" title="${L('See this day hour by hour', 'Ver este día por horas')}">${ic('clock', 14)}${L('Hours', 'Horario')}</button></div>
+    ${spansOn(key).length ? `<div class="pdt pdspan">${spansOn(key).map(e => spanPill(key, e)).join('')}</div>` : ''}
     ${(() => { const rows = [...evOn(key).map(e => ({ s: e.s, h: `<div class="pdi" style="--c:${e.c || EVCOLS[0]}" data-a="openEvEl" data-id="${e.id}" data-k="${key}" role="button" tabindex="0"><span class="tm">${e.s}</span><i></i>${esc(e.t)}<span class="faint" style="margin-left:auto;font-size:12px">${durName(toMin(e.e) - toMin(e.s))}</span></div>` })), ...(gy ? [{ s: gy.s || '', h: `<div class="pdi gym${gy.done ? ' dn' : ''}" style="--c:${gy.c}" data-a="gymMenu" data-k="${key}" role="button" tabindex="0"><span class="tm">${gy.s || '—'}</span><i></i>${ic(gy.done ? 'check' : 'gym', 13)}${esc(gy.text)}<span class="faint" style="margin-left:auto;font-size:12px">${gy.done ? L('done', 'hecho') + ' · ' + gy.w[0].min + ' min' : durName(gy.dur)}</span></div>` }] : []),
       ...tkPlansOn(key).map(p => ({ s: p.s, h: `<div class="pdi ptk${p.done ? ' dn' : ''}" style="--c:${p.c}" data-a="openTk2" data-id="${p.id}" role="button" tabindex="0"><span class="tm">${p.s}</span><i></i>${ic(p.done ? 'check' : 'ticket', 13)}<span class="pdc">${esc(p.code)}</span>${esc(p.tk.title)}<span class="faint" style="margin-left:auto;font-size:12px">${durName(toMin(p.e) - toMin(p.s))}</span></div>` }))].sort((a, b) => a.s.localeCompare(b.s));
       return rows.length ? `<div class="pdt">${rows.map(r => r.h).join('')}</div>` : ''; })()}
@@ -104,7 +118,7 @@ P.year = () => {
       return `<div class="ym"><h4>${cap(fd(new Date(y, mi, 1), { month: 'long' }))}<span>${avg}</span></h4><div class="yg">
         ${Array.from({ length: off }, () => '<i class="yc blank"></i>').join('')}
         ${Array.from({ length: n }, (_, i) => {
-          const d = new Date(y, mi, i + 1), k = ymd(d), s = dayScore(k), pos = off + i, plan = k > T && (oneOffs(k).length || evOn(k).some(e => !isRep(e)));
+          const d = new Date(y, mi, i + 1), k = ymd(d), s = dayScore(k), pos = off + i, plan = k > T && (oneOffs(k).length || spansOn(k).length || evOn(k).some(e => !isRep(e)));
           return `<button class="yc${k === T ? ' today' : ''}${plan ? ' plan' : ''}" data-a="yPick" data-k="${k}" data-cell="${Math.floor(mi / 4) * 6 + Math.floor(pos / 7)},${(mi % 4) * 7 + pos % 7}" style="${s != null ? `background:rgba(var(--acc-rgb),${(.14 + s * .78).toFixed(2)})` : ''}" title="${cap(fd(d, { weekday: 'short', day: 'numeric', month: 'short' }))}${s != null ? ` · ${Math.round(s * 100)}%` : plan ? L(' · planned', ' · planificado') : ''}" aria-label="${fd(d, { day: 'numeric', month: 'long' })}"></button>`;
         }).join('')}</div></div>`;
     }).join('')}</div>

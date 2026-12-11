@@ -10,10 +10,20 @@ const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMin
 function dayMarks(k) {
   const flood = r => r === 'daily' || r === 'weekdays', ts = tasksOn(k).filter(t => !flood(t.rec));
   const g = gymOn(k);
-  return [...evOn(k).filter(e => !flood(e.rep)).map(e => ({ c: e.c || EVCOLS[0], k: 'ev' })), ...(g ? [{ c: g.done ? 'var(--ink4)' : g.c, k: 'gym' }] : []), ...ts.filter(t => !t.done).map(() => ({ c: 'var(--acc)', k: 'task' })),
+  return [...spansOn(k).map(e => ({ c: e.c || EVCOLS[0], k: 'ev' })), ...evOn(k).filter(e => !flood(e.rep)).map(e => ({ c: e.c || EVCOLS[0], k: 'ev' })), ...(g ? [{ c: g.done ? 'var(--ink4)' : g.c, k: 'gym' }] : []), ...ts.filter(t => !t.done).map(() => ({ c: 'var(--acc)', k: 'task' })),
     ...S.tickets.filter(t => t.due === k && t.status !== 'done').map(() => ({ c: '#0A84FF', k: 'due' })), ...tkPlansOn(k).filter(p => !p.done).map(p => ({ c: p.c, k: 'tkp' })), ...ts.filter(t => t.done).map(() => ({ c: 'var(--ink4)', k: 'done' }))];
 }
-const evOn = key => S.events.filter(e => repOn(e.d, e.rep, key, e.skip, e.until)).sort((a, b) => a.s.localeCompare(b.s));
+const evOn = key => S.events.filter(e => !e.d2 && repOn(e.d, e.rep, key, e.skip, e.until)).sort((a, b) => a.s.localeCompare(b.s));
+/* appointments over several days (v26, e.d2 = the last day, included): a trip, a conference, the holidays. They fill the
+   whole day, so they have no times, no repeat and no alert. The month draws each one as a single bar across its days;
+   the day lists (planner panel, Your agenda, the day by hours, Appointments) show it on top of each of its days with
+   "Day 2 of 3". evOn() leaves them out, so everything that works with hours stays as it was. */
+const isSpan = e => !!e?.d2;
+const spansOn = k => S.events.filter(e => e.d2 && e.d <= k && k <= e.d2).sort((a, b) => a.d.localeCompare(b.d) || b.d2.localeCompare(a.d2) || a.t.localeCompare(b.t));
+const dayN = (a, b) => Math.round((pd(b) - pd(a)) / 864e5);
+const spanInfo = (e, k) => { const n = dayN(e.d, e.d2) + 1, i = dayN(e.d, k) + 1; return n === 1 ? L('All day', 'Todo el día') : L(`Day ${i} of ${n}`, `Día ${i} de ${n}`); };
+const spanRange = e => e.d === e.d2 ? relDay(e.d) : `${fd(e.d, { day: 'numeric', month: 'short' })} – ${fd(e.d2, { day: 'numeric', month: 'short' })}`.replace(/\./g, '');
+const spanPill = (k, e, cls = '') => `<div class="spill${cls ? ' ' + cls : ''}" style="--c:${e.c || EVCOLS[0]}" data-a="openEvEl" data-id="${e.id}" data-k="${k}" role="button" tabindex="0" title="${esc(e.t + ' · ' + spanRange(e))}"><b>${esc(e.t)}</b><small>${spanInfo(e, k)}</small></div>`;
 /* tickets you planned for a day and a time (v20, t.plan = { d, s, e }): "tonight I plan to do this one tomorrow at 9".
    They show in Your agenda, Up next, the strip of hours, the planner and the day by hours, in the ticket's colour.
    A plan is a reminder of when you meant to do it, nothing more: it doesn't nag once its time has gone. A finished
@@ -130,11 +140,17 @@ function saveItem(v, prev) {
   snapshot();
   const al = v.al === '' || v.al == null ? null : +v.al, d = v.d || tkey();
   if (prev && prev.k !== k) { if (prev.k === 'ev') S.events = S.events.filter(x => x.id !== prev.id); else S.tasks = S.tasks.filter(x => x.id !== prev.id); prev = null; }
+  if (k === 'ev' && v.d2) {                        // several days: the whole of each day, no times, repeat or alert
+    const o = { t, d, d2: v.d2 < d ? d : v.d2, s: '', e: '', rep: 'none', c: v.c || EVCOLS[0], n: (v.n || '').trim(), al: null };
+    let ev = prev && S.events.find(x => x.id === prev.id);
+    if (ev) { Object.assign(ev, o); delete ev.skip; delete ev.until; ev.fired = null; } else { ev = { id: uid(), ...o }; S.events.push(ev); }
+    save(); return { k, it: ev };
+  }
   if (k === 'ev') {
     const s = v.s || '09:00'; let e = v.e || toHM(toMin(s) + 60); if (toMin(e) <= toMin(s)) e = toHM(Math.min(toMin(s) + 30, 1439));
     const o = { t, d, s, e, rep: v.rep || 'none', c: v.c || EVCOLS[0], n: (v.n || '').trim(), al };
     let ev = prev && S.events.find(x => x.id === prev.id);
-    if (ev) { if (ev.s !== s || ev.d !== d || ev.al !== al) ev.fired = null; Object.assign(ev, o); } else { ev = { id: uid(), ...o }; S.events.push(ev); }
+    if (ev) { if (ev.s !== s || ev.d !== d || ev.al !== al) ev.fired = null; Object.assign(ev, o); delete ev.d2; } else { ev = { id: uid(), ...o }; S.events.push(ev); }
     save(); return { k, it: ev };
   }
   let tk = prev && S.tasks.find(x => x.id === prev.id);
@@ -143,17 +159,19 @@ function saveItem(v, prev) {
   else tk = addTask({ ...o, note: v.note, wd: v.wd });
   return { k, it: tk };
 }
-const savedToast = (r, undo = true) => toast(`${r.k === 'ev' ? L('Appointment', 'Cita') : L('Task', 'Tarea')} · ${relDay(r.it.d)}${r.it.s ? ', ' + r.it.s : ''}${r.it.rep && r.it.rep !== 'none' ? ' · ' + repName(r.it.rep) : ''}`, r.k === 'ev' ? 'cal' : 'check', { undo });
+const savedToast = (r, undo = true) => toast(`${r.k === 'ev' ? L('Appointment', 'Cita') : L('Task', 'Tarea')} · ${r.it.d2 ? spanRange(r.it) : relDay(r.it.d)}${r.it.s ? ', ' + r.it.s : ''}${r.it.rep && r.it.rep !== 'none' ? ' · ' + repName(r.it.rep) : ''}`, r.k === 'ev' ? 'cal' : 'check', { undo });
 
 /* ---------- the shared form (modal and day view) ---------- */
 function itemFields(f) {
-  const ev = f.k === 'ev', rep = isRep(f);
+  const ev = f.k === 'ev', rep = isRep(f), multi = ev && !!f.d2;
   return `<div class="seg sm" id="segItK"><button type="button" class="${ev ? '' : 'on'}" data-a="itKind" data-v="task">${ic('check', 14)}${L('Task', 'Tarea')}</button><button type="button" class="${ev ? 'on' : ''}" data-a="itKind" data-v="ev">${ic('cal', 14)}${L('Appointment', 'Cita')}</button></div><input type="hidden" name="k" value="${ev ? 'ev' : 'task'}">
     <input class="in" name="t" value="${esc(f.t || '')}" placeholder="${ev ? L('Meeting, dentist, mechanic…', 'Reunión, dentista, mecánico…') : L('What do you need to do?', '¿Qué tienes que hacer?')}" maxlength="160" autocomplete="off" required aria-label="${L('Title', 'Título')}">
-    <div class="evr"><label class="mini">${rep ? L('From', 'Desde') : L('Day', 'Día')}<input class="in" type="date" name="d" value="${f.d || tkey()}" data-pk-dots></label>
-      <label class="mini">${ev ? L('Starts', 'Empieza') : L('Time (optional)', 'Hora (opcional)')}<input class="in" type="time" name="s" value="${f.s || ''}" step="300"${ev ? ' required' : ' data-pk-clear'}></label>
-      ${ev ? `<label class="mini">${L('Ends', 'Termina')}<input class="in" type="time" name="e" value="${f.e || ''}" step="300" data-pk-clear></label>` : ''}</div>
-    <div class="evr"><label class="mini">${L('Repeat', 'Repetir')}<select class="in" name="rep">${REPS().map(([v, n]) => `<option value="${v}"${(f.rep || 'none') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+    <div class="evr"><label class="mini">${rep || multi ? L('From', 'Desde') : L('Day', 'Día')}<input class="in" type="date" name="d" value="${f.d || tkey()}" data-pk-dots></label>
+      ${multi ? `<label class="mini">${L('Until', 'Hasta')}<input class="in" type="date" name="d2" value="${f.d2}" data-pk-dots></label>`
+        : `<label class="mini">${ev ? L('Starts', 'Empieza') : L('Time (optional)', 'Hora (opcional)')}<input class="in" type="time" name="s" value="${f.s || ''}" step="300"${ev ? ' required' : ' data-pk-clear'}></label>
+      ${ev ? `<label class="mini">${L('Ends', 'Termina')}<input class="in" type="time" name="e" value="${f.e || ''}" step="300" data-pk-clear></label>` : ''}`}</div>
+    ${ev ? `<button type="button" class="btn sm ghost itmulti" data-a="itMulti">${ic(multi ? 'clock' : 'cal', 14)}${multi ? L('Just one day, with times', 'Un solo día, con horas') : L('Several days (a trip, holidays…)', 'Varios días (un viaje, vacaciones…)')}</button>` : ''}
+    <div class="evr"${multi ? ' hidden' : ''}><label class="mini">${L('Repeat', 'Repetir')}<select class="in" name="rep">${REPS().map(([v, n]) => `<option value="${v}"${(f.rep || 'none') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="mini">${L('Alert', 'Aviso')}<select class="in" name="al">${ALS().map(([v, n]) => `<option value="${v}"${String(f.al ?? '') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       ${ev ? '' : `<label class="mini" style="flex:0 0 86px">${L('Times', 'Veces')}<input class="in" type="number" name="target" min="1" max="999" value="${f.target || 1}"></label><label class="mini" style="flex:0 0 104px">${L('Unit', 'Unidad')}<input class="in" name="u" value="${esc(f.u || '')}" maxlength="16" placeholder="${L('chapters…', 'caps, págs…')}"></label>`}</div>
     ${ev ? `<div class="evr"><div class="ncols evc" role="radiogroup" aria-label="${L('Colour', 'Color')}">${EVCOLS.map(c => `<button type="button" role="radio" aria-checked="${(f.c || EVCOLS[0]) === c}" class="${(f.c || EVCOLS[0]) === c ? 'on' : ''}" data-a="itCol" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div><input type="hidden" name="c" value="${f.c || EVCOLS[0]}"></div>
@@ -161,6 +179,9 @@ function itemFields(f) {
     <div class="faint ithint" style="font-size:12.5px">${ev ? L('Appointments take up time in your day.', 'Las citas ocupan un hueco en tu día.') : L('Tasks are things you tick off. Give one a time to be alerted.', 'Las tareas se marcan como hechas. Ponle hora para que te avise.')}${f.note ? ' ' + L('Linked to a note.', 'Enlazada a una nota.') : ''}</div>`;
 }
 const formVals = f => Object.fromEntries(new FormData(f));
+A.itMulti = el => { const f = el.closest('form'), v = { ...(f._item || {}), ...formVals(f) };
+  if (v.d2) { delete v.d2; v.s ||= '09:00'; v.e ||= toHM(toMin(v.s) + 60); v.al ??= 15; } else v.d2 = ymd(addDays(pd(v.d || tkey()), 2));
+  f._item = v; $('.itf', f).innerHTML = itemFields(v); initSegs(f, new Map(), true); };
 A.itKind = el => { const f = el.closest('form'), v = { ...(f._item || {}), ...formVals(f), k: el.dataset.v }; if (v.k === 'ev' && !v.s) v.s = toHM(Math.ceil((nowMin() + 30) / 30) * 30); if (v.k === 'ev' && !v.e) v.e = toHM(Math.min(toMin(v.s) + 60, 1439)); if (v.k === 'ev' && v.al === '') v.al = 15; f._item = v; $('.itf', f).innerHTML = itemFields(v); initSegs(f, new Map(), true); $('[name=t]', f)?.focus(); };
 A.itCol = el => { const f = el.closest('form'); f.c.value = el.dataset.c; f.style.setProperty('--c', el.dataset.c); $$('.evc button', f).forEach(b => { b.classList.toggle('on', b === el); b.setAttribute('aria-checked', b === el); }); };
 /* the modal: new (optionally from typed text) or editing */
@@ -216,7 +237,7 @@ A.agRange = el => {
   menu(el, [{ h: L('Show in your agenda', 'Mostrar en tu agenda') }, ...AG_RANGES().map(([v, t]) => ({ ic: v === 0 ? 'sun' : 'cal', t, on: v === n, fn: () => { S.profile.agAhead = v; save(); flip($('[data-part="agenda"]') || document.body, () => refresh('agenda')); } }))]);
 };
 function agendaDays(n = agAhead() + 1) {
-  return Array.from({ length: n }, (_, i) => { const k = ymd(addDays(today(), i)); return { k, tasks: tasksOn(k), evs: evOn(k), gym: gymOn(k), tkp: tkPlansOn(k) }; });
+  return Array.from({ length: n }, (_, i) => { const k = ymd(addDays(today(), i)); return { k, tasks: tasksOn(k), evs: evOn(k), gym: gymOn(k), tkp: tkPlansOn(k), sp: spansOn(k) }; });
 }
 function untilTxt(ms) { const m = Math.max(1, Math.round(ms / 6e4)); return m < 60 ? L(`in ${m} min`, `en ${m} min`) : m < 1440 ? L(`in ${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`, `en ${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`) : L(`in ${Math.round(m / 1440)} days`, `en ${Math.round(m / 1440)} días`); }
 const atTime = (k, s) => { const d = pd(k); d.setHours(...s.split(':').map(Number), 0, 0); return d.getTime(); };
@@ -287,11 +308,11 @@ P.agenda = () => {
       : `<div class="phero calm"><span>${ahead ? L('Nothing with a time in the next days', 'Nada con hora en los próximos días') : L('Nothing else with a time today', 'Nada más con hora hoy')}</span><b>${L('Clear schedule', 'Agenda despejada')}</b></div>`;
   let rows = '', count = 0; const MAX = 80;                // the range you chose decides the length; this only guards against extremes
   if (od.length) rows += `<div class="psec od"><span>${L('Overdue', 'Atrasadas')} · ${od.length}</span><small>${L('drag them to a day', 'arrástralas a un día')}</small></div>${(U.odAll ? od : od.slice(0, 3)).map(t => planRow(t.d, taskAt(t, t.d), false)).join('')}${od.length > 3 ? `<button class="tk-more" data-a="odAll">${U.odAll ? L('Show fewer overdue', 'Ver menos atrasadas') : L(`Show ${od.length - 3} more overdue`, `Ver ${od.length - 3} atrasadas más`)}</button>` : ''}`;
-  for (const { k, tasks: all, evs, gym, tkp } of days) {
+  for (const { k, tasks: all, evs, gym, tkp, sp } of days) {
     const tasks = k === T ? all : all.filter(t => !(t.rec === 'daily' || t.rec === 'weekdays'));   // everyday tasks already show under Today
     const isT = k === T, untimed = tasks.filter(t => !t.s), timed = [...tasks.filter(t => t.s).map(t => ({ m: toMin(t.s), h: x => planRow(k, t, false) })), ...evs.map(e => ({ m: toMin(e.s), e: toMin(e.e), h: x => planRow(k, e, true, isT && toMin(e.e) <= nm0) })), ...(gym?.s ? [{ m: toMin(gym.s), h: x => gymRow(k, gym) }] : []), ...tkp.map(p => ({ m: toMin(p.s), h: x => tkPlanRow(k, p, false) }))].sort((a, b) => a.m - b.m);
     const gu = gym && !gym.s ? gym : null, nAll = tasks.length + (gym ? 1 : 0), nDone = tasks.filter(t => t.done).length + (gym?.done ? 1 : 0);
-    if (!isT && !untimed.length && !timed.length && !gu) { rows += agEmpty(k); continue; }
+    if (!isT && !untimed.length && !timed.length && !gu && !sp.length) { rows += agEmpty(k); continue; }
     if (!isT && count >= MAX) break;
     const pend = untimed.filter(t => !t.done);
     let body;
@@ -324,7 +345,7 @@ P.agenda = () => {
       body = past.length || live.length || next.length ? past.sort(by).map(x => x.h()).join('') + live.map(x => x.h(x === crossed)).join('') + (crossed ? '' : `<div class="pnow"><b>${toHM(nm0)}</b><i></i></div>`) + next.sort(by).map(x => x.h()).join('') : '';
     } else body = (gu && !gu.done ? gymRow(k, gu) : '') + pend.map(t => planRow(k, t, false)).join('') + untimed.filter(t => t.done).map(t => planRow(k, t, false)).join('') + (gu?.done ? gymRow(k, gu) : '') + timed.map(x => x.h()).join('');   // ticked ones stay, marked
     count += pend.length + timed.length + (gu ? 1 : 0);
-    rows += `<div class="psec" data-k="${k}"><span>${isT ? L('Today', 'Hoy') : cap(relDay(k))}</span>${isT ? `<small>${nDone}/${nAll} ${L('done', 'hechas')}</small>` : `<small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small>`}</div>${body || `<div class="pempty">${L('Nothing for today yet.', 'Nada para hoy todavía.')}</div>`}`;
+    rows += `<div class="psec" data-k="${k}"><span>${isT ? L('Today', 'Hoy') : cap(relDay(k))}</span>${isT ? `<small>${nDone}/${nAll} ${L('done', 'hechas')}</small>` : `<small>${cap(fd(k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small>`}</div>${sp.map(e => spanPill(k, e, 'pspan')).join('')}${body || (sp.length ? '' : `<div class="pempty">${L('Nothing for today yet.', 'Nada para hoy todavía.')}</div>`)}`;
   }
   return `<div class="card col-flex plan" data-part="agenda"><div class="ch"><h3>${ic('cal', 17)}${L('Your agenda', 'Tu agenda')}</h3><span class="r"><button class="btn sm ghost agr" data-a="agRange" title="${L('How many days to show', 'Cuántos días mostrar')}" aria-haspopup="menu">${AG_RANGES().find(r => r[0] === ahead)[2]}${ic('cd', 12)}</button><button class="btn sm ghost" data-a="qAdd" title="${L('Add with all the options', 'Añadir con todas las opciones')}">${ic('more', 15)}</button><a class="lnk" href="#planner" data-go="planner">${L('Planner', 'Planificador')} ${ic('right', 14)}</a></span></div>
     ${hero}
@@ -401,6 +422,7 @@ function dayHTML() {
         <div class="row" style="gap:8px">${f.id ? (isRep(f) ? `<button type="button" class="btn sm ghost danger" data-a="dvDel" data-all="0">${L('Delete this day', 'Borrar este día')}</button><button type="button" class="btn sm ghost danger" data-a="dvDel" data-all="1">${L('Delete all', 'Borrar todos')}</button>` : `<button type="button" class="btn sm ghost danger" data-a="dvDel" data-all="1">${L('Delete', 'Borrar')}</button>`) : ''}
         <span style="flex:1"></span><button type="button" class="btn sm ghost" data-a="dvCancel">${L('Cancel', 'Cancelar')}</button><button class="btn sm pri">${f.id ? L('Save', 'Guardar') : L('Add', 'Añadir')}</button></div></form>` : ''}
       <div class="dvall">
+        ${spansOn(key).map(e => spanPill(key, e, 'dvspan')).join('')}
         <div class="dvsec">${ic('check', 14)}${L('Tasks', 'Tareas')}<span>${ts.filter(g => g.done).length + (gy?.done ? 1 : 0)}/${ts.length + (gy ? 1 : 0)}</span></div>
         ${(() => { const rows = [...ts.map(g => ({ m: g.s ? toMin(g.s) : -1, h: `<div class="dvg${g.done ? ' done' : ''}"><button class="ck${g.done ? ' on' : ''}" data-a="tkTog" data-id="${g.id}" data-k="${key}" aria-label="${g.done ? L('Mark as not done', 'Marcar como pendiente') : L('Mark as done', 'Marcar como hecha')}">${ic('check', 13, '', 3)}</button>${g.s ? `<span class="tm">${g.s}</span>` : ''}<span class="tx" data-a="dvOpen" data-kind="task" data-id="${g.id}" role="button" tabindex="0">${esc(g.text)}</span>${g.rec ? ic('repeat', 13) : ''}${g.al != null && g.s ? ic('bell', 13) : ''}${g.target > 1 ? `<small>${g.count}/${g.target}</small>` : ''}</div>` })), ...(gy ? [{ m: gy.s ? toMin(gy.s) : -1, h: `<div class="dvg gym${gy.done ? ' done' : ''}" style="--c:${gy.c}"><button class="ck${gy.done ? ' on' : ''}" data-a="gymTog" data-k="${key}" aria-label="${gy.done ? L('Undo the workout', 'Quitar el entreno') : L('Log the workout', 'Apuntar el entreno')}">${ic('check', 13, '', 3)}</button>${gy.s ? `<span class="tm">${gy.s}</span>` : ''}<span class="tx" data-a="gymMenu" data-k="${key}" role="button" tabindex="0">${ic('gym', 13)}${esc(gy.text)}</span><span class="faint" style="font-size:12px;margin-left:auto">${gy.done ? `${gy.w[0].min} min` : durName(gy.dur)}</span></div>` }] : [])].sort((x, y) => x.m - y.m);   // in time order, no time first
           return rows.length ? `<div class="dvlist">${rows.map(r => r.h).join('')}</div>` : `<div class="faint" style="font-size:13px">${L('No tasks for this day.', 'No hay tareas para este día.')}</div>`; })()}
@@ -518,7 +540,7 @@ DROP.days = (id, to, ids) => {
   if (!to || from === to) { refresh('mgrid'); return; }
   let what = '';
   if (kind === 'k') { const t = S.tasks.find(x => x.id === xid); if (t && !isRep(t)) { t.d = to; t.fired = null; what = t.t; } }
-  else if (kind === 'e') { const e = S.events.find(x => x.id === xid); if (e) { e.d = to; e.fired = null; what = e.t; } }
+  else if (kind === 'e') { const e = S.events.find(x => x.id === xid); if (e) { if (e.d2) e.d2 = ymd(addDays(pd(e.d2), dayN(e.d, to))); e.d = to; e.fired = null; what = e.t; } }
   else if (kind === 't') { const t = S.tickets.find(x => x.id === xid); if (t) { t.due = to; what = tcode(t); } }
   else if (kind === 'p') { const t = S.tickets.find(x => x.id === xid); if (t?.plan) { t.plan.d = to; what = tcode(t); } }
   else if (kind === 'g') { U.sel = to; if (!gymMove(from, to)) refresh('mgrid'); return; }
@@ -531,7 +553,7 @@ function alertsDue() {
   const out = [], days = [-1, 0, 1].map(i => ymd(addDays(today(), i)));
   for (const k of days) {
     for (const t of S.tasks) if (t.s && t.al != null && taskOn(t, k) && !taskAt(t, k).done) out.push({ ev: false, it: t, k, at: atTime(k, t.s) - t.al * 6e4, title: t.t });
-    for (const e of S.events) if (e.al != null && repOn(e.d, e.rep, k, e.skip, e.until)) out.push({ ev: true, it: e, k, at: atTime(k, e.s) - e.al * 6e4, title: e.t });
+    for (const e of S.events) if (e.al != null && !e.d2 && repOn(e.d, e.rep, k, e.skip, e.until)) out.push({ ev: true, it: e, k, at: atTime(k, e.s) - e.al * 6e4, title: e.t });
     const g = gymOn(k); if (g?.s && !g.done && S.gym.al != null) out.push({ ev: true, k, at: atTime(k, g.s) - S.gym.al * 6e4, title: g.text, it: { id: 'gym', s: g.s, e: toHM(toMin(g.s) + g.dur), get fired() { return S.gym.fired || ''; }, set fired(v) { S.gym.fired = v; } } });
   }
   return out;

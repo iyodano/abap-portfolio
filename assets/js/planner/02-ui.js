@@ -284,7 +284,7 @@ function closeSheet() { const sh = $('#sheet'); if (!sh || !sh.classList.contain
 let sheetClosed = null;
 A.closeSheet = closeSheet;
 function closeMenus(restore = false) { $$('.menu').forEach(m => { popFocus(m, restore); m.remove(); }); }
-function closeOverlays() { closeModal(); closeSheet(); closeMenus(); closePalette(); if (typeof closeNotes === 'function') closeNotes(); }
+function closeOverlays() { closeModal(); closeSheet(); closeMenus(); closePalette(); if (typeof closeNotes === 'function') closeNotes(); if (typeof closeInk === 'function') closeInk(); }
 function menu(anchor, items) {
   closeMenus();
   const m = document.createElement('div'); m.className = 'menu glass'; m.setAttribute('role', 'menu');
@@ -376,7 +376,7 @@ function palDraw(q, keep) {
   if (ql) {
     const tks = S.tickets.map(t => ({ g: 'Tickets', ic: TYPES[t.type].ic, t: `${tcode(t)}  ${t.title}`, k: `${t.desc} ${(t.tags || []).join(' ')}`, s: nm(STATUS[t.status]), fn: () => go('work').then(() => openTicket(t.id)) }));
     const tasks = (S.tasks || []).filter(t => isRep(t) || !t.done).map(t => ({ g: L('Tasks', 'Tareas'), ic: 'check', t: t.t, k: `${t.d} ${t.s || ''}`, s: relDay(t.d) + (t.s ? ' · ' + t.s : ''), fn: () => openTask(t.id, t.d) }));
-    const evs = (S.events || []).map(e => ({ g: L('Appointments', 'Citas'), ic: 'cal', t: e.t, k: `${e.d} ${e.s} ${e.n || ''}`, s: `${relDay(e.d)} · ${e.s}`, fn: () => openEv(e.id, e.d) }));
+    const evs = (S.events || []).map(e => ({ g: L('Appointments', 'Citas'), ic: 'cal', t: e.t, k: `${e.d} ${e.s} ${e.n || ''}`, s: e.d2 ? spanRange(e) : `${relDay(e.d)} · ${e.s}`, fn: () => openEv(e.id, e.d) }));
     const notes = (S.pnotes || []).map(n => ({ g: L('Notes', 'Notas'), ic: n.k === 'code' ? 'code' : 'note', t: ntitle(n), k: n.b || '', s: n.k === 'code' ? 'ABAP' : ago(n.at), fn: () => go('notes').then(() => openPNote(n.id)) }));
     const habs = (S.habits || []).map(h => ({ g: L('Habits', 'Hábitos'), ic: habIc(h), t: h.n, k: h.u || '', s: habDaysTxt(h), fn: () => go('home').then(() => habDetail(h.id)) }));
     const subs = (S.subs || []).filter(s => subLive(s)).map(s => ({ g: L('Fixed', 'Fijos'), ic: 'repeat', t: s.n, k: catName(s.cat), s: money(s.amt, 2), fn: () => { U.ftab = 'fixed'; go('finance').then(() => subModal(s)); } }));
@@ -790,7 +790,7 @@ function bindGlobal() {
   addEventListener('keydown', e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#pal') ? closePalette(true) : palette(); return; }
-    if (e.key === 'Escape') { if ($('.menu')) closeMenus(true); else if ($('#pal')) closePalette(true); else if (U.hEdit && cur === 'home' && !$('#modal, #pal, #sheet.on, .menu, #notes')) A.hDone(); else closeOverlays(); return; }
+    if (e.key === 'Escape') { if ($('.menu')) closeMenus(true); else if ($('#pal')) closePalette(true); else if (U.hEdit && cur === 'home' && !$('#modal, #pal, #sheet.on, .menu, #notes, #ink')) A.hDone(); else closeOverlays(); return; }
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
     if ($('#modal, #pal, #sheet.on, #notes, #welcome.on')) return;
     const k = e.key.toLowerCase();

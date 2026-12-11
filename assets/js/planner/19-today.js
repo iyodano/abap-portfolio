@@ -446,12 +446,12 @@ function evWhen(k, e, nm0, isT) {
 P.evs = () => {
   const T = tkey(), nm0 = nowMin(), tod = evOn(T), left = tod.filter(e => toMin(e.e) > nm0), past = tod.length - left.length;
   const flood = e => e.rep === 'daily' || e.rep === 'weekdays', ahead = [];
-  for (let i = 1; i <= 7 && ahead.length < 4; i++) { const k = ymd(addDays(today(), i)), es = evOn(k).filter(e => i === 1 || !flood(e)); if (es.length) ahead.push({ k, es: es.slice(0, 4 - ahead.reduce((a, x) => a + x.es.length, 0)) }); }
+  for (let i = 1; i <= 7 && ahead.length < 4; i++) { const k = ymd(addDays(today(), i)), es = evOn(k).filter(e => i === 1 || !flood(e)), sp = S.events.filter(e => e.d2 && e.d === k); if (es.length || sp.length) ahead.push({ k, sp, es: es.slice(0, 4 - ahead.reduce((a, x) => a + x.es.length, 0)) }); }
   return `<div class="card col-flex evs2" data-part="evs">
     <div class="ch"><h3>${ic('cal', 17)}${L('Appointments', 'Citas')}</h3><span class="r"><button class="btn sm ic ghost" data-a="evAdd" aria-label="${L('New appointment', 'Nueva cita')}">${ic('plus', 15, '', 2.2)}</button><a class="lnk" href="#planner" data-go="planner">${L('Week', 'Semana')} ${ic('right', 14)}</a></span></div>
-    <div class="ev-l">${left.length ? left.map(e => evBlock(T, e, nm0, true)).join('') : `<div class="ev-none">${tod.length ? L('No more appointments today', 'No quedan más citas hoy') : L('No appointments today', 'Sin citas hoy')}</div>`}
+    <div class="ev-l">${spansOn(T).map(e => spanPill(T, e, 'evspan')).join('')}${left.length ? left.map(e => evBlock(T, e, nm0, true)).join('') : !tod.length && spansOn(T).length ? '' : `<div class="ev-none">${tod.length ? L('No more appointments today', 'No quedan más citas hoy') : L('No appointments today', 'Sin citas hoy')}</div>`}
       ${past ? `<div class="ev-past">${L(`${past} already over today`, `${past} ya pasaron hoy`)}</div>` : ''}
-      ${ahead.map(d => `<div class="ev-d">${cap(relDay(d.k))}<small>${cap(fd(d.k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small></div>${d.es.map(e => evBlock(d.k, e, nm0, false)).join('')}`).join('')}</div>
+      ${ahead.map(d => `<div class="ev-d">${cap(relDay(d.k))}<small>${cap(fd(d.k, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))}</small></div>${d.sp.map(e => spanPill(d.k, e, 'evspan')).join('')}${d.es.map(e => evBlock(d.k, e, nm0, false)).join('')}`).join('')}</div>
   </div>`;
 };
 

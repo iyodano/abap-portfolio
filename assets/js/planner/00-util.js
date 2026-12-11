@@ -122,6 +122,13 @@ const IC = {
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/>',
   inbox: '<path d="M4 13.5 6.5 5h11L20 13.5V19H4z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/>',
   file: '<path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3.5V8h4.5"/>',
+  hl: '<path d="m8.5 13.5 7-7 3 3-7 7z"/><path d="m8.5 13.5-1.5 4.5h4.5l.5-1.5"/><path d="M4 20.5h9"/>',
+  eraser: '<path d="M9 20h11"/><path d="m4.6 15.2 9.6-9.6a2 2 0 0 1 2.8 0l2.4 2.4a2 2 0 0 1 0 2.8L11.6 18.6a2 2 0 0 1-1.4.6H8.5a2 2 0 0 1-1.4-.6z"/><path d="m9.5 10.3 5.2 5.2"/>',
+  undo: '<path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.5H15a4.5 4.5 0 0 1 0 9h-3"/>',
+  redo: '<path d="m15 7 4.5 4.5L15 16"/><path d="M19.5 11.5H9a4.5 4.5 0 0 0 0 9h3"/>',
+  lines: '<path d="M5 7h14M5 12h14M5 17h14"/>',
+  grid: '<path d="M4.5 4.5h15v15h-15zM4.5 9.5h15M4.5 14.5h15M9.5 4.5v15M14.5 4.5v15"/>',
+  hand: '<path d="M9 12V5.5a1.5 1.5 0 0 1 3 0V11M12 10.5V4.5a1.5 1.5 0 0 1 3 0V11M15 10.5V6.5a1.5 1.5 0 0 1 3 0V14a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.6-2.2l-2.6-3.4a1.6 1.6 0 0 1 2.4-2.1L9 15"/>',
 };
 const ic = (n, s = 18, cls = '', sw = 1.8) => `<svg class="i ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
 
