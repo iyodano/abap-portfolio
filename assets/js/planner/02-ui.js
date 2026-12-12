@@ -503,15 +503,33 @@ function masonry() {
 }
 const mFit = () => masonry();
 const DR = { st: null, just: false };
+/* v28: a drop never moves the page. The lists redraw under your finger, and on the iPad Safari could jump to the top of the
+   page right after (reordering tickets in the queue, say). So from the moment you let go, and for a second, the page is
+   put back where it was if anything moves it, unless you scroll it yourself. The returned function puts it back at once
+   (called right after the data changes, so not even one frame shows the jump). */
+function holdScroll(ms = 1100) {
+  const x = scrollX, y = scrollY, end = performance.now() + ms, evs = ['touchstart', 'wheel', 'keydown', 'pointerdown'];
+  let mine = false; const off = () => { mine = true; };
+  evs.forEach(k => addEventListener(k, off, { passive: true, capture: true }));
+  const back = () => { if (!mine && (Math.abs(scrollY - y) > 1 || Math.abs(scrollX - x) > 1)) scrollTo(x, y); };
+  const chk = () => { back(); if (!mine && performance.now() < end) requestAnimationFrame(chk); else evs.forEach(k => removeEventListener(k, off, { capture: true })); };
+  requestAnimationFrame(chk);
+  return back;
+}
 function layoutRect(it) { const L = it.parentElement.getBoundingClientRect(); return { left: L.left + it.offsetLeft, top: L.top + it.offsetTop, width: it.offsetWidth, height: it.offsetHeight }; }
+/* v29: while a finger rests on something you can drag, nothing on the page can be selected. On the iPad (and phones) a long
+   press used to start selecting the task's text, and moving the finger then grew the selection instead of moving the task. */
+const dragHold = on => { DR.hold = on; document.documentElement.classList.toggle('dhold', on); };
 function initDrag() {
   addEventListener('pointerdown', e => {
+    if (DR.hold) dragHold(false);
     if (e.button !== 0) return;
     const card = e.target.closest('[data-drag]'); if (!card) return;
     if (e.target.closest('button,input,select,textarea,a,label,[data-nodrag]')) return;
     const list = card.closest('[data-list]'); if (!list) return;
     const st = { card, home: list, x0: e.clientX, y0: e.clientY, id: card.dataset.drag, pid: e.pointerId, touch: e.pointerType === 'touch', started: false, armed: false };
-    const lp = st.touch ? setTimeout(() => { st.armed = true; DR.st = st; navigator.vibrate?.(8); if (!reduced()) card.animate([{ transform: 'scale(1)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], { duration: 260 }); }, 280) : null;
+    if (st.touch) dragHold(true);
+    const lp = st.touch ? setTimeout(() => { st.armed = true; DR.st = st; try { getSelection()?.removeAllRanges(); } catch { } navigator.vibrate?.(8); if (!reduced()) card.animate([{ transform: 'scale(1)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], { duration: 260 }); }, 280) : null;
     const move = ev => {
       if (ev.pointerId !== st.pid) return;
       const dx = ev.clientX - st.x0, dy = ev.clientY - st.y0;
@@ -523,15 +541,18 @@ function initDrag() {
       ev.preventDefault(); dragMove(st, ev);
     };
     const up = ev => { if (ev.pointerId !== st.pid) return; end(); if (st.started) dragDrop(st); };
-    const end = () => { clearTimeout(lp); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (!st.started) DR.st = null; };
+    const end = () => { clearTimeout(lp); if (st.touch) dragHold(false); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (!st.started) DR.st = null; };
     addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   });
   addEventListener('touchmove', e => { if (DR.st && (DR.st.armed || DR.st.started)) e.preventDefault(); }, { passive: false });
+  addEventListener('selectstart', e => { if (DR.hold || DR.st?.started) e.preventDefault(); });
+  addEventListener('contextmenu', e => { if (DR.hold || DR.st?.started) e.preventDefault(); });   // Android's long-press menu
   addEventListener('click', e => { if (DR.just) { e.stopPropagation(); e.preventDefault(); DR.just = false; } }, true);
 }
 function dragStart(st) {
   const c = st.card, r = c.getBoundingClientRect();
   st.dx = st.x0 - r.left; st.dy = st.y0 - r.top; st.started = true; DR.st = st;
+  try { getSelection()?.removeAllRanges(); } catch { }   // a long press can start a text selection on the iPad
   const g = c.cloneNode(true); g.classList.add('dragghost'); g.removeAttribute('data-flip');
   Object.assign(g.style, { width: r.width + 'px', height: r.height + 'px', left: 0, top: 0, transform: `translate(${r.left}px,${r.top}px)` });
   document.body.appendChild(g); st.g = g;
@@ -613,7 +634,7 @@ function dropHome(st) {
     if (reduced()) return back();
     return g.animate([{ transform: g.style.transform, scale: st.lift, rotate: g.style.rotate || '0deg' }, { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg' }], { duration: 300, easing: CB, fill: 'forwards' }).onfinish = back;
   }
-  DROP.home(st.id, list.dataset.list, st.order);
+  DROP.home(st.id, list.dataset.list, st.order); st.keep?.();
   const me = $(`.hgrid > [data-w="${st.id}"]`);
   if (!me || reduced()) { g.remove(); return; }
   const r = layoutRect(me); me.style.transition = 'none'; me.style.opacity = '0';
@@ -667,6 +688,7 @@ function dropAgenda(st) {
   if (!to) return back();
   const first = new Map(); $$('[data-fk]', list).forEach(el => { if (el !== st.card) first.set(el.dataset.fk, el.getBoundingClientRect()); });
   if (!DROP.agenda(st.id, to)) return back();
+  st.keep?.();
   const [kind, , xid] = st.id.split('|'), key = `${to}:${kind === 'g' ? 'gym' : kind === 'p' ? 'p' + xid : xid}`;
   const nl = $('[data-part="agenda"] .plist'), me = nl && $(`[data-fk="${key}"]`, nl);
   if (reduced()) { g.remove(); return; }
@@ -715,6 +737,7 @@ function moveTo(st, over, before) {
 }
 function dragDrop(st) {
   st.vy = 0; st.dropping = true; cancelAnimationFrame(st.raf); clearTimeout(st.lt);
+  st.keep = holdScroll(); DR.just = true;              // the page stays put; no click gets through while the card lands
   const days = st.home.dataset.group === 'days', list = days ? (st.over || st.home) : st.card.parentElement, ids = $$(':scope > [data-drag]', list).map(e => e.dataset.drag);
   if (days && !reduced()) return dropDay(st, list, ids);
   if (st.home.classList.contains('hgrid')) return dropHome(st);
@@ -724,7 +747,7 @@ function dragDrop(st) {
   const fin = () => {
     st.g.remove(); st.card.classList.remove('dph', 'gone'); document.body.classList.remove('dragging');
     st.lists.forEach(l => l.classList.remove('over')); DR.st = null; DR.just = true; setTimeout(() => DR.just = false, 50);
-    DROP[list.dataset.group]?.(st.id, list.dataset.list, ids);
+    DROP[list.dataset.group]?.(st.id, list.dataset.list, ids); st.keep?.();
   };
   if (reduced()) return fin();
   st.g.animate([{ transform: st.g.style.transform, scale: st.lift, rotate: st.g.style.rotate || '0deg' }, { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg' }], { duration: 300, easing: CB, fill: 'forwards' }).onfinish = fin;
@@ -736,7 +759,7 @@ function dropDay(st, list, ids) {
   const first = new Map(); $$('.mgrid .gi[data-fk]').forEach(el => { if (el !== st.card) first.set(el.dataset.fk, el.getBoundingClientRect()); });
   document.body.classList.remove('dragging'); st.lists.forEach(l => l.classList.remove('over'));
   DR.st = null; DR.just = true; setTimeout(() => DR.just = false, 50);
-  DROP.days(st.id, to, ids);
+  DROP.days(st.id, to, ids); st.keep?.();
   const at = kind === 'g' && gymTypeOn(from) !== 'Rest' ? from : to;            // a gym session that couldn't move flies home
   const me = $(`.mgrid .gi[data-fk="${at}:${kind === 'g' ? 'gym' : xid}"]`);
   $$('.mgrid .gi[data-fk]').forEach(el => {

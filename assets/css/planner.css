@@ -2335,3 +2335,10 @@ body.dragging .mspan{pointer-events:none}
 /* the card: the top of the page, drawn small */
 .nt.nink .inkpv{margin:0 -4px;border-radius:10px;background:#15171d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);overflow:hidden;padding:4px}
 .inkth{display:block;width:100%;height:auto;max-height:260px}
+
+/* ---------- v28/v29: dragging on the iPad and phones ---------- */
+/* a long press on something you can drag never selects text (it used to win over the drag), on any device */
+[data-drag],[data-drag] *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+[data-drag] :is(input,textarea,[contenteditable]){-webkit-user-select:text;user-select:text}
+/* and while a finger rests on one, nothing else on the page can start a selection either (02-ui.js, dragHold) */
+html.dhold,html.dhold *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important}
