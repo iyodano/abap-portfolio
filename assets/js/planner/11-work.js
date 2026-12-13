@@ -95,8 +95,9 @@ function planChip(t) {
 function tkCard(t, compact) {
   const p = PRI[t.priority], ty = TYPES[t.type], cl = t.checklist || [], cd = cl.filter(c => c.done).length;
   const last = (t.log || []).slice(-1)[0];
-  const nl = t.notes ? t.notes.split('\n').length : 0;
-  const nb = `<button class="btn sm ghost tnote${nl ? ' has' : ''}" data-a="tkNotes" data-id="${t.id}" title="${nl ? L(`Notes · ${nl} line${nl > 1 ? 's' : ''}`, `Notas · ${nl} línea${nl > 1 ? 's' : ''}`) : L('Notes', 'Notas')}" aria-label="${L('Notes', 'Notas')}">${ic('note', 15)}${nl ? `<span>${nl}</span>` : ''}</button>`;
+  const ntx = t.notes ? noteText(t.notes) : '', nl = ntx.trim() ? ntx.split('\n').length : 0, np = t.notes ? noteImgs(t.notes).length : 0;   // v31: photos aren't lines
+  const ntt = [nl ? L(`${nl} line${nl > 1 ? 's' : ''}`, `${nl} línea${nl > 1 ? 's' : ''}`) : '', np ? L(`${np} photo${np > 1 ? 's' : ''}`, `${np} foto${np > 1 ? 's' : ''}`) : ''].filter(Boolean).join(' · ');
+  const nb = `<button class="btn sm ghost tnote${nl || np ? ' has' : ''}" data-a="tkNotes" data-id="${t.id}" title="${ntt ? L('Notes', 'Notas') + ' · ' + ntt : L('Notes', 'Notas')}" aria-label="${L('Notes', 'Notas')}">${ic('note', 15)}${nl ? `<span>${nl}</span>` : ''}${np ? `<span class="tnp">${ic('img', 13)}${np > 1 ? np : ''}</span>` : ''}</button>`;
   const foot = {
     todo: `<span class="when">${ic('clock', 13)} ${ago(t.createdAt)}</span><span class="sp"></span>${nb}<button class="btn sm blue" data-a="tkStart" data-id="${t.id}">${ic('play', 13)}${L('Start', 'Empezar')}</button>`,
     doing: `<span class="timer" data-timer="${t.id}"><i class="live"></i><span>${hms(spentMs(t))}</span></span><span class="sp"></span>${nb}<button class="btn sm ic" data-a="tkPause" data-id="${t.id}" title="${L('Pause — back to the queue', 'Pausar: vuelve a la cola')}" aria-label="${L('Pause', 'Pausar')}">${ic('pause', 14)}</button><button class="btn sm ic" data-a="tkTest" data-id="${t.id}" title="${L('Send to test', 'Pasar a test')}" aria-label="${L('Send to test', 'Pasar a test')}">${ic('flask', 14)}</button><button class="btn sm ok" data-a="tkDone" data-id="${t.id}">${ic('check', 14, '', 2.4)}${L('Done', 'Hecho')}</button>`,
@@ -175,7 +176,7 @@ function sheetHTML() {
   <div class="sh-b">
     <input class="ttl-in" id="tkTitle" placeholder="${L('What needs doing?', '¿Qué hay que hacer?')}" value="${esc(t.title)}" data-inp="tkF" data-f="title" maxlength="200" aria-label="${L('Title', 'Título')}">
     <textarea class="in" id="tkDesc" rows="4" placeholder="${L('Details, acceptance criteria, links…', 'Detalles, criterios de aceptación, enlaces…')}" data-inp="tkF" data-f="desc" aria-label="${L('Description', 'Descripción')}">${esc(t.desc)}</textarea>
-    ${isNew ? '' : `<div class="fld"><span>${L('Notes', 'Notas')}</span><button type="button" class="npv${t.notes ? ' has' : ''}" data-a="tkNotesSheet">${t.notes ? `<code>${esc(t.notes.split('\n').slice(0, 5).join('\n'))}</code><span class="lnk">${ic('note', 13)}${L(`Open notes · ${t.notes.split('\n').length} lines`, `Abrir notas · ${t.notes.split('\n').length} líneas`)}</span>` : `<span class="faint">${ic('note', 15)}${L('Open notes — paste code, steps, links… no size limit', 'Abrir notas: pega código, pasos, enlaces… sin límite de tamaño')}</span>`}</button></div>`}
+    ${isNew ? '' : `<div class="fld"><span>${L('Notes', 'Notas')}</span><button type="button" class="npv${t.notes ? ' has' : ''}" data-a="tkNotesSheet">${t.notes ? `<code>${esc(t.notes.split('\n').slice(0, 5).map(l => imgOf(l) ? `[${L('photo', 'foto')}]` : l).join('\n'))}</code><span class="lnk">${ic('note', 13)}${(() => { const tl = noteText(t.notes).split('\n').length, tp = noteImgs(t.notes).length; return L(`Open notes · ${tl} lines${tp ? ` · ${tp} photo${tp > 1 ? 's' : ''}` : ''}`, `Abrir notas · ${tl} líneas${tp ? ` · ${tp} foto${tp > 1 ? 's' : ''}` : ''}`); })()}</span>` : `<span class="faint">${ic('note', 15)}${L('Open notes — paste code, steps, links… no size limit', 'Abrir notas: pega código, pasos, enlaces… sin límite de tamaño')}</span>`}</button></div>`}
     <div class="fld"><span>${L('Colour', 'Color')}<button type="button" class="lnk" data-a="labManage" style="margin-left:auto">${ic('edit', 13)}${L('Edit colours', 'Editar colores')}</button></span>${labPicker(t)}</div>
     <div class="fld"><span>${L('Status', 'Estado')}</span>${seg('segTkS', 'status', ['todo', 'doing', 'test', 'blocked', 'done'].map(k => [k, nm(STATUS[k])]))}</div>
     ${t.status === 'blocked' ? `<label class="f">${L('Blocked by', 'Bloqueado por')}<input class="in" id="tkBlk" value="${esc(t.blockedReason || '')}" placeholder="${L('Who or what are you waiting for?', '¿A quién o qué estás esperando?')}" data-inp="tkF" data-f="blockedReason"></label>` : ''}
@@ -330,12 +331,13 @@ A.labAddRow = () => { labSync(); const used = new Set(U.labDraft.map(l => l.c));
 function openNotes(id, back = false) {
   const t = tkById(id); if (!t) return;
   const lb = labById(t.lab), wrap = nWrapOn(), abap = cePref('dp.nabap', false);
-  codeEditor({ kind: 'ticket', id, back, text: t.notes || '', abap, colour: lb?.c, label: L('Notes', 'Notas'),
+  codeEditor({ kind: 'ticket', id, back, text: t.notes || '', abap, photos: true, colour: lb?.c, label: L('Notes', 'Notas'),
     placeholder: L('Paste code, steps, links, anything about this ticket… It saves as you type.', 'Pega código, pasos, enlaces, lo que sea de este ticket… Se guarda mientras escribes.'),
     head: `<span class="code">${esc(tcode(t))}</span>${lb ? `<span class="lbp">${esc(lb.n)}</span>` : ''}<b class="ntl">${esc(t.title) || L('Untitled', 'Sin título')}</b>
       <span class="nsv faint" id="nSaved"></span>
       <button class="btn sm ghost" data-a="nAbap" aria-pressed="${abap}" title="${L('ABAP colours, as in the SAP editor', 'Colores ABAP, como en el editor de SAP')}">${ic('code', 15)}<span>ABAP</span></button>
       <button class="btn sm ghost" data-a="nWrap" aria-pressed="${wrap}" title="${L('Wrap long lines', 'Ajustar líneas largas')}">${ic('queue', 15)}<span>${L('Wrap', 'Ajustar')}</span></button>
+      <button class="btn sm ghost" data-a="ceImgAdd" title="${L('Add a photo or a screenshot where the cursor is (you can also paste or drop it)', 'Añade una foto o una captura donde está el cursor (también puedes pegarla o soltarla)')}">${ic('img', 15)}<span>${L('Photo', 'Foto')}</span></button>
       <button class="btn sm ghost" data-a="nCopy" title="${L('Copy everything', 'Copiarlo todo')}">${ic('file', 15)}<span>${L('Copy', 'Copiar')}</span></button>
       <button class="btn sm ic ghost" data-a="nClose" aria-label="${L('Close', 'Cerrar')}">${ic('x', 18)}</button>` });
 }

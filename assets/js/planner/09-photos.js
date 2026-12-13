@@ -17,7 +17,7 @@ const noteText = b => (b || '').split('\n').filter(l => !imgOf(l)).join('\n');
 const imgRatio = (w, h) => w && h ? `aspect-ratio:${w}/${h}` : '';
 const imgOwner = () => MODE === 'cloud' && UID ? UID : 'local';
 const imgCloud = () => MODE === 'cloud' && UID && !SY.hold && typeof window.Cloud?.putImg === 'function';
-const imgRefs = () => new Set((S.pnotes || []).flatMap(n => n.k ? [] : noteImgs(n.b).map(x => x.id)));
+const imgRefs = () => new Set([...(S.pnotes || []).flatMap(n => n.k ? [] : noteImgs(n.b)), ...(S.tickets || []).flatMap(t => noteImgs(t.notes))].map(x => x.id));   // notes and (v31) tickets' notes
 
 /* ---------- this device: IndexedDB (in memory only if the browser won't give us one, e.g. some private windows) ---------- */
 const PDB = (() => {
@@ -142,8 +142,8 @@ function pnBlocks(b) {
   return out;
 }
 const pnTa = (v, first, last) => `<textarea class="pnb"${first ? ' id="pnB"' : ''} rows="1" placeholder="${first ? L('Note…  “- [ ]” at the start of a line makes a checklist', 'Nota…  «- [ ]» al principio de una línea crea una lista') : last ? L('Keep writing…', 'Sigue escribiendo…') : ''}">${esc(v)}</textarea>`;
-const pnFig = (id, w, h) => `<figure class="pnimg${id ? '' : ' busy'}" data-id="${id || ''}" data-w="${w || 0}" data-h="${h || 0}" tabindex="-1"${id && w && h ? ` style="width:min(100%,${w}px,calc(min(60vh,620px) * ${(w / h).toFixed(4)}))"` : ''}>${id ? `<img data-img="${id}" alt="" draggable="false" style="${imgRatio(w, h)}">` : '<i class="pnspin"></i>'}
-  <div class="pnimb"><button type="button" class="btn sm ic" data-a="pnImgView" aria-label="${L('See it big', 'Verla en grande')}" title="${L('See it big', 'Verla en grande')}">${ic('expand', 16)}</button><button type="button" class="btn sm ic danger" data-a="pnImgDel" aria-label="${L('Take the photo out', 'Quitar la foto')}" title="${L('Take the photo out', 'Quitar la foto')}">${ic('trash', 16)}</button></div></figure>`;
+const pnFig = (id, w, h, del = 'pnImgDel') => `<figure class="pnimg${id ? '' : ' busy'}" data-id="${id || ''}" data-w="${w || 0}" data-h="${h || 0}" tabindex="-1"${id && w && h ? ` style="width:min(100%,${w}px,calc(min(60vh,620px) * ${(w / h).toFixed(4)}))"` : ''}>${id ? `<img data-img="${id}" alt="" draggable="false" style="${imgRatio(w, h)}">` : '<i class="pnspin"></i>'}
+  <div class="pnimb"><button type="button" class="btn sm ic" data-a="pnImgView" aria-label="${L('See it big', 'Verla en grande')}" title="${L('See it big', 'Verla en grande')}">${ic('expand', 16)}</button><button type="button" class="btn sm ic danger" data-a="${del}" aria-label="${L('Take the photo out', 'Quitar la foto')}" title="${L('Take the photo out', 'Quitar la foto')}">${ic('trash', 16)}</button></div></figure>`;
 function pnEditorBody(n) {
   const bl = pnBlocks(n.b), lastX = bl.length - 1;
   return `<div class="pnbx" id="pnBx">${bl.map((x, i) => x.t === 'x' ? pnTa(x.v, i === 0, i === lastX && i > 0) : pnFig(x.id, x.w, x.h)).join('')}</div>`;

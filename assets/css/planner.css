@@ -2375,3 +2375,18 @@ html.dhold,html.dhold *{-webkit-touch-callout:none!important;-webkit-user-select
 @supports (height:100dvh){.imgv img{max-height:calc(100dvh - 40px)}}
 .imgv>.btn{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;background:rgba(255,255,255,.1)}
 @media (max-width:760px){.pnf [data-a="edRemTog"]:not(.on) span{display:none}}
+
+/* ---------- v31: photos in a ticket's notes (the code editor in pieces: text, photo, text…) ---------- */
+#nBox .ce-in:not(:only-child){min-height:0}
+#nBox:has(.ce-pic){display:flex;flex-direction:column}
+#nBox:has(.ce-pic)>*{flex:none}
+#nBox:has(.ce-pic)>.ce-in:last-child{flex:1 0 auto;min-height:35%}   /* the last piece fills the rest: a tap below the text keeps writing */
+#nBox .ce-pic + .ce-in .ce-gut,#nBox .ce-pic + .ce-in .ce-hl,#nBox .ce-pic + .ce-in .ce-ta{padding-top:4px}
+#nBox .ce-in:has(+ .ce-pic) .ce-gut,#nBox .ce-in:has(+ .ce-pic) .ce-hl,#nBox .ce-in:has(+ .ce-pic) .ce-ta{padding-bottom:4px}
+#nBox .ce-in:last-child:not(:only-child) .ce-hl{min-height:0}
+.ce-pic{display:flex;align-items:stretch;min-width:100%;width:100%}
+.ce-pic>.ce-gut{padding:0;flex:none}
+.ce-pic .pnimg{margin:8px 18px;max-width:calc(100% - var(--ce-g) - 36px)}
+#nBox.drop{box-shadow:inset 0 0 0 2px var(--acc)}
+.tk .tnote .tnp{display:inline-flex;align-items:center;gap:2px}
+@media (max-width:760px){.ce-pic .pnimg{margin:6px 12px;max-width:calc(100% - var(--ce-g) - 24px)}}

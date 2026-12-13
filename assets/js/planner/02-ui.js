@@ -211,7 +211,7 @@ addEventListener('keydown', e => {
   while (FOCUS_STACK.length && !FOCUS_STACK[FOCUS_STACK.length - 1].root.isConnected) FOCUS_STACK.pop();
   const top = FOCUS_STACK[FOCUS_STACK.length - 1];
   if (!top) return;
-  if (e.target?.id === 'nTa') return; // code editor textarea uses Tab to indent
+  if (e.target?.classList?.contains('ce-ta')) return; // code editor textareas use Tab to indent
   const list = focusablesIn(top.root);
   if (!list.length) { e.preventDefault(); return; }
   const first = list[0], last = list[list.length - 1], curEl = document.activeElement;
@@ -744,13 +744,16 @@ function dragDrop(st) {
   if (st.home.dataset.group === 'agenda') return dropAgenda(st);
   if (days) st.slot?.remove();
   const r = st.card.getBoundingClientRect();
+  let landed = false;
   const fin = () => {
+    if (landed) return; landed = true;
     st.g.remove(); st.card.classList.remove('dph', 'gone'); document.body.classList.remove('dragging');
     st.lists.forEach(l => l.classList.remove('over')); DR.st = null; DR.just = true; setTimeout(() => DR.just = false, 50);
     DROP[list.dataset.group]?.(st.id, list.dataset.list, ids); st.keep?.();
   };
   if (reduced()) return fin();
   st.g.animate([{ transform: st.g.style.transform, scale: st.lift, rotate: st.g.style.rotate || '0deg' }, { transform: `translate(${r.left}px,${r.top}px)`, scale: 1, rotate: '0deg' }], { duration: 300, easing: CB, fill: 'forwards' }).onfinish = fin;
+  setTimeout(fin, 450);          // a busy device can be slow to finish the animation: the drop never waits longer than this
 }
 /* a task, appointment, delivery or gym session dropped on a day of the month: the data changes and the month redraws
    first, so the chip flies straight to where it really ends up (already in time order) while the others slide into place */

@@ -111,35 +111,65 @@ const codeLine = (l, abap) => (abap ? abapLine(l) : esc(l)) || '​';
 const cleanCode = s => s.replace(/\r\n?/g, '\n').replace(/ /g, ' ').replace(/[ \t]+$/gm, '');
 
 /* ---------- the editor ---------- */
-let NT = null; // the open editor: { kind: 'ticket' | 'note', id, back, timer, lines, abap }
+let NT = null; // the open editor: { kind: 'ticket' | 'note', id, back, timer, abap, photos, cur }
 const cePref = (k, def) => { try { const v = localStorage.getItem(k); return v == null ? def : v === '1'; } catch { return def; } };
 const ceSetPref = (k, on) => { try { localStorage.setItem(k, on ? '1' : '0'); } catch { } };
 const nWrapOn = () => cePref('dp.wrap2', true);          // v20: wraps by default (the old 'dp.nwrap' started unwrapped)
 /* o: { kind, id, back, head (header HTML), text, abap, label, placeholder, colour } */
+/* v31: a ticket's notes can hold photos (09-photos.js). The editor is then made of pieces — text, a photo, text… — each
+   piece with its own textarea, colours and line numbers, the numbers carrying on from one piece to the next. With no photo
+   it's one piece, exactly as before (#nTa, #nHl and #nGut are always the first piece). */
+const ceSegHTML = first => `<div class="ce-in"><div class="ce-gut" aria-hidden="true"><div${first ? ' id="nGut"' : ''}></div></div>
+  <div class="ce-ed"><pre class="ce-hl"${first ? ' id="nHl"' : ''} aria-hidden="true"></pre><textarea${first ? ' id="nTa"' : ''} class="ce-ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="${nWrapOn() ? 'soft' : 'off'}" aria-label="${esc(NT.label)}" placeholder="${first ? esc(NT.placeholder) : ''}"></textarea></div></div>`;
+const cePic = (id, w, h) => `<div class="ce-pic"><div class="ce-gut" aria-hidden="true"></div>${pnFig(id, w, h, 'ceImgDel')}</div>`;
+const ceSeg = ta => { const inn = ta.closest('.ce-in'); return { inn, hl: $('.ce-hl', inn), g: $('.ce-gut > div', inn) }; };
+const ceTas = () => $$('#nBox .ce-ta');
+const ceCur = () => NT?.cur?.isConnected ? NT.cur : $('#nTa');
+/* the whole text: the pieces, with each photo as its line */
+const ceText = () => { const box = $('#nBox'); if (!box) return ''; return [...box.children].map(e => e.matches('.ce-in') ? $('.ce-ta', e).value : (f => f?.dataset.id ? imgMark(f.dataset.id, f.dataset.w, f.dataset.h) : null)($('.pnimg', e))).filter(v => v != null).join('\n'); };
+function ceWire(ta) {
+  ta.addEventListener('input', e => { NT && (NT.cur = ta); nInput(e); }); ta.addEventListener('keydown', nKeys); ta.addEventListener('paste', nPaste);
+  ta.addEventListener('focus', () => { if (NT) NT.cur = ta; $$('#nBox .pnimg.sel').forEach(f => f.classList.remove('sel')); });
+  ta.addEventListener('scroll', () => { if (ta.scrollTop || ta.scrollLeft) { ta.scrollTop = 0; ta.scrollLeft = 0; } });   // the box scrolls, never the textarea
+}
+/* the line numbers carry on across the pieces (in the gutter, and the counter used when lines wrap) */
+function ceNumber() {
+  let n = 1;
+  for (const inn of $$('#nBox .ce-in')) {
+    const ta = $('.ce-ta', inn), g = $('.ce-gut > div', inn), hl = $('.ce-hl', inn), c = (ta._lines || ta.value.split('\n')).length, k = n + ':' + c;
+    if (g.dataset.k !== k) { g.dataset.k = k; g.dataset.n = c; g.textContent = Array.from({ length: c }, (_, i) => n + i).join('\n'); hl.style.counterReset = n > 1 ? `ln ${n - 1}` : ''; }
+    n += c;
+  }
+}
+function ceTidy() {
+  const tas = ceTas();
+  tas.forEach((t, i) => { t.placeholder = i === 0 ? NT.placeholder : i === tas.length - 1 ? L('Keep writing…', 'Sigue escribiendo…') : ''; });
+  ceNumber();
+}
 function codeEditor(o) {
-  closeOverlays(); NT = { kind: o.kind, id: o.id, back: o.back, abap: !!o.abap, lines: [] };
+  closeOverlays(); NT = { kind: o.kind, id: o.id, back: o.back, abap: !!o.abap, photos: !!o.photos, label: o.label, placeholder: o.placeholder };
   const wrap = nWrapOn();
   const n = document.createElement('div'); n.id = 'notes'; n.className = 'glass' + (wrap ? ' wrap' : '') + (o.abap ? ' abap' : ''); n.setAttribute('role', 'dialog'); n.setAttribute('aria-modal', 'true');
   if (o.colour) n.style.setProperty('--lc', o.colour);
+  const text = cleanCode(o.text || ''), blocks = NT.photos ? pnBlocks(text) : [{ t: 'x', v: text }];
   n.innerHTML = `<div class="nh">${o.head}</div>
-    <div class="nb ce" id="nBox"><div class="ce-in"><div class="ce-gut" aria-hidden="true"><div id="nGut"></div></div>
-      <div class="ce-ed"><pre class="ce-hl" id="nHl" aria-hidden="true"></pre><textarea id="nTa" class="ce-ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="${wrap ? 'soft' : 'off'}" aria-label="${esc(o.label)}" placeholder="${esc(o.placeholder)}"></textarea></div></div></div>
-    <div class="nf"><span id="nCount"></span><span id="nWarn"></span><span class="sp"></span><span class="nhint">${L('Tab indents · Esc closes', 'Tab sangra · Esc cierra')}</span></div>`;
+    <div class="nb ce" id="nBox">${blocks.map((b, i) => b.t === 'x' ? ceSegHTML(i === 0) : cePic(b.id, b.w, b.h)).join('')}</div>
+    <div class="nf"><span id="nCount"></span><span id="nWarn"></span><span class="sp"></span><span class="nhint">${L('Tab indents · Esc closes', 'Tab sangra · Esc cierra')}</span></div>${NT.photos ? '<input type="file" id="ceFile" accept="image/*" multiple hidden>' : ''}`;
   document.body.appendChild(n); scrim(closeNotes);
   if (typeof pushFocus === 'function') pushFocus(n);
-  const ta = $('#nTa', n), text = cleanCode(o.text || '');
-  ta.value = text; if (text !== (o.text || '')) NT.dirty = true;          // notes pasted before v20 lose their padding too
-  ta.addEventListener('input', nInput); ta.addEventListener('keydown', nKeys); ta.addEventListener('paste', nPaste);
-  ta.addEventListener('scroll', () => { if (ta.scrollTop || ta.scrollLeft) { ta.scrollTop = 0; ta.scrollLeft = 0; } });   // the box scrolls, never the textarea
-  nPaint(true); nCount();
+  const ta = $('#nTa', n);
+  ceTas().forEach((t, i) => { t.value = blocks.filter(b => b.t === 'x')[i].v; ceWire(t); });
+  if (text !== (o.text || '')) NT.dirty = true;          // notes pasted before v20 lose their padding too
+  if (NT.photos) ceWirePhotos(n);
+  ceTas().forEach(t => nPaint(true, t)); ceTidy(); nCount();
   if (!reduced()) n.animate([{ opacity: 0, transform: 'translateY(16px) scale(.97)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 420, easing: CB });
-  setTimeout(() => { if (o.focusTitle) { $('#nTitle')?.focus(); return; } ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); nReveal(); }, 60);
+  setTimeout(() => { if (o.focusTitle) { $('#nTitle')?.focus(); return; } const t = ceTas().pop() || ta; t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); NT && (NT.cur = t); nReveal(); }, 60);
   return n;
 }
 /* redraw only the lines that changed; the numbers sit in the gutter (unwrapped) or beside each line (wrapped) */
-function nPaint(all) {
-  const ta = $('#nTa'), hl = $('#nHl'), g = $('#nGut'); if (!ta || !hl || !NT) return;
-  const nl = ta.value.split('\n'), ol = all ? [] : NT.lines;
+function nPaint(all, ta = ceCur()) {
+  if (!ta || !NT) return; const { hl } = ceSeg(ta); if (!hl) return;
+  const nl = ta.value.split('\n'), ol = all ? [] : ta._lines || [];
   if (all) hl.innerHTML = '';
   let a = 0; const max = Math.min(nl.length, ol.length);
   while (a < max && nl[a] === ol[a]) a++;
@@ -148,16 +178,16 @@ function nPaint(all) {
   for (let i = 0; i < rm; i++) kids[a].remove();
   const html = nl.slice(a, nl.length - b).map(l => `<div class="cl">${codeLine(l, NT.abap)}</div>`).join('');
   if (html) (kids[a] || null) ? kids[a].insertAdjacentHTML('beforebegin', html) : hl.insertAdjacentHTML('beforeend', html);
-  NT.lines = nl;
-  if (+g.dataset.n !== nl.length) { g.dataset.n = nl.length; g.textContent = Array.from({ length: nl.length }, (_, i) => i + 1).join('\n'); }
+  ta._lines = nl;
+  ceNumber();
   if (ta.scrollTop || ta.scrollLeft) { ta.scrollTop = 0; ta.scrollLeft = 0; }
 }
 /* keep the caret in view: the box scrolls, so the browser's own "scroll to the caret" isn't enough sideways */
 function nReveal() {
-  const ta = $('#nTa'), box = $('#nBox'), hl = $('#nHl'); if (!ta || !box || !hl) return;
+  const ta = ceCur(), box = $('#nBox'); if (!ta || !box) return; const { hl } = ceSeg(ta); if (!hl) return;
   const pos = ta.selectionEnd, v = ta.value, li = v.slice(0, pos).split('\n').length - 1, line = hl.children[li]; if (!line) return;
   const col = pos - (v.lastIndexOf('\n', pos - 1) + 1);
-  let x = null, y = line.offsetTop, h = line.offsetHeight;
+  let x = null, y = line.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop, h = line.offsetHeight;
   const r = document.createRange(); let left = col, done = false;
   (function walk(nd) { if (done) return; if (nd.nodeType === 3) { const len = nd.data === '​' ? 0 : nd.data.length; if (left <= len) { r.setStart(nd, Math.min(left, nd.data.length)); r.collapse(true); done = true; } else left -= len; return; } for (const c of nd.childNodes) walk(c); })(line);
   if (done) { const rr = r.getClientRects()[0] || r.getBoundingClientRect(), br = box.getBoundingClientRect(); if (rr && (rr.left || rr.top)) { x = rr.left - br.left + box.scrollLeft; y = rr.top - br.top + box.scrollTop; h = rr.height || 20; } }
@@ -170,7 +200,7 @@ function nReveal() {
   }
 }
 function nCount() {
-  const ta = $('#nTa'); if (!ta || !NT) return; const v = ta.value, lines = v ? v.split('\n').length : 0;
+  if (!$('#nTa') || !NT) return; const v = NT.photos ? noteText(ceText()) : ceText(), lines = v ? v.split('\n').length : 0;
   $('#nCount').textContent = L(`${lines} line${lines === 1 ? '' : 's'} · ${num(v.length)} characters`, `${lines} línea${lines === 1 ? '' : 's'} · ${num(v.length)} caracteres`);
   const w = $('#nWarn'), used = NT.kind === 'ticket' ? JSON.stringify(S.tickets).length / NOTES_MAX : partSize('days') / PART_MAX;
   w.className = used > .9 ? 'down' : 'faint';
@@ -180,8 +210,8 @@ const NOTES_MAX = 900000; // the whole ticket list syncs as one document of up t
 const PART_MAX = 900000;  // so do the days (tasks, appointments, notes…)
 const partSize = p => { try { return JSON.stringify(Object.fromEntries((PARTS[p] || []).map(k => [k, S[k]]))).length; } catch { return 0; } };
 function nSave() {
-  const ta = $('#nTa'); if (!NT || !ta || NT.drop) return;
-  const v = ta.value, ok = NT.kind === 'ticket' ? (() => { const t = tkById(NT.id); if (!t || (t.notes || '') === v) return false; t.notes = v; return true; })() : (() => { const n = S.pnotes.find(x => x.id === NT.id); if (!n || n.b === v) return false; n.b = v; n.at = Date.now(); return true; })();
+  if (!NT || !$('#nTa') || NT.drop) return;
+  const v = ceText(), ok = NT.kind === 'ticket' ? (() => { const t = tkById(NT.id); if (!t || (t.notes || '') === v) return false; t.notes = v; return true; })() : (() => { const n = S.pnotes.find(x => x.id === NT.id); if (!n || n.b === v) return false; n.b = v; n.at = Date.now(); return true; })();
   NT.dirty = false; if (!ok) return;
   save(); nCount();
   const sv = $('#nSaved'); if (sv) { sv.textContent = L('Saved', 'Guardado'); clearTimeout(sv._t); sv._t = setTimeout(() => { sv.textContent = ''; }, 1600); }
@@ -189,12 +219,15 @@ function nSave() {
 function nInput() { nPaint(); nReveal(); clearTimeout(NT?.timer); if (NT) NT.timer = setTimeout(nSave, 350); }
 const nType = (ta, text) => { if (!document.execCommand('insertText', false, text)) ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end'); };
 function nPaste(e) {
+  const files = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type)), ta = e.currentTarget;
+  if (files.length && NT?.photos) { e.preventDefault(); return ceAddFiles(files, { ta, s: ta.selectionStart, e: ta.selectionEnd }); }
   const raw = e.clipboardData?.getData('text/plain'); if (raw == null) return;
   const t = cleanCode(raw); if (t === raw) return;                 // nothing to tidy: let the browser paste it
   e.preventDefault(); nType(e.currentTarget, t); nInput();
 }
 function nKeys(e) {
   const ta = e.currentTarget, { selectionStart: a, selectionEnd: b, value: v } = ta;
+  if (NT?.photos && ceKeysPhoto(e, ta, a, b, v)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); clearTimeout(NT?.timer); NT.dirty = true; nSave(); const sv = $('#nSaved'); if (sv && !sv.textContent) { sv.textContent = L('Saved', 'Guardado'); setTimeout(() => { sv.textContent = ''; }, 1400); } return; }
   if (e.key === 'Tab') {
     e.preventDefault();
@@ -224,17 +257,76 @@ function closeNotes() {
   n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px) scale(.98)' }], { duration: 180, easing: 'ease-in' }).finished.then(done);
 }
 A.nClose = () => closeNotes();
+/* photos in the code editor: they go in where the cursor was, splitting that piece in two */
+async function ceAddFiles(files, at) {
+  if (!NT?.photos) return; files = [...(files || [])].filter(f => /^image\//.test(f.type)); if (!files.length) return;
+  let ta = at?.ta?.isConnected ? at.ta : NT.cur?.isConnected ? NT.cur : ceTas().pop();
+  let s = at?.s ?? ta.selectionStart ?? ta.value.length, e = at?.e ?? ta.selectionEnd ?? s;
+  if (!at && ta !== NT.cur) s = e = ta.value.length;
+  for (const f of files) {
+    if (!NT) return;
+    const before = ta.value.slice(0, s).replace(/[ \t]*\n?$/, ''), after = ta.value.slice(e).replace(/^[ \t]*\n?/, '');
+    ta.value = before; nPaint(true, ta);
+    const inn = ta.closest('.ce-in'); inn.insertAdjacentHTML('afterend', cePic('', 0, 0) + ceSegHTML(false));
+    const pic = inn.nextElementSibling, nta = $('.ce-ta', pic.nextElementSibling);
+    nta.value = after; ceWire(nta); nPaint(true, nta); ceTidy();
+    try { const r = await imgStore(f); if (!pic.isConnected) return; pic.outerHTML = cePic(r.id, r.w, r.h); }
+    catch (err) { pic.remove(); ceJoin(ta, nta); toast(L('That file couldn’t be read as a picture', 'Ese archivo no se pudo leer como imagen'), 'info'); continue; }
+    clearTimeout(NT.timer); nSave(); nCount();
+    ta = nta; s = e = 0;
+  }
+  if (!NT) return;
+  ta.focus({ preventScroll: true }); ta.setSelectionRange(0, 0); NT.cur = ta; nReveal();
+}
+function ceJoin(a, b) { const pos = a.value.length; a.value = a.value + (a.value && b.value ? '\n' : '') + b.value; b.closest('.ce-in').remove(); nPaint(true, a); ceTidy(); return pos; }
+function ceImgRemove(fig) {
+  const pic = fig?.closest('.ce-pic'); if (!pic || pic._out) return; pic._out = true;
+  const a = $('.ce-ta', pic.previousElementSibling), b = $('.ce-ta', pic.nextElementSibling); if (!a || !b) return;
+  if (fig.dataset.id) (S.imgGone ||= {})[fig.dataset.id] = Date.now();
+  animOut(pic, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97)' }], 150).then(() => {
+    pic.remove(); const pos = ceJoin(a, b); a.focus({ preventScroll: true }); a.setSelectionRange(pos, pos); if (NT) NT.cur = a;
+    clearTimeout(NT?.timer); nSave(); nCount(); nReveal();
+  });
+}
+A.ceImgDel = el => ceImgRemove(el.closest('.pnimg'));
+A.ceImgAdd = () => { const f = $('#ceFile'); if (f) { f.value = ''; f.click(); } };
+function ceWirePhotos(n) {
+  const box = $('#nBox', n);
+  $('#ceFile', n).onchange = e => ceAddFiles(e.target.files);
+  box.addEventListener('click', e => {
+    const fig = e.target.closest('.pnimg'); if (!fig || e.target.closest('button')) return;
+    const on = !fig.classList.contains('sel'); $$('.pnimg.sel', box).forEach(f => f.classList.remove('sel')); fig.classList.toggle('sel', on);
+  });
+  box.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) { e.preventDefault(); box.classList.add('drop'); } });
+  box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) box.classList.remove('drop'); });
+  box.addEventListener('drop', e => {
+    const files = [...(e.dataTransfer?.files || [])].filter(f => /^image\//.test(f.type)); box.classList.remove('drop'); if (!files.length) return;
+    e.preventDefault(); const ta = e.target.closest?.('.ce-ta');
+    ceAddFiles(files, ta ? { ta, s: ta === NT?.cur ? ta.selectionStart : ta.value.length, e: ta === NT?.cur ? ta.selectionEnd : ta.value.length } : null);
+  });
+}
+/* Backspace / Delete next to a photo: the first press picks it, the second takes it out; the arrows jump over it */
+function ceKeysPhoto(e, ta, a, b, v) {
+  const inn = ta.closest('.ce-in'), prev = inn.previousElementSibling?.matches('.ce-pic') ? inn.previousElementSibling : null, next = inn.nextElementSibling?.matches('.ce-pic') ? inn.nextElementSibling : null;
+  const pick = pic => { e.preventDefault(); const f = $('.pnimg', pic); if (f.classList.contains('sel')) ceImgRemove(f); else { f.classList.add('sel'); f.scrollIntoView({ block: 'nearest' }); } return true; };
+  if (e.key === 'Backspace' && a === 0 && b === 0 && prev) return pick(prev);
+  if (e.key === 'Delete' && a === v.length && b === a && next) return pick(next);
+  if (e.key === 'ArrowUp' && prev && !v.slice(0, a).includes('\n')) { e.preventDefault(); const t = $('.ce-ta', prev.previousElementSibling); t.focus(); t.setSelectionRange(t.value.length, t.value.length); nReveal(); return true; }
+  if (e.key === 'ArrowDown' && next && !v.slice(b).includes('\n')) { e.preventDefault(); const t = $('.ce-ta', next.nextElementSibling); t.focus(); t.setSelectionRange(0, 0); nReveal(); return true; }
+  if (!['Shift', 'Control', 'Meta', 'Alt'].includes(e.key)) $$('#nBox .pnimg.sel').forEach(f => f.classList.remove('sel'));
+  return false;
+}
 A.nWrap = el => {
   const on = !nWrapOn(); ceSetPref('dp.wrap2', on);
-  const n = $('#notes'), box = $('#nBox'); n.classList.toggle('wrap', on); $('#nTa').setAttribute('wrap', on ? 'soft' : 'off'); el.setAttribute('aria-pressed', on);
-  if (on) box.scrollLeft = 0; $('#nTa')?.focus({ preventScroll: true }); nReveal();
+  const n = $('#notes'), box = $('#nBox'); n.classList.toggle('wrap', on); ceTas().forEach(t => t.setAttribute('wrap', on ? 'soft' : 'off')); el.setAttribute('aria-pressed', on);
+  if (on) box.scrollLeft = 0; ceCur()?.focus({ preventScroll: true }); nReveal();
 };
 /* ABAP colours in a ticket's notes: off by default there (notes are often prose); code notes always have them */
 A.nAbap = el => {
   if (!NT || NT.kind !== 'ticket') return;
   const on = !NT.abap; NT.abap = on; ceSetPref('dp.nabap', on);
-  $('#notes').classList.toggle('abap', on); el.setAttribute('aria-pressed', on); nPaint(true); $('#nTa')?.focus({ preventScroll: true });
+  $('#notes').classList.toggle('abap', on); el.setAttribute('aria-pressed', on); ceTas().forEach(t => nPaint(true, t)); ceCur()?.focus({ preventScroll: true });
 };
-A.nCopy = () => { const v = $('#nTa')?.value || ''; navigator.clipboard?.writeText(v).then(() => toast(NT?.kind === 'note' ? L('Code copied', 'Código copiado') : L('Notes copied', 'Notas copiadas'), 'file'), () => toast(L('Clipboard not available', 'Portapapeles no disponible'), 'info')); };
+A.nCopy = () => { const v = NT?.photos ? noteText(ceText()) : ceText(); navigator.clipboard?.writeText(v).then(() => toast(NT?.kind === 'note' ? L('Code copied', 'Código copiado') : L('Notes copied', 'Notas copiadas'), 'file'), () => toast(L('Clipboard not available', 'Portapapeles no disponible'), 'info')); };
 addEventListener('beforeunload', () => { if (NT) { nSave(); try { writeLocal(); } catch { } } });
 addEventListener('resize', () => { if (NT) nReveal(); });
