@@ -152,7 +152,7 @@ const DEF = () => ({
   habits: HAB_DEF().map(([n, t, u]) => ({ id: uid(), n, ...(t ? { t, u } : {}) })), habitLog: {}, habitFix: {}, dayMode: {},
   home: null,
   tickets: [], seq: { ticket: 1190, req: 2052, bug: 322, task: 77 },
-  pnotes: [], rem: [], events: [], inks: {},
+  pnotes: [], rem: [], events: [], inks: {}, imgGone: {},
   work: { view: 'queue', sort: 'priority', type: 'all', lab: 'all', labels: [], showAllDone: false, daily: 3 },
   tx: [], subs: [], budget: 1800, fin: { mode: 'month', day: 27, carry: true, hint: true },
   savings: [],
@@ -182,7 +182,8 @@ function migrate(o) {
     for (const m of ['at', 'day']) { out.gym[m] = out.gym[m] || {}; for (const k of Object.keys(out.gym[m])) if (k < old) delete out.gym[m][k]; } out.gym.times = out.gym.times || {}; }
   if (!Array.isArray(out.pnotes)) out.pnotes = [];
   if (!Array.isArray(out.events)) out.events = [];
-  if (!out.inks || typeof out.inks !== 'object' || Array.isArray(out.inks)) out.inks = {};   // handwritten notes' strokes (v27, 08-ink.js)
+  if (!out.inks || typeof out.inks !== 'object' || Array.isArray(out.inks)) out.inks = {};
+  if (!out.imgGone || typeof out.imgGone !== 'object' || Array.isArray(out.imgGone)) out.imgGone = {};   // photos taken out of notes, deleted 3 days later (v30, 09-photos.js)   // handwritten notes' strokes (v27, 08-ink.js)
   if (!out.habitFix || typeof out.habitFix !== 'object') out.habitFix = {};
   if (!out.dayMode || typeof out.dayMode !== 'object') out.dayMode = {};
   if (!Array.isArray(out.habits)) out.habits = [];
@@ -566,7 +567,7 @@ function seed() {
 }
 function clearSample() {
   snapshot();
-  Object.assign(S, { goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, habitFix: {}, dayMode: {}, tickets: [], tx: [], subs: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], inks: {}, sample: false });
+  Object.assign(S, { goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, habitFix: {}, dayMode: {}, tickets: [], tx: [], subs: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], inks: {}, imgGone: {}, sample: false });
   S.work.labels = []; S.work.lab = 'all';
   S.focus.done = {}; save(); render(false);
   toast(L('Sample data cleared — it’s all yours now', 'Datos de ejemplo borrados: ahora es todo tuyo'), 'check', { undo: true });

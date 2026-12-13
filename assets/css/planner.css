@@ -1129,7 +1129,7 @@ body:has(#bg.cy) .ph h1,body:has(#bg.cy) .ph p,body:has(#bg.cy) .sec-h,body:has(
 .pned .pnt::placeholder,.pned .pnb::placeholder{color:var(--ink3)}
 .pnf{display:flex;align-items:center;gap:6px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07)}
 .pnf .sp{flex:1}
-.pnsv{font-size:12.5px;color:var(--acc)!important}
+.pnsv{font-size:12.5px;color:var(--acc)!important;margin-right:4px}
 .ncols{display:flex;gap:6px;flex-wrap:wrap}
 .ncols button{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);transition:transform .2s var(--ease)}
 .ncols button:hover{transform:scale(1.12)}
@@ -2342,3 +2342,36 @@ body.dragging .mspan{pointer-events:none}
 [data-drag] :is(input,textarea,[contenteditable]){-webkit-user-select:text;user-select:text}
 /* and while a finger rests on one, nothing else on the page can start a selection either (02-ui.js, dragHold) */
 html.dhold,html.dhold *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important}
+
+/* ---------- v30: photos in notes (09-photos.js) ---------- */
+.pned .pnbx{display:flex;flex-direction:column;gap:4px;max-height:min(62vh,calc(100vh - 230px));overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding:2px 6px;border-radius:12px;transition:box-shadow .2s}
+@supports (height:100dvh){.pned .pnbx{max-height:min(62vh,calc(100dvh - 230px))}}
+.pned .pnbx.drop{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 40px rgba(var(--acc-rgb),.12)}
+.pned .pnbx .pnb{min-height:30px;overflow:hidden;flex:none}
+.pned .pnbx .pnb:only-child{min-height:180px}
+.pned .pnbx .pnb:last-child:not(:only-child){min-height:96px}
+.pnimg{position:relative;flex:none;align-self:flex-start;max-width:100%;margin:6px 0;border-radius:14px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);outline:none;cursor:pointer;transition:box-shadow .2s}
+.pnimg img{display:block;width:100%;height:auto;border-radius:14px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pnimg img:not([src]){min-height:120px;min-width:200px}
+.pnimg.sel{box-shadow:0 0 0 2px var(--nc,var(--acc)),0 10px 30px -12px rgba(0,0,0,.8)}
+.pnimg.busy{align-self:stretch;height:150px;display:grid;place-items:center}
+.pnspin{width:26px;height:26px;border-radius:50%;border:2.5px solid rgba(255,255,255,.15);border-top-color:var(--acc);animation:pnspin .8s linear infinite}
+@keyframes pnspin{to{transform:rotate(360deg)}}
+.pnimb{position:absolute;top:8px;right:8px;display:flex;gap:6px;opacity:0;transform:translateY(-4px);transition:opacity .18s,transform .18s;pointer-events:none}
+.pnimb .btn{background:rgba(14,15,19,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.pnimg.sel .pnimb,.pnimg:focus-within .pnimb{opacity:1;transform:none;pointer-events:auto}
+@media (hover:hover){.pnimg:hover .pnimb{opacity:1;transform:none;pointer-events:auto}}
+.pnimg.miss,.nim.miss{display:grid;place-items:center;min-height:90px}
+.pnimg.miss img,.nim.miss img{display:none}
+.pnimg.miss::after,.nim.miss::after{content:attr(data-miss);font-size:12.5px;color:var(--ink3);padding:12px}
+@media (max-width:760px){.pnf .pnadd span{display:none}}
+/* on the cards */
+.nt .nbd:has(.nim){max-height:27em}
+.nt .nim{margin:6px 0;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.04)}
+.nt .nim img{display:block;width:100%;height:auto;max-height:170px;object-fit:cover;object-position:top;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* one big */
+.imgv{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:20px;background:rgba(5,6,9,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:zoom-out}
+.imgv img{max-width:calc(100vw - 40px);max-height:calc(100vh - 40px);object-fit:contain;border-radius:12px;box-shadow:0 30px 80px -20px rgba(0,0,0,.9)}
+@supports (height:100dvh){.imgv img{max-height:calc(100dvh - 40px)}}
+.imgv>.btn{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;background:rgba(255,255,255,.1)}
+@media (max-width:760px){.pnf [data-a="edRemTog"]:not(.on) span{display:none}}

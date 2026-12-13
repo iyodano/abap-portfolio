@@ -377,7 +377,7 @@ function palDraw(q, keep) {
     const tks = S.tickets.map(t => ({ g: 'Tickets', ic: TYPES[t.type].ic, t: `${tcode(t)}  ${t.title}`, k: `${t.desc} ${(t.tags || []).join(' ')}`, s: nm(STATUS[t.status]), fn: () => go('work').then(() => openTicket(t.id)) }));
     const tasks = (S.tasks || []).filter(t => isRep(t) || !t.done).map(t => ({ g: L('Tasks', 'Tareas'), ic: 'check', t: t.t, k: `${t.d} ${t.s || ''}`, s: relDay(t.d) + (t.s ? ' · ' + t.s : ''), fn: () => openTask(t.id, t.d) }));
     const evs = (S.events || []).map(e => ({ g: L('Appointments', 'Citas'), ic: 'cal', t: e.t, k: `${e.d} ${e.s} ${e.n || ''}`, s: e.d2 ? spanRange(e) : `${relDay(e.d)} · ${e.s}`, fn: () => openEv(e.id, e.d) }));
-    const notes = (S.pnotes || []).map(n => ({ g: L('Notes', 'Notas'), ic: n.k === 'code' ? 'code' : 'note', t: ntitle(n), k: n.b || '', s: n.k === 'code' ? 'ABAP' : ago(n.at), fn: () => go('notes').then(() => openPNote(n.id)) }));
+    const notes = (S.pnotes || []).map(n => ({ g: L('Notes', 'Notas'), ic: n.k === 'code' ? 'code' : 'note', t: ntitle(n), k: n.k ? n.b || '' : noteText(n.b), s: n.k === 'code' ? 'ABAP' : ago(n.at), fn: () => go('notes').then(() => openPNote(n.id)) }));
     const habs = (S.habits || []).map(h => ({ g: L('Habits', 'Hábitos'), ic: habIc(h), t: h.n, k: h.u || '', s: habDaysTxt(h), fn: () => go('home').then(() => habDetail(h.id)) }));
     const subs = (S.subs || []).filter(s => subLive(s)).map(s => ({ g: L('Fixed', 'Fijos'), ic: 'repeat', t: s.n, k: catName(s.cat), s: money(s.amt, 2), fn: () => { U.ftab = 'fixed'; go('finance').then(() => subModal(s)); } }));
     pool = [...base, ...tks, ...tasks, ...evs, ...notes, ...habs, ...subs].filter(x => ql.split(/\s+/).every(w => `${x.t} ${x.k || ''} ${x.s || ''}`.toLowerCase().includes(w)));

@@ -17,6 +17,16 @@ service cloud.firestore {
         && request.resource.data.rev is number;
     }
 
+    // The photos in notes (v30): one per document, the picture as a data URL (made small before it's sent).
+    match /users/{uid}/imgs/{img} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['d', 'w', 'h', 'at'])
+        && request.resource.data.d is string
+        && request.resource.data.d.size() < 1000000;
+    }
+
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;

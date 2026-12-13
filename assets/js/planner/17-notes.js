@@ -6,7 +6,7 @@ const repName = r => (REPS().find(x => x[0] === r) || ['', ''])[1].toLowerCase()
 const noteTask = n => S.tasks.filter(t => t.note === n.id && !(isRep(t) ? false : t.done)).sort((a, b) => (a.d + a.s).localeCompare(b.d + b.s))[0];
 const hasRem = n => !!noteTask(n);
 const remWhen = n => { const t = noteTask(n); return t ? `${relDay(t.d)}${t.s ? ', ' + t.s : ''}` : ''; };
-const ntitle = n => n.t || (n.k === 'ink' ? L('Handwritten note', 'Nota a mano') : '') || (n.b || '').split('\n').find(l => l.trim())?.replace(/^\s*- \[[ xX]\] ?/, '') || L('Note', 'Nota');
+const ntitle = n => n.t || (n.k === 'ink' ? L('Handwritten note', 'Nota a mano') : '') || (n.b || '').split('\n').find(l => l.trim() && !imgOf(l))?.replace(/^\s*- \[[ xX]\] ?/, '') || (noteImgs(n.b).length ? L('Photo', 'Foto') : L('Note', 'Nota'));
 const autoH = el => { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, innerHeight * .62) + 'px'; };
 function defaultAt() { const d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return localISO(d); }
 const newNote = (o = {}) => ({ id: uid(), t: '', b: '', c: '', pin: false, at: Date.now(), created: Date.now(), ...o });
@@ -25,7 +25,10 @@ P.nhead = () => {
 
 /* ---------- note cards ---------- */
 function noteBody(b, id) {
+  const ls = (b || '').split('\n'), isImg = ls.map(imgOf);
   return esc(b).split('\n').map((l, i) => {
+    if (isImg[i]) { const { id: im, w, h } = isImg[i]; return `<div class="nim"><img data-img="${im}" alt="" draggable="false" style="${imgRatio(w, h)}"></div>`; }
+    if (!l.trim() && (isImg[i - 1] || isImg[i + 1])) return '';      // no blank line glued to a photo
     const m = l.match(/^\s*- \[( |x|X)\] ?(.*)$/);
     if (m) { const on = m[1] !== ' '; return `<div class="nck${on ? ' on' : ''}"><button class="ck${on ? ' on' : ''}" data-a="pnCk" data-id="${id}" data-i="${i}" aria-label="${on ? L('Untick', 'Desmarcar') : L('Tick', 'Marcar')}">${ic('check', 12, '', 3)}</button><span>${m[2]}</span></div>`; }
     return `<div class="nl">${l || '&nbsp;'}</div>`;
@@ -61,7 +64,7 @@ DRAW.nmas = el => {
 };
 function pnotesListHTML() {
   const q = (U.nq || '').trim().toLowerCase();
-  const list = S.pnotes.filter(n => !q || `${n.t} ${n.b}`.toLowerCase().includes(q));
+  const list = S.pnotes.filter(n => !q || `${n.t} ${noteText(n.b)}`.toLowerCase().includes(q));
   const rest = [...list].sort((a, b) => b.at - a.at), pins = rest.filter(n => n.pin), others = rest.filter(n => !n.pin);
   const grid = (title, icn, l, cls = '') => l.length ? `<div class="nsec${cls}">${icn ? ic(icn, 14) : ''}${title}<span>${l.length}</span></div><div class="ngrid" data-fn="nmas">${l.map(noteCard).join('')}</div>` : '';
   return `${grid(L('Pinned', 'Fijadas'), 'pin', pins)}${grid(pins.length ? L('Others', 'Otras') : L('Notes', 'Notas'), '', others)}
@@ -106,8 +109,9 @@ function openPNote(id, fresh) {
   const m = document.createElement('div'); m.id = 'modal'; m.className = 'glass wide pned' + (n.c ? ' col' : ''); m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', L('Note', 'Nota'));
   if (n.c) m.style.setProperty('--nc', n.c);
   m.innerHTML = `<input class="pnt" id="pnT" placeholder="${L('Title', 'Título')}" maxlength="120" value="${esc(n.t)}" autocomplete="off">
-    <textarea class="pnb" id="pnB" placeholder="${L('Note…  “- [ ]” at the start of a line makes a checklist', 'Nota…  «- [ ]» al principio de una línea crea una lista')}">${esc(n.b)}</textarea>
+    ${pnEditorBody(n)}<input type="file" id="pnFile" accept="image/*" multiple hidden>
     <div class="pnf"><div class="ncols" role="radiogroup" aria-label="${L('Colour', 'Color')}">${NCOLS.map(c => `<button type="button" role="radio" aria-checked="${n.c === c}" data-a="pnCol" data-c="${c}" class="${n.c === c ? 'on' : ''}${c ? '' : ' none'}" style="${c ? `background:${c}` : ''}" aria-label="${c || L('No colour', 'Sin color')}"></button>`).join('')}</div>
+      <button type="button" class="btn sm ghost pnadd" data-a="pnImgAdd" title="${L('Add a photo or a screenshot where the cursor is (you can also paste or drop it)', 'Añade una foto o una captura donde está el cursor (también puedes pegarla o soltarla)')}">${ic('img', 16)}<span>${L('Photo', 'Foto')}</span></button>
       <span class="sp"></span><span class="faint pnsv" id="pnSv"></span>
       <button class="btn sm ghost${hasRem(n) ? ' on' : ''}" data-a="edRemTog" id="edRemBtn" title="${L('Remind me — adds it to your agenda', 'Recuérdamelo: la añade a tu agenda')}">${ic('bell', 16)}<span>${hasRem(n) ? esc(remWhen(n)) : L('Remind me', 'Recuérdamelo')}</span></button>
       <button class="btn sm ic ghost${n.pin ? ' on' : ''}" data-a="pnPinEd" aria-pressed="${n.pin}" aria-label="${L('Pin', 'Fijar')}" title="${L('Pin to the top', 'Fijar arriba')}">${ic('pin', 16)}</button>
@@ -115,19 +119,19 @@ function openPNote(id, fresh) {
       <button class="btn sm pri" data-a="closeModal">${L('Done', 'Listo')}</button></div>`;
   document.body.appendChild(m); scrim(closeModal);
   if (typeof pushFocus === 'function') pushFocus(m, trigger);
-  const T = $('#pnT', m), B = $('#pnB', m);
+  const T = $('#pnT', m), BX = $('#pnBx', m);
   const flash = () => { const sv = $('#pnSv'); if (sv) { sv.textContent = L('Saved', 'Guardado'); clearTimeout(sv._t); sv._t = setTimeout(() => { sv.textContent = ''; }, 1400); } };
-  const sync = () => { n.t = T.value; n.b = B.value; n.at = Date.now(); save(); autoH(B); flash(); };
-  T.oninput = sync; B.oninput = sync;
-  T.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); B.focus(); } };
+  const sync = () => { n.t = T.value; n.b = pnSerial(BX); n.at = Date.now(); save(); flash(); };
+  T.oninput = sync; pnWire(BX, sync);
+  $('#pnFile', m).onchange = e => pnAddFiles(e.target.files);
+  T.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('textarea', BX).focus(); } };
   m._onClose = () => {
     U.pnEd = null;
     if (!n.t.trim() && !n.b.trim() && !hasRem(n)) S.pnotes = S.pnotes.filter(x => x !== n);
     save(); notesRefresh(cur === 'notes');
   };
-  autoH(B);
   if (!reduced()) m.animate([{ opacity: 0, transform: 'scale(.94)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 380, easing: CB });
-  setTimeout(() => { const f = fresh || !n.t ? (n.b ? B : T) : B; f.focus(); if (f === B) B.setSelectionRange(B.value.length, B.value.length); }, 60);
+  setTimeout(() => { const B = $$('textarea', BX).pop(), f = fresh || !n.t ? (n.b ? B : T) : B; f.focus({ preventScroll: true }); if (f === B) { B.setSelectionRange(B.value.length, B.value.length); BX._last = B; } }, 60);
 }
 const pnCur = () => S.pnotes.find(x => x.id === U.pnEd);
 A.edRemTog = () => { const n = pnCur(); if (!n) return; closeModal(); setTimeout(() => remSetFor(n), 60); };

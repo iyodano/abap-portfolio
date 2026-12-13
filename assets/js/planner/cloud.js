@@ -4,6 +4,7 @@
 //   cloud:ready              window.Cloud is usable
 //   cloud:user  {uid,…}|null the signed-in user changed
 // Data model: users/{uid}/parts/{part} = { json, rev, by, v, at }  (see firestore.rules)
+//             users/{uid}/imgs/{id}    = { d, w, h, at }            the photos in notes, one per document (v30)
 const V = '13.4.0';
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const emit = (type, detail) => dispatchEvent(new CustomEvent(type, { detail }));
@@ -24,6 +25,7 @@ async function start() {
   catch (e) { db = F.getFirestore(app); }   // private windows without IndexedDB: memory cache
   const google = () => { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
   const parts = uid => F.collection(db, 'users', uid, 'parts');
+  const img = (uid, id) => F.doc(db, 'users', uid, 'imgs', id);
 
   window.Cloud = Object.freeze({
     async signIn() {
@@ -54,11 +56,17 @@ async function start() {
         if (ch.type !== 'removed') cb(ch.doc.id, ch.doc.data(), ch.doc.metadata.hasPendingWrites);
       }), e => console.warn('[planner] live sync stopped', e));
     },
-    // delete every part, then the Google sign-in itself
+    // a photo of a note: the picture as a data URL, and its size
+    putImg(uid, id, { d, w, h }) { return F.setDoc(img(uid, id), { d, w: +w || 0, h: +h || 0, at: F.serverTimestamp() }); },
+    async getImg(uid, id) { const s = await F.getDoc(img(uid, id)); return s.exists() ? s.data() : null; },
+    delImg(uid, id) { return F.deleteDoc(img(uid, id)); },
+    // delete every part and photo, then the Google sign-in itself
     async remove(uid) {
       const user = auth.currentUser; if (!user || user.uid !== uid) throw new Error('not-signed-in');
       const snap = await F.getDocsFromServer(parts(uid));
       await Promise.all(snap.docs.map(d => F.deleteDoc(d.ref)));
+      const pics = await F.getDocsFromServer(F.collection(db, 'users', uid, 'imgs')).catch(() => null);
+      if (pics) await Promise.all(pics.docs.map(d => F.deleteDoc(d.ref)));
       try { await A.deleteUser(user); }
       catch (e) { if (e.code !== 'auth/requires-recent-login') throw e; await A.reauthenticateWithPopup(user, google()); await A.deleteUser(user); }
       try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { /* ignore */ }
