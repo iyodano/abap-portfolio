@@ -119,6 +119,32 @@ function render(animate) {
   updateCrumb(); tick();
 }
 /* re-render named parts in place (no entrance animation) */
+/* v32: redraw a part by changing only what changed, keeping every element whose key (data-flip, data-list or id) still
+   matches, instead of swapping the whole part for a new copy. Used for the parts you drag things in: after a drop the
+   browser sees the same page with a few things changed, so nothing under your finger is rebuilt and the page has no reason
+   to move (on the iPad, rebuilding the ticket queue made Safari try to jump to the top). An element with its own drawing
+   (data-fn) is swapped whole, so it draws itself again. */
+const MORPH = new Set(['wbody', 'agenda', 'mgrid', 'pday']);
+const mKey = n => n.nodeType === 1 ? n.getAttribute('data-flip') || n.getAttribute('data-list') || n.id || '' : '';
+function morph(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || (a.nodeType === 1 && (mKey(a) !== mKey(b) || a.hasAttribute('data-fn') || b.hasAttribute('data-fn')))) { a.replaceWith(b); return b; }
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return a; }
+  if (a.isEqualNode(b)) return a;
+  for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { if (a !== document.activeElement && 'value' in b) a.value = b.value; if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.checked; return a; }
+  const keyed = new Map(); for (const c of a.childNodes) { const k = mKey(c); if (k && !keyed.has(k)) keyed.set(k, c); }
+  const used = new Set(), kids = [...b.childNodes];
+  kids.forEach((nb, i) => {
+    const k = mKey(nb), here = a.childNodes[i];
+    let m = k ? keyed.get(k) : here && !mKey(here) && here.nodeName === nb.nodeName ? here : null;
+    if (m && used.has(m)) m = null;
+    const node = m ? (used.add(m), morph(m, nb)) : nb;
+    if (a.childNodes[i] !== node) a.insertBefore(node, a.childNodes[i] || null);
+  });
+  while (a.childNodes.length > kids.length) a.lastChild.remove();
+  return a;
+}
 function refresh(...names) {
   const fid = document.activeElement?.id; const segs = segMemory(); let hit = false;
   for (const n of names) {
@@ -129,7 +155,8 @@ function refresh(...names) {
       const sx = $$('.hscroll', el).map(e => e.scrollLeft);
       // an add bar you're typing in keeps its text, focus and caret when its card is redrawn (the minute refresh, a tick elsewhere)
       const typed = $$('input[data-inp]', el).filter(i => i.value || i === document.activeElement).map(i => [i.dataset.inp, i.value, i === document.activeElement, i.selectionStart]);
-      const nu = t.content.firstElementChild; if (el.dataset.w) { decorateWidget(nu, el.dataset.w); nu.style.gridRowEnd = el.style.gridRowEnd; } el.replaceWith(nu); $$('.hscroll', nu).forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; });
+      let nu = t.content.firstElementChild; if (el.dataset.w) { decorateWidget(nu, el.dataset.w); nu.style.gridRowEnd = el.style.gridRowEnd; }
+      if (MORPH.has(n) && !el.dataset.w && nu && el.nodeName === nu.nodeName) nu = morph(el, nu); else el.replaceWith(nu); $$('.hscroll', nu).forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; });
       for (const [n, v, f, at] of typed) { const i = $(`input[data-inp="${n}"]`, nu); if (!i) continue; i.value = v; if (v) IN[n]?.(i); if (f) { i.focus({ preventScroll: true }); try { i.setSelectionRange(at, at); } catch { } } } if (nu.classList.contains('ph')) decoratePh(nu.parentElement); initSegs(nu, segs, false); mountDraws(nu, false);
       // progress rings glide from their old value to the new one
       if (!reduced()) $$('[data-ring]', nu).forEach((c, i) => { const o = oldRings[i], v = c.getAttribute('stroke-dashoffset'); if (o != null && o !== v) c.animate([{ strokeDashoffset: o }, { strokeDashoffset: v }], { duration: 750, easing: CB }); });
@@ -511,8 +538,9 @@ function holdScroll(ms = 1100) {
   const x = scrollX, y = scrollY, end = performance.now() + ms, evs = ['touchstart', 'wheel', 'keydown', 'pointerdown'];
   let mine = false; const off = () => { mine = true; };
   evs.forEach(k => addEventListener(k, off, { passive: true, capture: true }));
-  const back = () => { if (!mine && (Math.abs(scrollY - y) > 1 || Math.abs(scrollX - x) > 1)) scrollTo(x, y); };
-  const chk = () => { back(); if (!mine && performance.now() < end) requestAnimationFrame(chk); else evs.forEach(k => removeEventListener(k, off, { capture: true })); };
+  const back = () => { if (!mine && performance.now() < end && (Math.abs(scrollY - y) > 1 || Math.abs(scrollX - x) > 1)) scrollTo(x, y); };
+  addEventListener('scroll', back, { passive: true });             // v32: put back in the scroll event itself, before the frame is painted
+  const chk = () => { back(); if (!mine && performance.now() < end) requestAnimationFrame(chk); else { evs.forEach(k => removeEventListener(k, off, { capture: true })); removeEventListener('scroll', back); } };
   requestAnimationFrame(chk);
   return back;
 }
@@ -738,6 +766,7 @@ function moveTo(st, over, before) {
 function dragDrop(st) {
   st.vy = 0; st.dropping = true; cancelAnimationFrame(st.raf); clearTimeout(st.lt);
   st.keep = holdScroll(); DR.just = true;              // the page stays put; no click gets through while the card lands
+  { const gh = st.g; setTimeout(() => gh?.getAnimations?.().forEach(a => { try { a.finish(); } catch { } }), 800); }   // v32: a busy device may be slow to end the landing; it never hangs around
   const days = st.home.dataset.group === 'days', list = days ? (st.over || st.home) : st.card.parentElement, ids = $$(':scope > [data-drag]', list).map(e => e.dataset.drag);
   if (days && !reduced()) return dropDay(st, list, ids);
   if (st.home.classList.contains('hgrid')) return dropHome(st);

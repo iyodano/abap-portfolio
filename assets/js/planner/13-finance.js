@@ -95,7 +95,7 @@ P.txlist = () => {
   const days = [...new Set(shown.map(t => t.date))], mn = p.pay ? perLabel(p) : fd(p.s, { month: 'long' });
   return `<div class="card s8" data-part="txlist"><div class="ch"><h3>${ic('queue', 17)}${L('Transactions', 'Movimientos')}</h3><span class="r">
     <select class="in sm" style="width:auto" data-ch="txc" aria-label="${L('Filter', 'Filtrar')}"><option value="">${L('All categories', 'Todas las categorías')}</option>${[...EXP, ...INC].map(c => `<option value="${c.k}"${U.txc === c.k ? ' selected' : ''}>${nm(c)}</option>`).join('')}<option value="savings"${U.txc === 'savings' ? ' selected' : ''}>${L('Savings', 'Ahorro')}</option></select></span></div>
-    ${list.length ? `<div class="txl">${days.map(d => { const dl = shown.filter(t => t.date === d), ds = sum(dl.filter(t => t.type === 'exp'), t => t.amt); return `<div class="txd"><span>${esc(relDay(d))}</span><span>${ds ? '−' + money(ds, 2) : ''}</span></div>${dl.map(t => { if (t.type === 'sav') return svRow(t); const c = CAT[t.cat] || CAT.other, cn = nm(c); return `<div class="tx" data-flip="${t.id}" data-a="txEdit" data-id="${t.id}" title="${L('Edit', 'Editar')}"><button class="hitb" data-a="txEdit" data-id="${t.id}">${L('Edit', 'Editar')}: ${esc(t.note || cn)}</button><span class="ci" style="background:${c.c}22;color:${c.c};box-shadow:inset 0 0 0 1px ${c.c}44">${esc(cn.slice(0, 2))}</span><div class="nm"><div>${esc(t.note || cn)}</div><small>${esc(cn)}${t.sub && S.subs.some(x => x.id === t.sub) ? `<span class="txfix">${ic('repeat', 11)}${L('Fixed', 'Fijo')}</span>` : ''}</small></div><span class="am ${t.type}">${t.type === 'inc' ? '+' : '−'}${money(t.amt, 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`; }).join('')}`; }).join('')}</div>${total > 14 ? `<div class="row end" style="margin-top:10px"><button class="btn sm ghost" data-a="txAll">${U.txAll ? L('Show fewer', 'Ver menos') : L(`Show all ${total}`, `Ver los ${total}`)}${ic(U.txAll ? 'cu' : 'cd', 14)}</button></div>` : ''}`
+    ${list.length ? `<div class="txl">${days.map(d => { const dl = shown.filter(t => t.date === d), ds = sum(dl.filter(t => t.type === 'exp'), t => t.amt); return `<div class="txd"><span>${esc(relDay(d))}</span><span>${ds ? '−' + money(ds, 2) : ''}</span></div>${dl.map(t => { if (t.type === 'sav') return svRow(t); const c = CAT[t.cat] || CAT.other, cn = nm(c); return `<div class="tx" data-flip="${t.id}" data-a="txEdit" data-id="${t.id}" title="${L('Edit', 'Editar')}"><button class="hitb" data-a="txEdit" data-id="${t.id}">${L('Edit', 'Editar')}: ${esc(t.note || cn)}</button><span class="ci" style="background:${c.c}22;color:${c.c};box-shadow:inset 0 0 0 1px ${c.c}44">${esc(cn.slice(0, 2))}</span><div class="nm"><div>${esc(t.note || cn)}</div><small>${esc(cn)}${t.sub && S.subs.some(x => x.id === t.sub) ? `<span class="txfix">${ic('repeat', 11)}${L('Fixed', 'Fijo')}</span>` : ''}${t.imgs?.length ? `<span class="txim" title="${L(`${t.imgs.length} photo${t.imgs.length > 1 ? 's' : ''} attached`, `${t.imgs.length} foto${t.imgs.length > 1 ? 's' : ''} adjunta${t.imgs.length > 1 ? 's' : ''}`)}">${ic('img', 11)}${t.imgs.length > 1 ? t.imgs.length : ''}</span>` : ''}</small></div><span class="am ${t.type}">${t.type === 'inc' ? '+' : '−'}${money(t.amt, 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`; }).join('')}`; }).join('')}</div>${total > 14 ? `<div class="row end" style="margin-top:10px"><button class="btn sm ghost" data-a="txAll">${U.txAll ? L('Show fewer', 'Ver menos') : L(`Show all ${total}`, `Ver los ${total}`)}${ic(U.txAll ? 'cu' : 'cd', 14)}</button></div>` : ''}`
       : `<div class="empty">${ic('wallet', 28)}${U.txc ? L(`No transactions in this category for ${mn}.`, `No hay movimientos de esta categoría en ${mn}.`) : L(`No transactions for ${mn}.`, `No hay movimientos en ${mn}.`)}</div>`}</div>`;
 };
 A.txAll = () => { U.txAll = !U.txAll; flip(document.body, () => refresh('txlist')); };
@@ -113,13 +113,16 @@ function txFields(type, date, t) {
   return `<div class="seg" id="segTx${uid().slice(0, 4)}" data-swap="cats"><button type="button" class="${type === 'exp' ? 'on' : ''}" data-a="segPick" data-v="exp">${L('Expense', 'Gasto')}</button><button type="button" class="${type === 'inc' ? 'on' : ''}" data-a="segPick" data-v="inc">${L('Income', 'Ingreso')}</button><input type="hidden" name="type" value="${type}"></div>
     <div class="grid2"><label class="f">${L('Amount', 'Importe')}<input class="in" name="amt" inputmode="decimal" placeholder="0.00" autocomplete="off" required value="${t ? String(t.amt).replace('.', LOC.startsWith('es') ? ',' : '.') : ''}"></label>
     <label class="f">${L('Category', 'Categoría')}<select class="in" name="cat">${catOptions(type, t?.cat)}</select></label></div>
-    <div class="grid2"><label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="date" value="${date}"></label><label class="f">${L('Note', 'Nota')}<input class="in" name="note" placeholder="${L('Optional', 'Opcional')}" maxlength="80" value="${esc(t?.note || '')}"></label></div>`;
+    <div class="grid2"><label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="date" value="${date}"></label><label class="f">${L('Note', 'Nota')}<input class="in" name="note" placeholder="${L('Optional', 'Opcional')}" maxlength="80" value="${esc(t?.note || '')}"></label></div>
+    ${attBox(t?.imgs || [])}`;
 }
 addEventListener('seg', e => { const sg = e.target; if (sg.dataset?.swap === 'cats') { const sel = sg.closest('form')?.querySelector('select[name=cat]'); if (sel) sel.innerHTML = catOptions(e.detail); } });
 function addTx(v) {
   const amt = parseFloat(String(v.amt).replace(/\s/g, '').replace(',', '.'));
   if (!(amt > 0)) return false;
-  S.tx.push({ id: uid(), date: v.date || tkey(), type: v.type || 'exp', cat: v.cat, amt: Math.round(amt * 100) / 100, note: (v.note || '').trim() }); save();
+  const imgs = attParse(v.imgs);                                    // v32: the receipt or the invoice, if you attached it
+  S.tx.push({ id: uid(), date: v.date || tkey(), type: v.type || 'exp', cat: v.cat, amt: Math.round(amt * 100) / 100, note: (v.note || '').trim(), ...(imgs.length ? { imgs } : {}) }); save();
+  if (imgs.length) imgSoon();
   toast(v.type === 'inc' ? L(`Income of ${money(amt, 2)} added`, `Ingreso de ${money(amt, 2)} añadido`) : L(`Expense of ${money(amt, 2)} added`, `Gasto de ${money(amt, 2)} añadido`), 'wallet');
   return true;
 }
@@ -127,7 +130,7 @@ P.txform = () => {
   const p = fper(), d = isCurP(p) ? tkey() : p.s;
   return `<form class="card" data-part="txform" data-f="txAdd" novalidate><div class="ch"><h3>${ic('plus', 17)}${L('Add transaction', 'Añadir movimiento')}</h3></div><div style="display:grid;gap:12px">${txFields('exp', d)}<button class="btn pri">${ic('plus', 16, '', 2.2)}${L('Add', 'Añadir')}</button></div></form>`;
 };
-F.txAdd = (f, v) => { if (!addTx(v)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0')); f.amt.value = ''; f.note.value = ''; flip(document.body, () => refresh(...financeParts())); setTimeout(() => $('[data-part="txform"] [name=amt]')?.focus(), 0); };
+F.txAdd = (f, v) => { if (!addTx(v)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0')); f.amt.value = ''; f.note.value = ''; attClear($('[data-att]', f)); flip(document.body, () => refresh(...financeParts())); setTimeout(() => $('[data-part="txform"] [name=amt]')?.focus(), 0); };
 function txModal(type = 'exp') { modal(type === 'inc' ? L('Log income', 'Apuntar un ingreso') : L('Log an expense', 'Apuntar un gasto'), txFields(type, tkey()), { submit: L('Add', 'Añadir'), onSubmit: (v, f) => { if (!addTx(v)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0')); if (cur === 'finance') flip(document.body, () => refresh(...financeParts())); else refresh('money'); } }); }
 /* ---------- editing what you logged ----------
    Tap any movement to fix it. A charge logged by a subscription or fixed expense only changes here, and a transfer
@@ -143,7 +146,9 @@ function txEditModal(t) {
     submit: L('Save', 'Guardar'), extra: del,
     onSubmit: (v, f) => {
       const amt = parseAmt(v.amt); if (!(amt > 0)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0'));
-      snapshot(); Object.assign(t, { type: v.type || t.type, cat: v.cat, amt: Math.round(amt * 100) / 100, date: v.date || t.date, note: (v.note || '').trim() }); save(); moneyRefresh();
+      snapshot(); Object.assign(t, { type: v.type || t.type, cat: v.cat, amt: Math.round(amt * 100) / 100, date: v.date || t.date, note: (v.note || '').trim() });
+      const imgs = attParse(v.imgs); if (imgs.length) { t.imgs = imgs; imgSoon(); } else delete t.imgs;
+      save(); moneyRefresh();
       toast(L('Transaction updated', 'Movimiento actualizado'), 'check', { undo: true });
     },
   });

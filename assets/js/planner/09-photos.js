@@ -17,7 +17,7 @@ const noteText = b => (b || '').split('\n').filter(l => !imgOf(l)).join('\n');
 const imgRatio = (w, h) => w && h ? `aspect-ratio:${w}/${h}` : '';
 const imgOwner = () => MODE === 'cloud' && UID ? UID : 'local';
 const imgCloud = () => MODE === 'cloud' && UID && !SY.hold && typeof window.Cloud?.putImg === 'function';
-const imgRefs = () => new Set([...(S.pnotes || []).flatMap(n => n.k ? [] : noteImgs(n.b)), ...(S.tickets || []).flatMap(t => noteImgs(t.notes))].map(x => x.id));   // notes and (v31) tickets' notes
+const imgRefs = () => new Set([...(S.pnotes || []).flatMap(n => n.k ? [] : noteImgs(n.b)), ...(S.tickets || []).flatMap(t => noteImgs(t.notes)), ...(S.tx || []).flatMap(t => t.imgs || [])].map(x => x.id));   // notes, (v31) tickets' notes, (v32) expenses and income
 
 /* ---------- this device: IndexedDB (in memory only if the browser won't give us one, e.g. some private windows) ---------- */
 const PDB = (() => {
@@ -73,9 +73,10 @@ async function imgStore(file) {
   IMGS.set(id, p.d);
   await PDB.put('i', { id, d: p.d });
   await PDB.put('m', { id, w: p.w, h: p.h, o: imgOwner(), u: '', at: Date.now() });
-  clearTimeout(imgStore.t); imgStore.t = setTimeout(imgUpAll, 1200);
+  imgSoon();
   return { id, w: p.w, h: p.h };
 }
+const imgSoon = () => { clearTimeout(imgStore.t); imgStore.t = setTimeout(imgUpAll, 1200); };   // upload once it's saved somewhere
 
 /* ---------- showing them: any <img data-img> that appears on the page gets its picture ---------- */
 async function imgLoad(id) {
@@ -92,7 +93,7 @@ async function imgLoad(id) {
 function imgHydrate() {
   imgHydrate.q = 0;
   for (const el of document.querySelectorAll('img[data-img]:not([data-ld])')) {
-    el.dataset.ld = '1'; const box = el.closest('.nim,.pnimg,.imgv');
+    el.dataset.ld = '1'; const box = el.closest('.nim,.pnimg,.imgv,.att');
     imgLoad(el.dataset.img).then(d => { if (d) { el.src = d; box?.classList.remove('miss'); } else if (box) { box.classList.add('miss'); box.dataset.miss = imgCloud() || MODE !== 'cloud' ? L('Photo not available', 'Foto no disponible') : L('The photo will show when you’re online', 'La foto se verá cuando tengas conexión'); } });
   }
 }
@@ -248,3 +249,41 @@ function imgView(id) {
   $('button', v).focus({ preventScroll: true });
   if (!reduced()) v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
 }
+
+/* ---------- attachments (v32): photos kept with something that isn't a text — the receipt or the invoice of an expense ----------
+   A form gets attBox(list): the thumbnails, an "Attach photo" tile, and a hidden input "imgs" holding [{id, w, h}] as JSON,
+   so the form's values carry them like any other field. Paste a picture anywhere in that form, or drop it on it. */
+const attParse = v => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a.filter(x => /^[a-z0-9]{4,24}$/.test(x?.id || '')).map(x => ({ id: x.id, w: +x.w || 0, h: +x.h || 0 })) : []; } catch { return []; } };
+const attThumb = (id, w, h) => id
+  ? `<figure class="att" data-id="${id}" data-w="${w || 0}" data-h="${h || 0}"><button type="button" class="attv" data-a="attView" data-id="${id}" aria-label="${L('See it big', 'Verla en grande')}" title="${L('See it big', 'Verla en grande')}"><img data-img="${id}" alt="" draggable="false"></button><button type="button" class="attx" data-a="attDel" aria-label="${L('Remove the photo', 'Quitar la foto')}" title="${L('Remove the photo', 'Quitar la foto')}">${ic('x', 12, '', 2.6)}</button></figure>`
+  : `<figure class="att busy" data-id=""><i class="pnspin"></i></figure>`;
+const attBox = (imgs = []) => `<div class="attb" data-att><div class="atts">${imgs.map(x => attThumb(x.id, x.w, x.h)).join('')}<button type="button" class="attadd" data-a="attAdd" title="${L('Attach a photo or a screenshot — or paste it with Ctrl+V', 'Adjunta una foto o una captura, o pégala con Ctrl+V')}">${ic('img', 18)}<span>${L('Attach photo', 'Adjuntar foto')}</span></button></div><input type="hidden" name="imgs" value="${esc(JSON.stringify(imgs))}"><input type="file" accept="image/*" multiple hidden data-attfile></div>`;
+const attSync = box => { const i = box && $('input[name="imgs"]', box); if (i) i.value = JSON.stringify($$('.att', box).filter(f => f.dataset.id).map(f => ({ id: f.dataset.id, w: +f.dataset.w, h: +f.dataset.h }))); };
+const attClear = box => { if (!box) return; $$('.att', box).forEach(f => f.remove()); attSync(box); };
+async function attAdd(box, files) {
+  files = [...(files || [])].filter(f => /^image\//.test(f.type)); if (!box || !files.length) return;
+  for (const f of files) {
+    const add = $('.attadd', box); add.insertAdjacentHTML('beforebegin', attThumb('')); const fig = add.previousElementSibling;
+    try { const r = await imgStore(f); if (fig.isConnected) fig.outerHTML = attThumb(r.id, r.w, r.h); }
+    catch (e) { fig.remove(); toast(L('That file couldn’t be read as a picture', 'Ese archivo no se pudo leer como imagen'), 'info'); }
+    attSync(box);
+  }
+}
+A.attAdd = el => { const f = $('[data-attfile]', el.closest('[data-att]')); if (f) { f.value = ''; f.click(); } };
+A.attDel = el => { const fig = el.closest('.att'), box = el.closest('[data-att]'); if (!fig) return; const go = () => { fig.remove(); attSync(box); }; animOut(fig, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.85)' }], 150).then(go); };
+A.attView = el => imgView(el.dataset.id);
+addEventListener('change', e => { if (e.target.matches?.('[data-attfile]')) attAdd(e.target.closest('[data-att]'), e.target.files); });
+const attBoxFor = t => (t?.closest?.('form') || $('#modal form'))?.querySelector('[data-att]');
+addEventListener('paste', e => {
+  const box = attBoxFor(e.target); if (!box) return;
+  const files = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type)); if (!files.length) return;
+  e.preventDefault(); attAdd(box, files);
+});
+addEventListener('dragover', e => { const box = e.target.closest?.('form')?.querySelector('[data-att]'); if (box && [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) { e.preventDefault(); box.classList.add('drop'); } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $$('.attb.drop').forEach(b => b.classList.remove('drop')); });
+addEventListener('drop', e => {
+  const box = e.target.closest?.('form')?.querySelector('[data-att]'); $$('.attb.drop').forEach(b => b.classList.remove('drop')); if (!box) return;
+  const files = [...(e.dataTransfer?.files || [])].filter(f => /^image\//.test(f.type)); if (!files.length) return;
+  e.preventDefault(); attAdd(box, files);
+});
+

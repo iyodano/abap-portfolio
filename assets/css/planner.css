@@ -337,7 +337,8 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--ink2);font-weight:500}
 .tk.dph{opacity:.22;filter:saturate(.4)}
 .dragghost{position:fixed!important;z-index:200;pointer-events:none;margin:0!important;cursor:grabbing;opacity:.96;
   box-shadow:inset 0 0 0 1px var(--stroke2),0 40px 80px -20px rgba(0,0,0,.9),0 0 0 1px rgba(var(--acc-rgb),.35)!important}
-body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important}
+body.dragging{cursor:grabbing;-webkit-user-select:none;user-select:none}
+@media (hover:hover){body.dragging *{cursor:grabbing!important}}   /* v32: only where there's a cursor; on the iPad restyling every element at the drop cost a frame */
 .board{display:grid;grid-template-columns:repeat(5,minmax(240px,1fr));gap:14px;overflow-x:auto;padding-bottom:10px;align-items:start}
 .col{border-radius:22px;padding:12px;min-height:220px}
 .col .colh{display:flex;align-items:center;gap:9px;padding:4px 4px 12px;font-size:14px;font-weight:600}
@@ -2341,7 +2342,7 @@ body.dragging .mspan{pointer-events:none}
 [data-drag],[data-drag] *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 [data-drag] :is(input,textarea,[contenteditable]){-webkit-user-select:text;user-select:text}
 /* and while a finger rests on one, nothing else on the page can start a selection either (02-ui.js, dragHold) */
-html.dhold,html.dhold *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important}
+html.dhold body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}   /* v32: on the body only (what's inside follows), not restyling every element */
 
 /* ---------- v30: photos in notes (09-photos.js) ---------- */
 .pned .pnbx{display:flex;flex-direction:column;gap:4px;max-height:min(62vh,calc(100vh - 230px));overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding:2px 6px;border-radius:12px;transition:box-shadow .2s}
@@ -2390,3 +2391,18 @@ html.dhold,html.dhold *{-webkit-touch-callout:none!important;-webkit-user-select
 #nBox.drop{box-shadow:inset 0 0 0 2px var(--acc)}
 .tk .tnote .tnp{display:inline-flex;align-items:center;gap:2px}
 @media (max-width:760px){.ce-pic .pnimg{margin:6px 12px;max-width:calc(100% - var(--ce-g) - 24px)}}
+
+/* ---------- v32: photos attached to an expense or income (09-photos.js, attBox) ---------- */
+.attb .atts{display:flex;flex-wrap:wrap;gap:8px}
+.att{position:relative;margin:0;width:78px;height:78px;border-radius:12px;overflow:hidden;cursor:zoom-in;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);flex:none}
+.att .attv{display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.att img{display:block;width:100%;height:100%;object-fit:cover;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.att.busy{display:grid;place-items:center;cursor:progress}
+.att.miss::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;color:var(--ink3);font-weight:600}
+.att .attx{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;color:#fff;background:rgba(10,11,15,.78);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);cursor:pointer}
+.att .attx::after{content:"";position:absolute;inset:-8px}
+.attadd{width:78px;height:78px;flex:none;border-radius:12px;border:1.5px dashed rgba(255,255,255,.2);background:none;color:var(--ink3);display:grid;place-items:center;align-content:center;gap:5px;font:500 11px/1.15 var(--font);padding:6px;cursor:pointer;transition:border-color .2s,color .2s,background .2s}
+.attadd span{text-align:center}
+.attadd:hover,.attb.drop .attadd{border-color:var(--acc);color:var(--ink);background:rgba(var(--acc-rgb),.08)}
+.txim{display:inline-flex;align-items:center;gap:2px;margin-left:8px;color:var(--ink2);font-weight:550}
+@media (max-width:420px){.nquick .nqk span{display:none}.nquick .nqk{padding:0 10px}}   /* the quick note's extra buttons, icon only on narrow phones */
