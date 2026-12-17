@@ -72,6 +72,7 @@ const HOME_DEFAULT = {
 const wn = id => L(...WIDGETS[id].n);
 const homeMode = () => dayMode(tkey());
 function homeW(mode = homeMode()) {
+  if (typeof nhSync === 'function') nhSync();          // v33: one widget per note pinned to Home (17-notes.js)
   const h = S.home, l = h && h.v === HOME_V && Array.isArray(h[mode]) ? h[mode] : h && h.v === 2 && mode === 'work' && Array.isArray(h.w) ? h.w : HOME_DEFAULT[mode].map(([id, size]) => ({ id, size }));
   const AL = { reminders: 'pnotes', goals: 'plan', upcoming: 'plan', agenda: 'plan' };
   return l.map(w => AL[w.id] ? { ...w, id: AL[w.id], size: AL[w.id] === 'plan' ? 'xl' : w.size } : w).filter((w, i, a) => WIDGETS[w.id] && a.findIndex(x => x.id === w.id) === i).map(w => ({ id: w.id, size: WIDGETS[w.id].sizes.includes(w.size) ? w.size : WIDGETS[w.id].size }));
@@ -116,7 +117,11 @@ function sizeBtns(id, def, size) {
 /* 'Done' lands exactly where 'Customize' was, so a double click can't reset anything */
 A.hEdit = el => { const a = el?.closest?.('.acts'); U.hActs = a ? { w: Math.round(a.getBoundingClientRect().width), b: Math.round(el.getBoundingClientRect().width) } : null; U.hEdit = true; rehome(); };
 A.hDone = () => { U.hEdit = false; rehome(); toast(L('Home screen saved', 'Pantalla principal guardada'), 'check'); };
-A.wDel = el => { snapshot(); setHome(homeW().filter(w => w.id !== el.dataset.w)); rehome(); toast(L(`${wn(el.dataset.w)} removed`, `${wn(el.dataset.w)} quitado`), 'minus', { undo: true }); };
+A.wDel = el => {
+  const id = el.dataset.w, name = wn(id), n = id.startsWith('nh_') && S.pnotes.find(x => 'nh_' + x.id === id);
+  snapshot(); if (n) pnHomeSet(n, false); else setHome(homeW().filter(w => w.id !== id));   // a pinned note taken off Home is unpinned, on both kinds of day
+  rehome(); toast(n ? L('Taken off Home', 'Quitada de Inicio') : L(`${name} removed`, `${name} quitado`), 'minus', { undo: true });
+};
 A.wSize = el => { const l = homeW(), w = l.find(x => x.id === el.dataset.w); if (!w) return; w.size = el.dataset.s; setHome(l); rehome(); };
 A.wMove = el => {
   const l = homeW(), id = el.dataset.w, d = +el.dataset.d, i = l.findIndex(x => x.id === id), j = i + d;

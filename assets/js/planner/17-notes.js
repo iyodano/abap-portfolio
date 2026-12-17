@@ -6,7 +6,26 @@ const repName = r => (REPS().find(x => x[0] === r) || ['', ''])[1].toLowerCase()
 const noteTask = n => S.tasks.filter(t => t.note === n.id && !(isRep(t) ? false : t.done)).sort((a, b) => (a.d + a.s).localeCompare(b.d + b.s))[0];
 const hasRem = n => !!noteTask(n);
 const remWhen = n => { const t = noteTask(n); return t ? `${relDay(t.d)}${t.s ? ', ' + t.s : ''}` : ''; };
-const ntitle = n => n.t || (n.k === 'ink' ? L('Handwritten note', 'Nota a mano') : '') || (n.b || '').split('\n').find(l => l.trim() && !imgOf(l))?.replace(/^\s*- \[[ xX]\] ?/, '') || (noteImgs(n.b).length ? L('Photo', 'Foto') : L('Note', 'Nota'));
+/* ---------- links (v33): "[what you see](https://…)" or a bare https://… / www.… address, in the title or the text. On the
+   cards and the notes pinned to Home they open in a new tab; in the editor they're listed as chips under the title. Only
+   web and mail addresses become links, never anything that could run code. ---------- */
+const LINK_RE = /\[([^\]\n]{1,160})\]\(\s*((?:https?:\/\/|mailto:|www\.)(?:[^\s()]|\([^\s()]*\))+)\s*\)|((?:https?:\/\/|www\.)[^\s<>"'`]+)/gi;   // an address may hold (brackets), as Wikipedia's do
+function linkParts(str) {
+  const s = String(str || ''), out = []; let last = 0;
+  for (const m of s.matchAll(LINK_RE)) {
+    let url = m[2] || m[3], len = m[0].length;
+    if (!m[1]) { const t = url.match(/[.,;:!?)\]]+$/); if (t && !(t[0][0] === ')' && url.includes('('))) { url = url.slice(0, -t[0].length); len = url.length; } }
+    if (m.index > last) out.push({ t: s.slice(last, m.index) });
+    out.push({ t: m[1] ? m[1].trim() : url, url: /^www\./i.test(url) ? 'https://' + url : url, named: !!m[1] });
+    last = m.index + len;
+  }
+  if (last < s.length) out.push({ t: s.slice(last) });
+  return out;
+}
+const richText = str => linkParts(str).map(p => p.url ? `<a class="nlk" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.url)}">${esc(p.t)}</a>` : esc(p.t)).join('');
+const plainText = str => linkParts(str).map(p => p.t).join('');
+const noteLinks = n => { const seen = new Set(); return [n.t, ...(n.k ? [] : (n.b || '').split('\n').filter(l => !imgOf(l)))].flatMap(linkParts).filter(p => p.url && !seen.has(p.t + p.url) && seen.add(p.t + p.url)); };
+const ntitle = n => plainText(n.t) || (n.k === 'ink' ? L('Handwritten note', 'Nota a mano') : '') || plainText((n.b || '').split('\n').find(l => l.trim() && !imgOf(l))?.replace(/^\s*- \[[ xX]\] ?/, '')) || (noteImgs(n.b).length ? L('Photo', 'Foto') : L('Note', 'Nota'));
 const autoH = el => { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, innerHeight * .62) + 'px'; };
 function defaultAt() { const d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return localISO(d); }
 const newNote = (o = {}) => ({ id: uid(), t: '', b: '', c: '', pin: false, at: Date.now(), created: Date.now(), ...o });
@@ -26,12 +45,12 @@ P.nhead = () => {
 /* ---------- note cards ---------- */
 function noteBody(b, id) {
   const ls = (b || '').split('\n'), isImg = ls.map(imgOf);
-  return esc(b).split('\n').map((l, i) => {
+  return ls.map((l, i) => {
     if (isImg[i]) { const { id: im, w, h } = isImg[i]; return `<div class="nim"><img data-img="${im}" alt="" draggable="false" style="${imgRatio(w, h)}"></div>`; }
     if (!l.trim() && (isImg[i - 1] || isImg[i + 1])) return '';      // no blank line glued to a photo
-    const m = l.match(/^\s*- \[( |x|X)\] ?(.*)$/);
-    if (m) { const on = m[1] !== ' '; return `<div class="nck${on ? ' on' : ''}"><button class="ck${on ? ' on' : ''}" data-a="pnCk" data-id="${id}" data-i="${i}" aria-label="${on ? L('Untick', 'Desmarcar') : L('Tick', 'Marcar')}">${ic('check', 12, '', 3)}</button><span>${m[2]}</span></div>`; }
-    return `<div class="nl">${l || '&nbsp;'}</div>`;
+    const m = ls[i].match(/^\s*- \[( |x|X)\] ?(.*)$/);
+    if (m) { const on = m[1] !== ' '; return `<div class="nck${on ? ' on' : ''}"><button class="ck${on ? ' on' : ''}" data-a="pnCk" data-id="${id}" data-i="${i}" aria-label="${on ? L('Untick', 'Desmarcar') : L('Tick', 'Marcar')}">${ic('check', 12, '', 3)}</button><span>${m[2] ? richText(m[2]) : '&nbsp;'}</span></div>`; }
+    return `<div class="nl">${l ? richText(l) : '&nbsp;'}</div>`;
   }).join('');
 }
 const remChip = n => { const t = noteTask(n); if (!t) return ''; const over = !isRep(t) && (t.d < tkey() || (t.d === tkey() && t.s && toMin(t.s) <= nowMin())); return `<button class="nrem${over ? ' over' : ''}" data-a="openTaskEl" data-id="${t.id}" data-k="${t.d}" title="${L('Edit the reminder', 'Cambiar el aviso')}">${ic(t.s ? 'bell' : 'check', 12)}<span>${remWhen(n)}</span>${isRep(t) ? ic('repeat', 12) : ''}</button>`; };
@@ -39,17 +58,17 @@ const remChip = n => { const t = noteTask(n); if (!t) return ''; const over = !i
 const isCode = n => n.k === 'code';
 const codeCard = n => { const ls = (n.b || '').split('\n'), shown = ls.slice(0, 14);
   return `<article class="nt ncd" data-a="pnOpen" data-id="${n.id}" data-flip="n-${n.id}"><button class="hitb" data-a="pnOpen" data-id="${n.id}">${L('Open note', 'Abrir nota')}: ${esc(ntitle(n))}</button>
-  <div class="ncdh">${ic('code', 14)}<h4>${esc(n.t || L('Code', 'Código'))}</h4><span class="ncdl">ABAP</span></div>
+  <div class="ncdh">${ic('code', 14)}<h4>${n.t ? richText(n.t) : L('Code', 'Código')}</h4><span class="ncdl">ABAP</span></div>
   ${n.b ? `<pre class="ncdb">${shown.map(l => `<div class="cl">${codeLine(l, true)}</div>`).join('')}</pre>` : `<div class="faint" style="font-size:13px">${L('Empty', 'Vacía')}</div>`}
   <div class="nfo"><span>${L(`${ls.length} line${ls.length === 1 ? '' : 's'}`, `${ls.length} línea${ls.length === 1 ? '' : 's'}`)} · ${ago(n.at)}</span><span class="sp"></span>
     <button class="btn sm ic ghost ncopy" data-a="pnCopy" data-id="${n.id}" title="${L('Copy the code', 'Copiar el código')}" aria-label="${L('Copy the code', 'Copiar el código')}">${ic('file', 15)}</button>
-    <button class="btn sm ic ghost npin${n.pin ? ' on' : ''}" data-a="pnPin" data-id="${n.id}" aria-label="${n.pin ? L('Unpin', 'Desfijar') : L('Pin', 'Fijar')}" title="${n.pin ? L('Unpin', 'Desfijar') : L('Pin to the top', 'Fijar arriba')}">${ic('pin', 15)}</button></div></article>`; };
+    ${nhBtn(n)}<button class="btn sm ic ghost npin${n.pin ? ' on' : ''}" data-a="pnPin" data-id="${n.id}" aria-label="${n.pin ? L('Unpin', 'Desfijar') : L('Pin', 'Fijar')}" title="${n.pin ? L('Unpin', 'Desfijar') : L('Pin to the top', 'Fijar arriba')}">${ic('pin', 15)}</button></div></article>`; };
 const noteCard = n => isInk(n) ? inkCard(n) : isCode(n) ? codeCard(n) : `<article class="nt${n.c ? ' col' : ''}" style="${n.c ? `--nc:${n.c}` : ''}" data-a="pnOpen" data-id="${n.id}" data-flip="n-${n.id}"><button class="hitb" data-a="pnOpen" data-id="${n.id}">${L('Open note', 'Abrir nota')}: ${esc(ntitle(n))}</button>
-  ${n.t ? `<h4>${esc(n.t)}</h4>` : ''}${n.b ? `<div class="nbd">${noteBody(n.b, n.id)}</div>` : ''}
+  ${n.t ? `<h4>${richText(n.t)}</h4>` : ''}${n.b ? `<div class="nbd">${noteBody(n.b, n.id)}</div>` : ''}
   ${hasRem(n) ? `<div class="nwr">${remChip(n)}<button class="btn sm ic ghost nok" data-a="tkTog" data-id="${noteTask(n).id}" data-k="${noteTask(n).d}" title="${L('Done', 'Hecho')}" aria-label="${L('Done', 'Hecho')}">${ic('check', 14, '', 2.4)}</button></div>` : ''}
-  <div class="nfo"><span>${ago(n.at)}</span><span class="sp"></span>
+  <div class="nfo"><span>${n.home ? `<i class="nhm" title="${L('On Home', 'En Inicio')}">${ic('home', 12)}</i>` : ''}${ago(n.at)}</span><span class="sp"></span>
     <button class="btn sm ic ghost nbell${hasRem(n) ? ' on' : ''}" data-a="remSet" data-id="${n.id}" title="${hasRem(n) ? L('Change the reminder', 'Cambiar el aviso') : L('Remind me — adds it to your agenda', 'Recuérdamelo: la añade a tu agenda')}" aria-label="${L('Remind me', 'Recuérdamelo')}">${ic('bell', 15)}</button>
-    <button class="btn sm ic ghost npin${n.pin ? ' on' : ''}" data-a="pnPin" data-id="${n.id}" aria-label="${n.pin ? L('Unpin', 'Desfijar') : L('Pin', 'Fijar')}" title="${n.pin ? L('Unpin', 'Desfijar') : L('Pin to the top', 'Fijar arriba')}">${ic('pin', 15)}</button></div></article>`;
+    ${nhBtn(n)}<button class="btn sm ic ghost npin${n.pin ? ' on' : ''}" data-a="pnPin" data-id="${n.id}" aria-label="${n.pin ? L('Unpin', 'Desfijar') : L('Pin', 'Fijar')}" title="${n.pin ? L('Unpin', 'Desfijar') : L('Pin to the top', 'Fijar arriba')}">${ic('pin', 15)}</button></div></article>`;
 /* the notes in columns, Keep-style (v25). It used to be CSS columns, but Safari on the iPhone didn't paint a card in the
    second column (blurred glass and masks inside CSS columns) although you could tap it. Now the cards go into real
    column boxes, each to the shortest one, laid out again when the width changes (DRAW + ResizeObserver). */
@@ -99,6 +118,91 @@ A.pnCk = el => {
 };
 function notesRefresh(anim) { const f = () => refresh('pnotes', 'nhead', 'pnw'); anim ? flip(document.body, f) : f(); }
 
+/* ---------- links in the editor (v33) ---------- */
+function pnLinksBar(n) {
+  const el = $('#pnLinks'); if (!el) return;
+  const h = noteLinks(n).map(p => `<a class="nlchip" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.url)}">${ic('link', 12)}<span>${esc(p.t)}</span></a>`).join('');
+  if (el._h !== h) { el._h = h; el.innerHTML = h; el.hidden = !h; }
+}
+/* pasting an address over a selected word or phrase makes it a link: [the words](address) */
+function urlPaste(e, el) {
+  const tx = e.clipboardData?.getData('text/plain')?.trim(), s = el.selectionStart, en = el.selectionEnd;
+  if (!tx || !/^(https?:\/\/|www\.)\S+$/i.test(tx) || s === en) return false;
+  const sel = el.value.slice(s, en); if (sel.includes('\n') || /[[\]]/.test(sel)) return false;
+  e.preventDefault(); el.setRangeText(`[${sel.trim()}](${/^www\./i.test(tx) ? 'https://' + tx : tx})`, s, en, 'end'); el.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+/* the Link button: what to show (e.g. "SAP NOTE") and where it goes, put where the cursor was — in the title or the text */
+A.pnLink = () => {
+  const m = $('#modal.pned'); if (!m) return; if ($('.pnlk', m)) return $('.pnlk [name=u]', m)?.focus();
+  const f = U.pnField && m.contains(U.pnField) ? U.pnField : $$('#pnBx textarea', m).pop();
+  const s = f.selectionStart ?? f.value.length, e = f.selectionEnd ?? s, sel = f.value.slice(s, e);
+  const p = document.createElement('form'); p.className = 'pnlk'; p.setAttribute('aria-label', L('Add a link', 'Añadir enlace'));
+  p.innerHTML = `<b>${ic('link', 15)}${L('Add a link', 'Añadir enlace')}${f.id === 'pnT' ? `<small>${L('in the title', 'en el título')}</small>` : ''}</b>
+    <label class="f">${L('Text you’ll see', 'Texto que se verá')}<input class="in sm" name="t" placeholder="SAP NOTE" maxlength="160" autocomplete="off" value="${esc(sel.includes('\n') ? '' : sel.trim())}"></label>
+    <label class="f">${L('Address', 'Dirección')}<input class="in sm" name="u" placeholder="https://…" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+    <div class="row"><span class="sp"></span><button type="button" class="btn sm ghost" data-x>${L('Cancel', 'Cancelar')}</button><button class="btn sm pri">${ic('plus', 14, '', 2.4)}${L('Add', 'Añadir')}</button></div>`;
+  m.appendChild(p);
+  const close = () => { p.remove(); f.focus({ preventScroll: true }); };
+  $('[data-x]', p).onclick = close;
+  p.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } });
+  p.onsubmit = ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    let u = p.elements.u.value.trim(); if (!u) return;
+    if (!/^(https?:\/\/|mailto:)/i.test(u)) u = (/@/.test(u) && !/\//.test(u) ? 'mailto:' : 'https://') + u.replace(/^\/+/, '');
+    const t = p.elements.t.value.trim().replace(/[[\]]/g, ''), ins = t ? `[${t}](${u.replace(/\)/g, '%29')})` : u;
+    const pre = s > 0 && !/\s/.test(f.value[s - 1]) ? ' ' : '', post = e < f.value.length && !/\s/.test(f.value[e]) ? ' ' : '';   // keep it apart from the words around it
+    p.remove(); f.focus({ preventScroll: true }); f.setRangeText(pre + ins + post, s, e, 'end'); f.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  if (!reduced()) p.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: CB });
+  setTimeout(() => (sel && !sel.includes('\n') ? p.elements.u : p.elements.t).focus(), 30);
+};
+
+/* ---------- notes pinned to Home (v33): each one is a widget of its own, on both kinds of day ----------
+   n.home marks it. Its widget is "nh_<id>" in the Home layouts; the widget list (WIDGETS) gets an entry for each pinned
+   note every time Home is laid out (nhSync, called by homeW), so a note deleted elsewhere just drops off, and comes back
+   if that's undone. Taking the widget off Home (edit mode, or its ✕) unpins the note; the note itself stays in Notes. */
+const nhId = n => 'nh_' + n.id;
+const nhParts = () => (S.pnotes || []).filter(n => n.home).map(nhId);
+const nhIcon = n => isInk(n) ? 'pen' : isCode(n) ? 'code' : 'note';
+function nhSync() {
+  const on = new Set();
+  for (const n of S.pnotes || []) {
+    if (!n.home) continue; const id = nhId(n), t = ntitle(n); on.add(id);
+    WIDGETS[id] = { p: id, tone: n.c || '#FFD60A', ic: nhIcon(n), n: [`Note · ${t}`, `Nota · ${t}`], d: ['A note pinned to Home', 'Una nota fijada en Inicio'], size: 'm', sizes: ['s', 'm', 'l', 'xl', 'f'], note: n.id };
+    P[id] ||= () => nhCard(id.slice(3));
+  }
+  for (const k of Object.keys(WIDGETS)) if (k.startsWith('nh_') && !on.has(k)) delete WIDGETS[k];
+}
+function nhCard(id) {
+  const n = S.pnotes.find(x => x.id === id); if (!n) return `<div class="card" data-part="nh_${id}" hidden></div>`;
+  const body = isInk(n) ? `<div class="inkpv">${inkThumb(n)}</div>`
+    : isCode(n) ? (n.b ? `<pre class="ncdb">${n.b.split('\n').slice(0, 14).map(l => `<div class="cl">${codeLine(l, true)}</div>`).join('')}</pre>` : '')
+    : n.b ? noteBody(n.b, n.id) : '';
+  return `<div class="card nhw${n.c ? ' col' : ''}" data-part="nh_${n.id}" style="${n.c ? `--nc:${n.c}` : ''}">
+    <div class="ch"><h3>${ic(nhIcon(n), 17)}<span class="nhh">${n.t ? richText(n.t) : esc(ntitle(n))}</span></h3><span class="r">
+      <button class="btn sm ic ghost" data-a="pnOpen" data-id="${n.id}" aria-label="${L('Open the note', 'Abrir la nota')}" title="${L('Open the note', 'Abrir la nota')}">${ic('edit', 15)}</button>
+      <button class="btn sm ic ghost" data-a="pnHome" data-id="${n.id}" aria-label="${L('Take it off Home', 'Quitar de Inicio')}" title="${L('Take it off Home (the note stays in Notes)', 'Quitar de Inicio (la nota sigue en Notas)')}">${ic('x', 15)}</button></span></div>
+    <div class="nhb" data-a="pnOpen" data-id="${n.id}">${body || `<span class="faint">${L('Empty note', 'Nota vacía')}</span>`}</div></div>`;
+}
+const nhBtn = n => `<button class="btn sm ic ghost nhome${n.home ? ' on' : ''}" data-a="pnHome" data-id="${n.id}" aria-pressed="${!!n.home}" aria-label="${n.home ? L('Take it off Home', 'Quitar de Inicio') : L('Pin to Home', 'Fijar en Inicio')}" title="${n.home ? L('On Home — tap to take it off', 'En Inicio: toca para quitarla') : L('Pin to Home, as a widget of its own', 'Fijar en Inicio, como un widget propio')}">${ic('home', 15)}</button>`;
+function pnHomeSet(n, on) {
+  n.home = on; nhSync();
+  for (const mode of ['work', 'free']) {
+    const l = homeW(mode).filter(w => w.id !== nhId(n));
+    if (on) l.splice(Math.min(1, l.length), 0, { id: nhId(n), size: 'm' });        // right under the first widget
+    setHome(l, mode);
+  }
+}
+A.pnHome = el => {
+  const n = S.pnotes.find(x => x.id === el.dataset.id); if (!n) return;
+  snapshot(); pnHomeSet(n, !n.home); save();
+  const b = $('#modal .nhb-ed'); if (b) { b.classList.toggle('on', !!n.home); b.setAttribute('aria-pressed', !!n.home); b.title = n.home ? L('On Home — tap to take it off', 'En Inicio: toca para quitarla') : L('Pin to Home, as a widget of its own', 'Fijar en Inicio, como un widget propio'); pop(b); }
+  if (cur === 'home') rehome(); else notesRefresh(cur === 'notes');
+  toast(n.home ? L('Pinned to Home', 'Fijada en Inicio') : L('Taken off Home', 'Quitada de Inicio'), 'home', { undo: true });
+};
+
+
 /* ---------- the note editor (with its reminder row) ---------- */
 function openPNote(id, fresh) {
   const n = S.pnotes.find(x => x.id === id); if (!n) return;
@@ -108,21 +212,26 @@ function openPNote(id, fresh) {
   closeOverlays(); U.pnEd = id;
   const m = document.createElement('div'); m.id = 'modal'; m.className = 'glass wide pned' + (n.c ? ' col' : ''); m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', L('Note', 'Nota'));
   if (n.c) m.style.setProperty('--nc', n.c);
-  m.innerHTML = `<input class="pnt" id="pnT" placeholder="${L('Title', 'Título')}" maxlength="120" value="${esc(n.t)}" autocomplete="off">
+  m.innerHTML = `<input class="pnt" id="pnT" placeholder="${L('Title', 'Título')}" maxlength="600" value="${esc(n.t)}" autocomplete="off">
+    <div class="pnlinks" id="pnLinks" hidden></div>
     ${pnEditorBody(n)}<input type="file" id="pnFile" accept="image/*" multiple hidden>
-    <div class="pnf"><div class="ncols" role="radiogroup" aria-label="${L('Colour', 'Color')}">${NCOLS.map(c => `<button type="button" role="radio" aria-checked="${n.c === c}" data-a="pnCol" data-c="${c}" class="${n.c === c ? 'on' : ''}${c ? '' : ' none'}" style="${c ? `background:${c}` : ''}" aria-label="${c || L('No colour', 'Sin color')}"></button>`).join('')}</div>
+    <div class="pnf"><div class="pnfl"><div class="ncols" role="radiogroup" aria-label="${L('Colour', 'Color')}">${NCOLS.map(c => `<button type="button" role="radio" aria-checked="${n.c === c}" data-a="pnCol" data-c="${c}" class="${n.c === c ? 'on' : ''}${c ? '' : ' none'}" style="${c ? `background:${c}` : ''}" aria-label="${c || L('No colour', 'Sin color')}"></button>`).join('')}</div>
       <button type="button" class="btn sm ghost pnadd" data-a="pnImgAdd" title="${L('Add a photo or a screenshot where the cursor is (you can also paste or drop it)', 'Añade una foto o una captura donde está el cursor (también puedes pegarla o soltarla)')}">${ic('img', 16)}<span>${L('Photo', 'Foto')}</span></button>
-      <span class="sp"></span><span class="faint pnsv" id="pnSv"></span>
+      <button type="button" class="btn sm ghost pnadd" data-a="pnLink" title="${L('Add a link with the text you choose — e.g. “SAP NOTE” (or paste an address over a selected word)', 'Añade un enlace con el texto que quieras, p. ej. «SAP NOTE» (o pega una dirección encima de una palabra seleccionada)')}">${ic('link', 16)}<span>${L('Link', 'Enlace')}</span></button></div>
+      <div class="pnfa"><span class="faint pnsv" id="pnSv"></span>
       <button class="btn sm ghost${hasRem(n) ? ' on' : ''}" data-a="edRemTog" id="edRemBtn" title="${L('Remind me — adds it to your agenda', 'Recuérdamelo: la añade a tu agenda')}">${ic('bell', 16)}<span>${hasRem(n) ? esc(remWhen(n)) : L('Remind me', 'Recuérdamelo')}</span></button>
+      <button class="btn sm ic ghost nhb-ed${n.home ? ' on' : ''}" data-a="pnHome" data-id="${n.id}" aria-pressed="${!!n.home}" aria-label="${L('Pin to Home', 'Fijar en Inicio')}" title="${n.home ? L('On Home — tap to take it off', 'En Inicio: toca para quitarla') : L('Pin to Home, as a widget of its own', 'Fijar en Inicio, como un widget propio')}">${ic('home', 16)}</button>
       <button class="btn sm ic ghost${n.pin ? ' on' : ''}" data-a="pnPinEd" aria-pressed="${n.pin}" aria-label="${L('Pin', 'Fijar')}" title="${L('Pin to the top', 'Fijar arriba')}">${ic('pin', 16)}</button>
       <button class="btn sm ic ghost danger" data-a="pnDel" aria-label="${L('Delete note', 'Borrar nota')}" title="${L('Delete note', 'Borrar nota')}">${ic('trash', 16)}</button>
-      <button class="btn sm pri" data-a="closeModal">${L('Done', 'Listo')}</button></div>`;
+      <button class="btn sm pri" data-a="closeModal">${L('Done', 'Listo')}</button></div></div>`;
   document.body.appendChild(m); scrim(closeModal);
   if (typeof pushFocus === 'function') pushFocus(m, trigger);
   const T = $('#pnT', m), BX = $('#pnBx', m);
   const flash = () => { const sv = $('#pnSv'); if (sv) { sv.textContent = L('Saved', 'Guardado'); clearTimeout(sv._t); sv._t = setTimeout(() => { sv.textContent = ''; }, 1400); } };
-  const sync = () => { n.t = T.value; n.b = pnSerial(BX); n.at = Date.now(); save(); flash(); };
-  T.oninput = sync; pnWire(BX, sync);
+  const sync = () => { n.t = T.value; n.b = pnSerial(BX); n.at = Date.now(); save(); flash(); pnLinksBar(n); };
+  T.oninput = sync; pnWire(BX, sync); pnLinksBar(n);
+  m.addEventListener('focusin', e => { if (e.target === T || e.target.matches?.('#pnBx textarea')) U.pnField = e.target; });
+  T.onpaste = e => urlPaste(e, T);
   $('#pnFile', m).onchange = e => pnAddFiles(e.target.files);
   T.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('textarea', BX).focus(); } };
   m._onClose = () => {

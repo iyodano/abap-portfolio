@@ -197,7 +197,8 @@ function pnWire(bx, sync) {
   bx.addEventListener('focusin', e => { if (e.target.matches('textarea')) { bx._last = e.target; $$('.pnimg.sel', bx).forEach(f => f.classList.remove('sel')); } });
   bx.addEventListener('input', e => { if (e.target.matches('textarea')) { autoB(e.target); sync(); } });
   bx.addEventListener('paste', e => {
-    const files = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type)); if (!files.length || !e.target.matches('textarea')) return;
+    const files = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type)); if (!e.target.matches('textarea')) return;
+    if (!files.length) { if (typeof urlPaste === 'function') urlPaste(e, e.target); return; }   // v33: an address pasted over words makes a link
     e.preventDefault(); pnAddFiles(files, { ta: e.target, s: e.target.selectionStart, e: e.target.selectionEnd });
   });
   bx.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) { e.preventDefault(); bx.classList.add('drop'); } });

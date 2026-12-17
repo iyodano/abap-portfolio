@@ -70,9 +70,9 @@ function inkThumb(n) {
   INK_TH.set(n.id, { k: key, h: html }); return html;
 }
 const inkCard = n => `<article class="nt nink${n.c ? ' col' : ''}" style="${n.c ? `--nc:${n.c}` : ''}" data-a="pnOpen" data-id="${n.id}" data-flip="n-${n.id}"><button class="hitb" data-a="pnOpen" data-id="${n.id}">${L('Open note', 'Abrir nota')}: ${esc(ntitle(n))}</button>
-  ${n.t ? `<h4>${esc(n.t)}</h4>` : ''}<div class="inkpv">${inkThumb(n)}</div>
+  ${n.t ? `<h4>${richText(n.t)}</h4>` : ''}<div class="inkpv">${inkThumb(n)}</div>
   <div class="nfo"><span>${L('Handwritten', 'A mano')} · ${ago(n.at)}</span><span class="sp"></span>
-    <button class="btn sm ic ghost npin${n.pin ? ' on' : ''}" data-a="pnPin" data-id="${n.id}" aria-label="${n.pin ? L('Unpin', 'Desfijar') : L('Pin', 'Fijar')}" title="${n.pin ? L('Unpin', 'Desfijar') : L('Pin to the top', 'Fijar arriba')}">${ic('pin', 15)}</button></div></article>`;
+    ${nhBtn(n)}<button class="btn sm ic ghost npin${n.pin ? ' on' : ''}" data-a="pnPin" data-id="${n.id}" aria-label="${n.pin ? L('Unpin', 'Desfijar') : L('Pin', 'Fijar')}" title="${n.pin ? L('Unpin', 'Desfijar') : L('Pin to the top', 'Fijar arriba')}">${ic('pin', 15)}</button></div></article>`;
 
 /* ---------- the editor ---------- */
 const inkPref = (k, d) => { try { const v = localStorage.getItem('dp.ink.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };

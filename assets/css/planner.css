@@ -2070,7 +2070,7 @@ button.pk-tt:hover{background:var(--fill)}
   #modal{width:calc(100vw - 20px);max-height:calc(100dvh - 24px);padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-radius:22px}
   #modal.wide{width:calc(100vw - 20px)}
   .pnf{flex-wrap:wrap;row-gap:8px}
-  .pnf .ncols{flex:1 1 100%}
+  .pnf .pnfl{flex:1 1 100%}
 
   /* Finance period bar on mobile */
   .fper-seg{width:100%;display:flex}
@@ -2119,7 +2119,7 @@ button.pk-tt:hover{background:var(--fill)}
 }
 
 /* Tickets en el PC: «Hecho» vuelve a la misma línea que el cronómetro */
-@media (min-width:761px){.tk .ft{flex-wrap:nowrap;gap:6px}.tk .ft .timer{min-width:0}}
+@media (min-width:761px){.tk .ft{gap:6px}}
 /* Mes del Planificador en el móvil: sin el icono del título, el mes y sus flechas vuelven a caber en una línea */
 @media (max-width:760px){[data-part="mgrid"]>.ch>h3>svg:first-child{display:none}}
 
@@ -2147,7 +2147,7 @@ button.pk-tt:hover{background:var(--fill)}
    a second line on the right, instead of running over the clock or the age */
 .tk{container:tk/inline-size}
 .tk .code{white-space:nowrap;flex:none}
-@container tk (max-width:240px){.tk .ft{flex-wrap:wrap;justify-content:flex-end;row-gap:8px}}
+/* v33: the buttons are one group (.fta) on the right; if the time and they don't fit on one line, the group goes under it */
 /* Settings: "Accent colour" goes above its swatches when the card is too narrow for both */
 .sr:has(>.sw){flex-wrap:wrap}
 .sr:has(>.sw)>.k{flex:1 0 140px}
@@ -2406,3 +2406,52 @@ html.dhold body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:
 .attadd:hover,.attb.drop .attadd{border-color:var(--acc);color:var(--ink);background:rgba(var(--acc-rgb),.08)}
 .txim{display:inline-flex;align-items:center;gap:2px;margin-left:8px;color:var(--ink2);font-weight:550}
 @media (max-width:420px){.nquick .nqk span{display:none}.nquick .nqk{padding:0 10px}}   /* the quick note's extra buttons, icon only on narrow phones */
+
+/* ---------- v33: ticket card footer — the time never sits under the buttons ---------- */
+.tk .ft{flex-wrap:wrap;row-gap:8px}
+.tk .ft .fta{margin-left:auto;display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex:0 1 auto;max-width:100%}
+.tk .ft .when,.tk .ft .timer{flex:0 1 auto;min-width:0;max-width:100%}
+.tk .ft .when{overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- v33: links in notes, and notes pinned to Home ---------- */
+.nlk{color:#8fc4ff;text-decoration:underline;text-decoration-color:rgba(143,196,255,.45);text-underline-offset:2px;text-decoration-thickness:1.5px;overflow-wrap:anywhere;cursor:pointer;transition:color .15s,text-decoration-color .15s}
+.nlk:hover{color:#bfdcff;text-decoration-color:currentColor}
+.nt h4 .nlk,.nhw .nhh .nlk{text-decoration-thickness:1.5px}
+.pnlinks{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
+.nlchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:550;color:#cfe5ff;text-decoration:none;background:rgba(10,132,255,.14);box-shadow:inset 0 0 0 1px rgba(100,170,255,.3);transition:background .15s}
+.nlchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.nlchip:hover{background:rgba(10,132,255,.24)}
+.pnlk{position:absolute;z-index:3;left:18px;right:18px;bottom:74px;display:grid;grid-template-columns:1fr 1.6fr;gap:10px 12px;padding:14px;border-radius:16px;background:rgba(22,24,30,.97);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 24px 60px -20px rgba(0,0,0,.9)}
+.pnlk>b{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:14px}
+.pnlk>b small{font-weight:500;color:var(--ink3);font-size:12px}
+.pnlk .f{display:grid;gap:5px;font-size:12px;color:var(--ink3)}
+.pnlk .row{grid-column:1/-1;display:flex;gap:8px;align-items:center}
+@media (max-width:760px){.pnlk{grid-template-columns:1fr;left:12px;right:12px;bottom:64px}}
+/* on the note cards: the Home button */
+.nt .nhome.on,.pned .nhb-ed.on{color:var(--acc)}
+/* a note pinned to Home */
+.nhw .ch h3{min-width:0}
+.nhw .nhh{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nhw.col{box-shadow:inset 0 3px 0 var(--nc),var(--card-sh,0 0 0 transparent)}
+.nhw .nhb{position:relative;cursor:pointer;font-size:14px;line-height:1.5;color:var(--ink2);max-height:360px;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 310px,transparent 360px);mask-image:linear-gradient(180deg,#000 310px,transparent 360px)}
+.nhw .nhb .nl{min-height:1.5em}
+.nhw .nhb .nim{margin:6px 0;border-radius:10px;overflow:hidden}
+.nhw .nhb .nim img{display:block;width:100%;height:auto;max-height:200px;object-fit:cover;object-position:top}
+.nhw .nhb .inkpv{border-radius:10px;overflow:hidden;background:#15171d}
+.nhw .nhb .ncdb{margin:0;font-size:12px}
+.nhw.w-s .nhb{max-height:220px;-webkit-mask-image:linear-gradient(180deg,#000 170px,transparent 220px);mask-image:linear-gradient(180deg,#000 170px,transparent 220px)}
+.pnlinks[hidden]{display:none}
+.nhw .nhb .nl{white-space:pre-wrap}
+/* v33: the note editor's footer in two groups — colours and what you can add on the left, the rest on the right; when
+   they don't fit on one line the right group goes under, to the right, instead of squeezing the colours */
+.pnf{flex-wrap:wrap;row-gap:8px}
+.pnf .pnfl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.pnf .pnfa{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.pnf .pnfl .ncols{flex:none}
+@media (max-width:760px){.pnf .pnfl .ncols{flex:1 1 100%}}
+/* v33: on a narrow note card (two columns on a phone) the Home button only shows when the note is on Home — it's always
+   in the editor — so the time keeps its room; if it still doesn't fit it ends in "…" */
+.nt{container:nt/inline-size}
+.nt .nfo>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt .nfo .nhm{display:none;vertical-align:-2px;margin-right:4px;color:var(--acc)}
+@container nt (max-width:230px){.nt .nhome{display:none}.nt .nfo .nhm{display:inline-flex}}   /* narrow: a little house by the time says it's on Home; the button is in the editor */

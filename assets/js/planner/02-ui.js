@@ -146,6 +146,7 @@ function morph(a, b) {
   return a;
 }
 function refresh(...names) {
+  if (names.includes('pnw') && typeof nhParts === 'function') names.push(...nhParts());   // v33: the notes pinned to Home follow the notes
   const fid = document.activeElement?.id; const segs = segMemory(); let hit = false;
   for (const n of names) {
     for (const el of $$(`[data-part="${n}"]`)) {
@@ -837,6 +838,7 @@ function progValue(kind) {
 function bindGlobal() {
   addEventListener('click', e => {
     const g = e.target.closest('[data-go]'); if (g) { if (g.classList.contains('rb')) ripple(g, e); go(g.dataset.go, g.dataset.force ? { force: true } : {}); return; }
+    if (e.target.closest('a.nlk, a.nlchip')) return;           // v33: a link in a note opens (in a new tab), it doesn't open the note
     const a = e.target.closest('[data-a]'); if (a && A[a.dataset.a]) A[a.dataset.a](a, e);
   });
   addEventListener('change', e => { const a = e.target.closest('[data-ch]'); if (a && CH[a.dataset.ch]) CH[a.dataset.ch](a, e); });
