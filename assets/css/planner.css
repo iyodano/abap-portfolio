@@ -2455,3 +2455,66 @@ html.dhold body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:
 .nt .nfo>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nt .nfo .nhm{display:none;vertical-align:-2px;margin-right:4px;color:var(--acc)}
 @container nt (max-width:230px){.nt .nhome{display:none}.nt .nfo .nhm{display:inline-flex}}   /* narrow: a little house by the time says it's on Home; the button is in the editor */
+
+/* ===== v34: investments, a section of Savings (21-invest.js) ===== */
+.inv .ch .r{flex-wrap:wrap;justify-content:flex-end}
+.invtop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.invk{display:grid;gap:3px;align-content:start;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--stroke);min-width:0}
+.invk>span{font-size:12.5px;color:var(--ink3);font-weight:550}
+.invk>b{font-size:clamp(19px,1.9vw,24px);font-weight:650;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.invk>b.faint{color:var(--ink4)}
+.invk>small{font-size:12.5px;color:var(--ink3);line-height:1.35}
+.invg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.invb{position:relative;display:grid;gap:3px;align-content:start;padding:12px 12px 14px 14px;border-radius:16px;cursor:pointer;min-width:0;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--c) 11%,transparent),transparent 62%),rgba(255,255,255,.025);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 24%,var(--stroke));transition:box-shadow .2s,transform .2s var(--ease)}
+.invb:hover{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 50%,transparent)}
+.invb:active{transform:scale(.985)}
+.invb:has(>.hitb:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.invb .t{display:flex;align-items:center;gap:10px;min-width:0}
+.invb .ci,.invr .ci{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:9px;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 32%,transparent)}
+.invb .nm{flex:1;min-width:0;font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.invb .t .btn{margin:-4px -4px -4px 0}
+.invb .v{font-size:23px;font-weight:650;letter-spacing:-.02em;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.invb .gn{font-size:13.5px;font-weight:620;font-variant-numeric:tabular-nums}
+.invb .gn span{font-weight:500;opacity:.85}
+.invb .s{font-size:12.5px;color:var(--ink3);line-height:1.4}
+.invch{margin-top:18px}
+.invchh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.invchh b{font-size:13.5px;font-weight:600;color:var(--ink2)}
+.legend i.dash{width:14px;height:0;border-radius:0;border-top:2px dashed rgba(255,255,255,.45);margin-left:8px}
+.invsv{position:relative;height:150px;overflow:hidden}
+.invsv svg{position:absolute;inset:0;width:100%;height:100%}
+.invhit i{position:absolute;top:0;bottom:0}
+.invhit i:hover{background:linear-gradient(transparent,rgba(255,255,255,.06))}
+.invx{position:relative;height:16px;margin-top:6px;font-size:11.5px;color:var(--ink3)}
+.invx span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.invx span:first-child{transform:none}.invx span:last-child{transform:translateX(-100%)}
+.invch0{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;color:var(--ink3)}
+.invkd .chip{height:32px;padding:0 11px;font-size:13.5px;gap:7px}
+/* the month close */
+.invrs{display:grid;gap:8px}
+.invr{display:grid;grid-template-columns:30px minmax(0,1fr) 196px;align-items:center;gap:6px 12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--stroke)}
+.invr .nm{min-width:0;display:grid;gap:2px}
+.invr .nm b{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.invr .nm small{font-size:12px;color:var(--ink3);line-height:1.35}
+.invr .in{text-align:right;font-variant-numeric:tabular-nums}
+.invr .invd{grid-column:2/-1;justify-self:end;font-size:12.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.invr .invd:empty{display:none}
+.invsum{display:flex;justify-content:space-between;align-items:baseline;padding:6px 12px 0;font-size:14px;color:var(--ink2)}
+.invsum b{font-size:20px;font-weight:650;color:var(--ink)}
+/* a dot on Finance and on its Savings tab while the close is waiting */
+.invdot.rbadge{min-width:0;width:9px;height:9px;padding:0;top:7px;right:7px;background:var(--acc)}
+.seg .invdot.rbadge{top:4px;right:4px}
+@media (max-width:900px){.invtop{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){#rail .invdot.rbadge{top:6px;right:calc(50% - 15px)}}
+@media (max-width:520px){.invr{grid-template-columns:30px minmax(0,1fr)}.invr .invin{grid-column:1/-1}.invx span:nth-child(even):not(:last-child){display:none}
+  /* phones: each block is a compact row — name and what you put in on the left, worth and gain on the right */
+  .invg{grid-template-columns:minmax(0,1fr);gap:8px}
+  .invb{grid-template-columns:30px minmax(0,1fr) auto auto;grid-template-areas:"i n v m" "i s g m";column-gap:10px;row-gap:2px;align-items:center;padding:10px 6px 10px 12px}
+  .invb .t{display:contents}.invb .ci{grid-area:i}.invb .nm{grid-area:n}.invb .t .btn{grid-area:m;margin:0}
+  .invb .v{grid-area:v;font-size:17px;margin:0;justify-self:end}.invb .gn{grid-area:g;justify-self:end;font-size:12.5px;white-space:nowrap}
+  .invb .s{grid-area:s;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.invb .sx{display:none}}
+.invin{display:flex;gap:6px;align-items:center;min-width:0}
+.invin .in{flex:1;min-width:0}
+.invin .invpm{flex:none;width:38px;height:38px;padding:0;justify-content:center;font-weight:650;font-size:14px}
+.invin .invpm[aria-pressed="true"]{color:var(--acc);background:rgba(var(--acc-rgb),.14);box-shadow:inset 0 0 0 1px rgba(var(--acc-rgb),.5)}

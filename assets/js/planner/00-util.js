@@ -90,6 +90,8 @@ const IC = {
   down: '<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/>', upl: '<path d="M12 15.5V4.5m0 0L7.5 9M12 4.5 16.5 9M5 19.5h14"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
   trend: '<path d="m3.5 16.5 5.5-5.5 4 4 7.5-7.5M15 7.5h5.5V13"/>',
+  bank: '<path d="M3.5 9 12 4.5 20.5 9M5.5 10.5v7M10 10.5v7M14 10.5v7M18.5 10.5v7M3.5 20h17"/>',
+  candles: '<path d="M8 3.5v3.5M8 16v4.5M16 5.5v3M16 15.5v3"/><rect x="5.5" y="7" width="5" height="9" rx="1.2"/><rect x="13.5" y="8.5" width="5" height="7" rx="1.2"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
   moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
   cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.5 11a3.75 3.75 0 0 0 .5 7.5z"/>',

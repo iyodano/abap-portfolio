@@ -82,7 +82,7 @@ function shell() {
 function updateRail(instant) {
   const pill = $('#rail .pill');
   const target = $$(`#rail [data-go="${cur}"]`).find(b => b.classList.contains('rb') && b.offsetParent);
-  $$('#rail .rb').forEach(b => { const on = b.dataset.go === cur; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); remBadge();
+  $$('#rail .rb').forEach(b => { const on = b.dataset.go === cur; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); remBadge(); if (typeof invBadge === 'function') invBadge();
   document.documentElement.style.setProperty('--ptone', PTONE[cur] || 'var(--acc)');
   pill.style.opacity = target ? 1 : 0;
   if (target) slidePill(pill, target, innerWidth <= 760 ? 'x' : 'y', instant);

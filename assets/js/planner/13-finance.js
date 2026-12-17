@@ -8,10 +8,10 @@ PAGES.finance = {
   t: 'Finance', es: 'Finanzas', ic: 'wallet',
   render() {
     const tab = U.ftab === 'savings' || U.ftab === 'fixed' ? U.ftab : 'money';
-    const tabs = `<div class="toolbar" data-in><div class="seg" id="segFtab"><button class="${tab === 'money' ? 'on' : ''}" data-a="fTab" data-v="money">${ic('wallet', 16)}${L('Spending', 'Gastos')}</button><button class="${tab === 'savings' ? 'on' : ''}" data-a="fTab" data-v="savings">${ic('coins', 16)}${L('Savings', 'Ahorros')}</button><button class="${tab === 'fixed' ? 'on' : ''}" data-a="fTab" data-v="fixed">${ic('repeat', 16)}${L('Fixed', 'Fijos')}</button></div></div>`;
+    const tabs = `<div class="toolbar" data-in><div class="seg" id="segFtab"><button class="${tab === 'money' ? 'on' : ''}" data-a="fTab" data-v="money">${ic('wallet', 16)}${L('Spending', 'Gastos')}</button><button class="${tab === 'savings' ? 'on' : ''}" data-a="fTab" data-v="savings">${ic('coins', 16)}${L('Savings', 'Ahorros')}${invNag() ? '<span class="invdot rbadge" aria-hidden="true"></span>' : ''}</button><button class="${tab === 'fixed' ? 'on' : ''}" data-a="fTab" data-v="fixed">${ic('repeat', 16)}${L('Fixed', 'Fijos')}</button></div></div>`;
     if (tab === 'fixed') return `${P.rhead()}${tabs}<div class="g">${P.rkpi()}${P.rlist()}<div class="s4 rside">${P.rnext()}${P.rcats()}</div></div>`;
-    if (tab === 'savings') return `${P.shead()}${tabs}<div class="g">${P.skpi()}</div><div data-part="sgrid" class="g" style="margin-top:16px">${sgridInner()}</div><div class="g" style="margin-top:16px">${P.shist()}</div>`;
-    return `${P.fhead()}${tabs}${P.fhint()}<div class="g">${P.fkpi()}${P.pace()}${P.cats()}${P.txlist()}<div class="s4" style="display:grid;gap:16px;align-content:start">${P.txform()}${P.fixsnap()}${P.fcycle()}${P.m6()}${P.budget()}</div></div>`;
+    if (tab === 'savings') return `${P.shead()}${tabs}${P.invdue()}<div class="g">${P.skpi()}</div><div data-part="sgrid" class="g" style="margin-top:16px">${sgridInner()}</div><div class="g" style="margin-top:16px">${P.inv()}${P.shist()}</div>`;
+    return `${P.fhead()}${tabs}${P.fhint()}${P.invdue()}<div class="g">${P.fkpi()}${P.pace()}${P.cats()}${P.txlist()}<div class="s4" style="display:grid;gap:16px;align-content:start">${P.txform()}${P.fixsnap()}${P.fcycle()}${P.m6()}${P.budget()}</div></div>`;
   },
 };
 const isCurP = p => tkey() >= p.s && tkey() < p.e;
@@ -103,10 +103,11 @@ CH.txc = el => { U.txc = el.value; refresh('cats', 'txlist'); };
 const financeParts = () => ['fhead', 'fkpi', 'pace', 'cats', 'txlist', 'm6', 'money', 'fixsnap'];
 /* a transfer to or from savings, in the list of transactions */
 function svRow(t) {
-  const g = S.savings.find(x => x.id === t.goal), c = g?.c || '#64D2FF', inn = t.amt >= 0;
-  return `<div class="tx sav" data-flip="${t.id}" data-a="txEdit" data-id="${t.id}" title="${L('Edit', 'Editar')}"><button class="hitb" data-a="txEdit" data-id="${t.id}">${L('Edit', 'Editar')}: ${inn ? L('To savings', 'A ahorro') : L('From savings', 'Desde ahorro')}</button><span class="ci" style="background:${c}22;color:${c};box-shadow:inset 0 0 0 1px ${c}44">${ic('coins', 16)}</span><div class="nm"><div>${inn ? L('To savings', 'A ahorro') : L('From savings', 'Desde ahorro')} · ${esc(g?.n || t.note || '')}</div><small>${L('Not spending', 'No es gasto')}</small></div><span class="am sav" style="color:${c}">${inn ? '→ ' : '← '}${money(Math.abs(t.amt), 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`;
+  const g = t.inv ? invB(t.inv) : S.savings.find(x => x.id === t.goal), c = g?.c || '#64D2FF', inn = t.amt >= 0;
+  const lab = t.inv ? (inn ? L('To investments', 'A inversión') : L('From investments', 'Desde inversión')) : inn ? L('To savings', 'A ahorro') : L('From savings', 'Desde ahorro');   // v34: or into an investment block
+  return `<div class="tx sav" data-flip="${t.id}" data-a="txEdit" data-id="${t.id}" title="${L('Edit', 'Editar')}"><button class="hitb" data-a="txEdit" data-id="${t.id}">${L('Edit', 'Editar')}: ${lab}</button><span class="ci" style="background:${c}22;color:${c};box-shadow:inset 0 0 0 1px ${c}44">${ic(t.inv ? 'trend' : 'coins', 16)}</span><div class="nm"><div>${lab} · ${esc(g?.n || t.note || '')}</div><small>${L('Not spending', 'No es gasto')}</small></div><span class="am sav" style="color:${c}">${inn ? '→ ' : '← '}${money(Math.abs(t.amt), 2)}</span><button class="btn sm ic ghost del" data-a="txDel" data-id="${t.id}" aria-label="${L('Delete', 'Borrar')}">${ic('trash', 15)}</button></div>`;
 }
-A.txDel = el => { snapshot(); const t = S.tx.find(x => x.id === el.dataset.id); S.tx = S.tx.filter(x => x !== t); const sb = t?.sub && S.subs.find(x => x.id === t.sub); if (sb && t.sk && !(sb.skip ||= []).includes(t.sk)) sb.skip.push(t.sk); if (t?.type === 'sav') { const g = S.savings.find(x => x.id === t.goal); if (g) g.hist = g.hist.filter(h => h.tx !== t.id); } save(); flip(document.body, () => refresh(...financeParts(), ...svParts())); toast(t?.type === 'sav' ? L('Transfer undone — the money is available again', 'Traspaso deshecho: el dinero vuelve a estar disponible') : L('Transaction deleted', 'Movimiento borrado'), 'trash', { undo: true }); };
+A.txDel = el => { snapshot(); const t = S.tx.find(x => x.id === el.dataset.id); S.tx = S.tx.filter(x => x !== t); const sb = t?.sub && S.subs.find(x => x.id === t.sub); if (sb && t.sk && !(sb.skip ||= []).includes(t.sk)) sb.skip.push(t.sk); if (t?.type === 'sav') { const g = S.savings.find(x => x.id === t.goal); if (g) g.hist = g.hist.filter(h => h.tx !== t.id); const b = t.inv && invB(t.inv); if (b) b.log = b.log.filter(e => e.tx !== t.id); } save(); flip(document.body, () => refresh(...financeParts(), ...svParts())); toast(t?.type === 'sav' ? L('Transfer undone — the money is available again', 'Traspaso deshecho: el dinero vuelve a estar disponible') : L('Transaction deleted', 'Movimiento borrado'), 'trash', { undo: true }); };
 const catOptions = (type, sel) => (type === 'inc' ? INC : EXP).map(c => `<option value="${c.k}"${c.k === sel ? ' selected' : ''}>${nm(c)}</option>`).join('');
 const parseAmt = v => parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.'));
 function txFields(type, date, t) {
@@ -159,15 +160,20 @@ function savEditModal(t, del) {
   modal(out ? L('Edit withdrawal from savings', 'Editar retirada de ahorro') : L('Edit transfer to savings', 'Editar traspaso a ahorro'), `
     <div class="grid2"><label class="f">${L('Amount', 'Importe')}<input class="in" name="amt" inputmode="decimal" required autocomplete="off" value="${String(Math.abs(t.amt)).replace('.', LOC.startsWith('es') ? ',' : '.')}"></label>
     <label class="f">${L('Date', 'Fecha')}<input class="in" type="date" name="date" value="${t.date}"></label></div>
-    <label class="f">${out ? L('From', 'Desde') : L('Into', 'A la meta')}<select class="in" name="goal">${S.savings.map(g => `<option value="${g.id}"${g.id === t.goal ? ' selected' : ''}>${esc(g.n)}</option>`).join('')}</select></label>`, {
+    <label class="f">${out ? L('From', 'Desde') : L('Into', 'A la meta')}<select class="in" name="goal">${S.savings.map(g => `<option value="${g.id}"${!t.inv && g.id === t.goal ? ' selected' : ''}>${esc(g.n)}</option>`).join('')}${invOpts(t.inv)}</select></label>`, {
     submit: L('Save', 'Guardar'), extra: del,
     onSubmit: (v, f) => {
       const a = parseAmt(v.amt); if (!(a > 0)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0'));
+      const amt = Math.round(a * 100) / 100 * (out ? -1 : 1), ib = String(v.goal).startsWith('i:') && invB(v.goal.slice(2));
+      if (ib && v.date && v.date < ib.at) return fieldErr(f.date, L('Before you added that block', 'Es antes de añadir ese bloque'));
       snapshot();
-      const was = S.savings.find(g => g.id === t.goal), to = S.savings.find(g => g.id === v.goal) || was, amt = Math.round(a * 100) / 100 * (out ? -1 : 1);
+      const was = !t.inv && S.savings.find(g => g.id === t.goal), wasB = t.inv && invB(t.inv), to = ib ? null : S.savings.find(g => g.id === v.goal) || was || null;
       if (was) was.hist = was.hist.filter(h => h.tx !== t.id);
-      Object.assign(t, { amt, date: v.date || t.date, goal: to?.id || t.goal, note: to?.n || t.note });
-      to?.hist.push({ d: t.date, a: amt, tx: t.id });
+      if (wasB) wasB.log = wasB.log.filter(e => e.tx !== t.id);
+      Object.assign(t, { amt, date: v.date || t.date });
+      if (ib) { delete t.goal; Object.assign(t, { inv: ib.id, note: ib.n }); ib.log.push({ d: t.date, a: amt, tx: t.id }); }        // v34: an investment block
+      else if (to) { delete t.inv; Object.assign(t, { goal: to.id, note: to.n }); to.hist.push({ d: t.date, a: amt, tx: t.id }); }
+      else if (wasB) wasB.log.push({ d: t.date, a: amt, tx: t.id });
       save(); moneyRefresh(); toast(L('Transfer updated', 'Traspaso actualizado'), 'check', { undo: true });
     },
   });

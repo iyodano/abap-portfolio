@@ -4,7 +4,8 @@ const monthsTo = ym => { if (!ym) return null; const [y, m] = ym.split('-').map(
 const avgMonthly = g => { const from = ymd(addMonths(today(), -3)); return sum(g.hist.filter(h => h.d >= from && h.a > 0), h => h.a) / 3; };
 P.shead = () => {
   const tot = sum(S.savings, saved), mk = ymk(today()), added = sum(S.savings.flatMap(g => g.hist).filter(h => h.d.startsWith(mk)), h => h.a), n = S.savings.length;
-  return `<div class="ph" data-part="shead"><div><h1 data-reveal>${L('Finance', 'Finanzas')}</h1><p>${L(`<b>${money(tot)}</b> saved across ${n} goal${n === 1 ? '' : 's'} · ${money(added)} added this month`, `<b>${money(tot)}</b> ahorrados en ${n} meta${n === 1 ? '' : 's'} · ${money(added)} añadidos este mes`)}</p></div>
+  const iv = S.inv.b.length ? ' · ' + L(`<b>${money(invTot().v)}</b> invested`, `<b>${money(invTot().v)}</b> en inversiones`) : '';
+  return `<div class="ph" data-part="shead"><div><h1 data-reveal>${L('Finance', 'Finanzas')}</h1><p>${L(`<b>${money(tot)}</b> saved across ${n} goal${n === 1 ? '' : 's'} · ${money(added)} added this month`, `<b>${money(tot)}</b> ahorrados en ${n} meta${n === 1 ? '' : 's'} · ${money(added)} añadidos este mes`)}${iv}</p></div>
     <div class="acts"><button class="btn" data-a="svNew">${ic('plus', 17, '', 2.2)}${L('New goal', 'Nueva meta')}</button><button class="btn pri" data-a="svMove">${ic('coins', 17)}${L('Save money', 'Ahorrar')}</button></div></div>`;
 };
 P.skpi = () => {
@@ -42,7 +43,7 @@ function svCard(g) {
       <input class="in" name="amt" id="svIn-${g.id}" inputmode="decimal" placeholder="${L('Amount', 'Importe')}" aria-label="${L('Amount', 'Importe')}"><button class="btn sm ok" name="dir" value="1">${ic('plus', 14, '', 2.2)}${L('Add', 'Añadir')}</button><button type="button" class="btn sm ghost" data-a="svWithdraw" data-id="${g.id}">${L('Withdraw', 'Retirar')}</button></form>
   </div>`;
 }
-const svParts = () => ['shead', 'skpi', 'sgrid', 'shist', 'savesnap'];
+const svParts = () => ['shead', 'skpi', 'sgrid', 'shist', 'savesnap', 'inv', 'invdue'];
 /* ---------- moving money between what you have and your savings ----------
    A transfer is a transaction { type: 'sav', cat: 'savings', amt (+ into savings, − back out), goal } plus a matching entry
    in that goal's history ({ d, a, tx }). It lowers “Available” but isn't spending: budget, categories and pace ignore it. */
@@ -73,13 +74,14 @@ function moveModal(goalId) {
     <div class="svav"><span>${L('Available now', 'Disponible ahora')}</span><b class="${av < 0 ? 'down' : ''}">${money(av, 2)}</b></div>
     <label class="f">${L('How much', 'Cuánto')} (${esc(S.profile.currency)})<input class="in" name="amt" inputmode="decimal" placeholder="100" required data-inp="svAmt" autocomplete="off"></label>
     <div class="rqp">${chips.map(([t, v]) => `<button type="button" class="chip" data-a="svChip" data-v="${v}">${t}</button>`).join('')}</div>
-    <label class="f">${L('Into', 'A la meta')}<select class="in" name="goal" data-ch="svGoal">${gs.map(g => `<option value="${g.id}"${g.id === sel ? ' selected' : ''}>${esc(g.n)} · ${money(saved(g))}${g.target ? ' / ' + money(g.target) : ''}</option>`).join('')}<option value="__new"${sel === '__new' ? ' selected' : ''}>+ ${L('New goal…', 'Nueva meta…')}</option></select></label>
+    <label class="f">${L('Into', 'A la meta')}<select class="in" name="goal" data-ch="svGoal">${gs.map(g => `<option value="${g.id}"${g.id === sel ? ' selected' : ''}>${esc(g.n)} · ${money(saved(g))}${g.target ? ' / ' + money(g.target) : ''}</option>`).join('')}${invOpts(sel.startsWith('i:') ? sel.slice(2) : '', true)}<option value="__new"${sel === '__new' ? ' selected' : ''}>+ ${L('New goal…', 'Nueva meta…')}</option></select></label>
     <label class="f${sel === '__new' ? '' : ' hide'}" id="svNewN">${L('Name of the new goal', 'Nombre de la nueva meta')}<input class="in" name="nn" maxlength="60" placeholder="${L('Savings', 'Ahorro')}"></label>
     <div class="faint" id="svLeft" style="font-size:13px">${L('It comes out of what you have available and goes into the goal. It doesn’t count as spending.', 'Sale de lo que tienes disponible y entra en la meta. No cuenta como gasto.')}</div>`, {
     submit: L('Save it', 'Pasar a ahorro'),
     onSubmit: (v, f) => {
       const a = parseFloat(String(v.amt).replace(',', '.')); if (!(a > 0)) return fieldErr(f.amt, L('Enter an amount greater than 0', 'Introduce un importe mayor que 0'));
       snapshot(); let id = v.goal;
+      if (String(id).startsWith('i:')) { const b = invMove(id.slice(2), a); if (!b) return; flip(document.body, () => refresh(...moneyParts())); invBadge(); return toast(L(`${money(a, 2)} into ${b.n} · ${money(availNow())} left available`, `${money(a, 2)} metidos en ${b.n} · te quedan ${money(availNow())} disponibles`), 'coins', { undo: true }); }   // v34
       if (id === '__new' || !id) { const g = { id: uid(), n: (v.nn || '').trim() || L('Savings', 'Ahorro'), target: 0, deadline: '', c: SWATCH[S.savings.length % SWATCH.length], hist: [] }; S.savings.push(g); id = g.id; }
       contribute(id, a, false);
     }

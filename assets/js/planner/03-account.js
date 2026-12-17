@@ -7,7 +7,7 @@ const PARTS = {
   core: ['v', 'sample', 'profile', 'work', 'gym', 'quotes', 'focus', 'seq', 'waterTarget', 'budget', 'fin', 'habits', 'home'],
   days: ['goals', 'rec', 'recDone', 'tasks', 'monthGoals', 'yearGoals', 'notes', 'habitLog', 'habitFix', 'dayMode', 'water', 'pnotes', 'rem', 'events', 'imgGone'],
   tickets: ['tickets'],
-  money: ['tx', 'savings', 'subs'],
+  money: ['tx', 'savings', 'subs', 'inv'],
   gym: ['workouts', 'weight'],
   ink: ['inks'],                 // handwritten notes (v27): a part of their own, so their strokes never crowd 'days'
 };
@@ -29,7 +29,7 @@ const metaKey = () => 'dp.sync.' + UID;
 function loadMeta() { SY.revs = {}; SY.sent = {}; try { const m = JSON.parse(localStorage.getItem(metaKey()) || '{}'); SY.revs = m.revs || {}; SY.sent = m.sent || {}; } catch { } }
 function saveMeta() { try { localStorage.setItem(metaKey(), JSON.stringify({ revs: SY.revs, sent: SY.sent })); } catch { } }
 function readGuest() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }
-const hasContent = g => !!(g && ((g.tickets || []).length || Object.keys(g.goals || {}).length || (g.tasks || []).length || (g.tx || []).length || (g.workouts || []).length || (g.savings || []).length));
+const hasContent = g => !!(g && ((g.tickets || []).length || Object.keys(g.goals || {}).length || (g.tasks || []).length || (g.tx || []).length || (g.workouts || []).length || (g.savings || []).length || (g.inv?.b || []).length));
 function dropLocalAccount() { if (!UID) return; try { localStorage.removeItem('dp.planner.u.' + UID); localStorage.removeItem(metaKey()); } catch { } SY.unwatch?.(); SY.unwatch = null; }
 
 /* ---------- status pill ---------- */

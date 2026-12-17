@@ -155,7 +155,7 @@ const DEF = () => ({
   pnotes: [], rem: [], events: [], inks: {}, imgGone: {},
   work: { view: 'queue', sort: 'priority', type: 'all', lab: 'all', labels: [], showAllDone: false, daily: 3 },
   tx: [], subs: [], budget: 1800, fin: { mode: 'month', day: 27, carry: true, hint: true },
-  savings: [],
+  savings: [], inv: { b: [], done: '' },
   workouts: [], gym: { target: 4, types: null, from: null, plan: { 1: 'Push', 2: 'Pull', 3: 'Cardio', 4: 'Legs', 5: 'Upper', 6: 'Rest', 0: 'Rest' }, times: {}, at: {}, day: {}, al: 15, fired: '', agenda: true }, weight: [],
   quotes: { custom: [], fav: [] },
   water: {}, waterTarget: 8,
@@ -183,7 +183,9 @@ function migrate(o) {
   if (!Array.isArray(out.pnotes)) out.pnotes = [];
   if (!Array.isArray(out.events)) out.events = [];
   if (!out.inks || typeof out.inks !== 'object' || Array.isArray(out.inks)) out.inks = {};
-  if (!out.imgGone || typeof out.imgGone !== 'object' || Array.isArray(out.imgGone)) out.imgGone = {};   // photos taken out of notes, deleted 3 days later (v30, 09-photos.js)   // handwritten notes' strokes (v27, 08-ink.js)
+  if (!out.imgGone || typeof out.imgGone !== 'object' || Array.isArray(out.imgGone)) out.imgGone = {};
+  if (!out.inv || typeof out.inv !== 'object' || Array.isArray(out.inv)) out.inv = { b: [], done: '' };   // investments (v34, 21-invest.js)
+  if (!Array.isArray(out.inv.b)) out.inv.b = [];   // photos taken out of notes, deleted 3 days later (v30, 09-photos.js)   // handwritten notes' strokes (v27, 08-ink.js)
   if (!out.habitFix || typeof out.habitFix !== 'object') out.habitFix = {};
   if (!out.dayMode || typeof out.dayMode !== 'object') out.dayMode = {};
   if (!Array.isArray(out.habits)) out.habits = [];
@@ -547,6 +549,7 @@ function seed() {
     { id: uid(), n: L('Trip to Japan', 'Viaje a Japón'), target: 3500, deadline: `${Y + 1}-10`, c: '#FF375F', hist: hist(8, 150) },
     { id: uid(), n: L('New laptop', 'Portátil nuevo'), target: 1800, deadline: `${Y + 1}-03`, c: '#7D7AFF', hist: hist(6, 130, 10) }];
   { const ef = S.savings[0], id = uid(); S.tx.push({ id, date: tkey(), type: 'sav', cat: 'savings', amt: 200, note: ef.n, goal: ef.id }); ef.hist.push({ d: tkey(), a: 200, tx: id }); }   // one transfer, to show how it works
+  invSample(T);
   // gym
   const X = (en, es) => L(en, es);
   const EX = {
@@ -567,7 +570,7 @@ function seed() {
 }
 function clearSample() {
   snapshot();
-  Object.assign(S, { goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, habitFix: {}, dayMode: {}, tickets: [], tx: [], subs: [], savings: [], workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], inks: {}, imgGone: {}, sample: false });
+  Object.assign(S, { goals: {}, rec: [], recDone: {}, tasks: [], monthGoals: {}, yearGoals: {}, notes: {}, habitLog: {}, habitFix: {}, dayMode: {}, tickets: [], tx: [], subs: [], savings: [], inv: { b: [], done: '' }, workouts: [], weight: [], water: {}, pnotes: [], rem: [], events: [], inks: {}, imgGone: {}, sample: false });
   S.work.labels = []; S.work.lab = 'all';
   S.focus.done = {}; save(); render(false);
   toast(L('Sample data cleared — it’s all yours now', 'Datos de ejemplo borrados: ahora es todo tuyo'), 'check', { undo: true });
